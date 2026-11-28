@@ -1,6 +1,6 @@
 # CSSX visual tests
 
-This directory verifies CSSX in the seven runnable framework examples:
+This directory verifies CSSX in the eight runnable framework examples:
 
 | Folder   | Fixture           | Development command                  | Production command              |
 | -------- | ----------------- | ------------------------------------ | ------------------------------- |
@@ -11,6 +11,7 @@ This directory verifies CSSX in the seven runnable framework examples:
 | `vite`   | `examples/vite`   | `vite`                               | `vite build` + `vite preview`   |
 | `remix`  | `examples/remix`  | React Router Vite development server | React Router build + server     |
 | `solid`  | `examples/solid`  | `vite`                               | `vite build` + `vite preview`   |
+| `effect-ui` | `examples/effect-ui` | `vite`                               | `vite build` + `vite preview`   |
 
 `pnpm test:visual` runs every folder in both modes, one server at a time. Run
 `pnpm test:visual:update` intentionally when an approved visual change needs

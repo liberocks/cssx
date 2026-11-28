@@ -60,6 +60,14 @@ const hmrFixtures = {
     property: 'backgroundColor',
     stateful: false,
   },
+  'effect-ui': {
+    source: 'effect-ui/src/Counter.ts',
+    from: 'bg-slate-950',
+    to: 'bg-red-500',
+    selector: 'main',
+    property: 'backgroundColor',
+    stateful: true,
+  },
 } as const;
 
 /** Registers the common smoke and visual assertions for one framework fixture. */
@@ -80,8 +88,9 @@ export function frameworkVisualSuite(framework: string): void {
       const response = await page.request.get(new URL(href!, page.url()).href);
       expect(response.ok()).toBe(true);
       const css = await response.text();
+      const probeSelector = framework === 'effect-ui' ? 'main' : '[data-cssx-probe]';
       const classNames = await page
-        .locator('[data-cssx-probe]')
+        .locator(probeSelector)
         .evaluateAll((elements) =>
           elements.flatMap((element) => (element.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)),
         );

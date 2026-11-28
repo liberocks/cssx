@@ -45,6 +45,18 @@ it('warns on unknown sx utilities and leaves known and arbitrary utilities alone
   });
 });
 
+it('warns for unknown utilities in an Effect UI builder sx call but ignores raw builder classes', () => {
+  const source = [
+    "import * as cssx from '@cssxio/cssx';",
+    "h.div.class(cssx.sx('text-copy-body'));",
+    "h.div.class('external-class');",
+  ].join('\n');
+  const diagnostics = provideDiagnostics(createEditor(), createDocument(source));
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ message: expect.stringContaining('text-copy-body'), source: 'CSSX' });
+});
+
 it('does not warn on create maps or ordinary class attributes', () => {
   const source = [
     "import { create } from '@cssxio/cssx';",

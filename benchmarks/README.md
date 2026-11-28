@@ -114,11 +114,12 @@ pnpm --dir benchmarks benchmark:tailwind
 
 ### Vite application output
 
-`benchmark:vite` builds five React/Vite variants from the same 2,000-style,
-200,000-element corpus: native CSSX, CSSX's Babel fallback, Tailwind,
-styled-components, and StyleX. Each project uses its native styling
-integration. To make the CSSX native row use Rust, build the addon and set
-`CSSX_NATIVE_COMPILER_PATH` to its platform binary before running the suite.
+`benchmark:vite` builds six projects from the same 2,000-style, 200,000-element
+corpus: native CSSX, CSSX's Babel fallback, Tailwind, styled-components, StyleX,
+and Effect UI. The Effect UI project uses CSSX in its HTML host and includes the
+host runtime in its build output. To make the CSSX native row use Rust, build the
+addon and set `CSSX_NATIVE_COMPILER_PATH` to its platform binary before running
+the suite.
 
 On the reference macOS arm64 machine, the warmed build medians were 231 ms for
 native CSSX, 800 ms for the Babel fallback, and 247 ms for Tailwind. Native
@@ -134,6 +135,6 @@ pnpm --dir benchmarks benchmark:vite
 The report measures all JavaScript and CSS reachable from the initial
 `index.html` entry. It reports delivered, JavaScript, and CSS gzip sizes.
 Source maps, manifests, HTML, and any non-initial assets are excluded. The
-Tailwind uses its official full import, including preflight. The fixture
-intentionally stays within the CSS feature subset expressible by all three
-implementations.
+Tailwind uses its official full import, including preflight. The fixture stays
+within the utility subset shared by the styling integrations; Effect UI renders
+those CSSX utilities through its HTML host.

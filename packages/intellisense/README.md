@@ -21,6 +21,12 @@ attributes. Palette colors include completion swatches, source decorations,
 and color-picker support. Disable source swatches with
 `cssxIntelliSense.colorDecorators`.
 
+Effect UI HTML builder chains are supported when CSSX is used explicitly, for
+example `h.div.class(cssx.sx('hover:bg-blue-500'))`. Utility strings inside
+`cssx.create(...)` maps also receive completions and hover help. Effect UI's raw
+`.class('...')` values are not CSSX utility strings, so use `cssx.sx(...)` for
+utilities that should be compiled by CSSX.
+
 The extension shows a warning on `sx()` tokens absent from its built-in
 catalog. Custom theme utilities can still be valid; production compilation
 checks against the active theme and warns when a token has no CSSX recipe.

@@ -57,12 +57,32 @@ it('returns help for known utility strings', () => {
   );
 });
 
+it('returns utility help inside an Effect UI HTML builder sx call', () => {
+  const source = "h.div.class(cssx.sx('hover:bg-blue-500'))";
+  const document = createDocument(source);
+  const hover = provideHover(createEditor(), document, document.positionAt(source.indexOf('bg-blue-500') + 4));
+
+  expect(hover).toEqual(
+    expect.objectContaining({
+      contents: expect.objectContaining({ value: expect.stringContaining('**bg-blue-500**') }),
+    }),
+  );
+});
+
 it('returns no hover outside CSSX strings or for unknown utilities', () => {
   const editor = createEditor();
   const source = "const value = 'flex'";
   const document = createDocument(source);
 
   expect(provideHover(editor, document, document.positionAt(source.indexOf('flex') + 2))).toBeUndefined();
+  const effectUiClass = "h.div.class('flex')";
+  expect(
+    provideHover(
+      editor,
+      createDocument(effectUiClass),
+      createDocument(effectUiClass).positionAt(effectUiClass.indexOf('flex') + 2),
+    ),
+  ).toBeUndefined();
   const unknown = "sx('unknown";
   expect(
     provideHover(editor, createDocument(unknown), createDocument(unknown).positionAt(unknown.length)),

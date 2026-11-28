@@ -72,6 +72,14 @@ describe('CSSX color providers', () => {
     expect(colors[0]!.color).toEqual(expect.objectContaining({ red: expect.any(Number), alpha: 1 }));
   });
 
+  it('shows palette colors inside an Effect UI HTML builder sx call', () => {
+    const source = "h.div.class(cssx.sx('hover:bg-blue-500'))";
+    const colors = provideDocumentColors(createEditor(), createDocument(source));
+
+    expect(colors).toHaveLength(1);
+    expect(colors[0]!.color).toEqual(expect.objectContaining({ alpha: 1 }));
+  });
+
   it('ignores malformed palette data when converting a document color', () => {
     const editor = createEditor();
     CATALOG.colors['invalid-test-color'] = 'not-hex';

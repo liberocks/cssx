@@ -14,6 +14,7 @@ const definitions = {
   vite: { port: 4315 },
   remix: { port: 4316 },
   solid: { port: 4317 },
+  'effect-ui': { port: 4318 },
 };
 
 export const frameworks = Object.freeze(Object.keys(definitions));

@@ -96,6 +96,7 @@ if (mode === 'development') {
       break;
     case 'vite':
     case 'solid':
+    case 'effect-ui':
       serve(local('vite', ...host), example);
       break;
     case 'remix':
@@ -129,6 +130,7 @@ if (mode === 'development') {
         break;
       case 'vite':
       case 'solid':
+      case 'effect-ui':
         await run(local('vite', 'build'), example);
         serve(local('vite', 'preview', ...host), example);
         break;

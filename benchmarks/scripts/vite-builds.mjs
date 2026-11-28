@@ -9,6 +9,7 @@ const gzipOptions = Object.freeze({ level: 6 });
 const projects = [
   { name: 'CSSX native', directory: 'cssx', stylesheet: 'cssx.css', native: true },
   { name: 'CSSX before Rust rewrite', directory: 'cssx', stylesheet: 'cssx.css', native: false, legacyNames: true },
+  { name: 'Effect UI', directory: 'effect-ui', stylesheet: 'cssx.css' },
   { name: 'Tailwind', directory: 'tailwind' },
   { name: 'styled-components', directory: 'styled-components' },
   { name: 'StyleX', directory: 'stylex' },
