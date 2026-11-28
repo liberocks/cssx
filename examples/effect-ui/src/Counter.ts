@@ -8,10 +8,10 @@ const CounterModel = Schema.Struct({ count: Schema.Number });
 const CounterMessage = UiSchema.TaggedEnum({ ClickedIncrement: {} });
 
 const styles = cssx.create({
-  page: 'min-h-screen flex flex-col items-center justify-center gap-6 p-8 text-center text-slate-100 bg-slate-950',
-  card: 'flex flex-col items-center gap-4',
+  page: 'flex justify-center items-center flex-col min-h-screen gap-6 p-8 text-center text-slate-100 bg-slate-950',
+  card: 'flex items-center flex-col gap-4',
   title: 'text-4xl font-semibold',
-  button: 'rounded-md bg-brand px-4 py-2 font-medium text-white hover:bg-blue-700',
+  button: 'px-4 py-2 font-medium text-white rounded-md bg-brand hover:bg-blue-700',
   copy: 'text-sm text-slate-300',
   active: 'scale-105',
 });
