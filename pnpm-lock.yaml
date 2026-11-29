@@ -307,6 +307,28 @@ importers:
         specifier: ^8.3.5
         version: 8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
 
+  benchmarks/effect-ui:
+    dependencies:
+      '@cssxio/cssx':
+        specifier: workspace:*
+        version: link:../../packages/cssx
+      '@effect/ui':
+        specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9(effect@4.1.6)
+      effect:
+        specifier: 4.1.6
+        version: 4.1.6
+    devDependencies:
+      '@cssxio/unplugin':
+        specifier: workspace:*
+        version: link:../../packages/unplugin
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.3.5
+        version: 8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
+
   benchmarks/styled-components:
     dependencies:
       react:
@@ -794,6 +816,12 @@ packages:
 
   '@dual-bundle/import-meta-resolve@4.2.1':
     resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
+
+  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9':
+    resolution: {integrity: sha512-Zq2b0A2PekVYD8zsXgJ0s6DAexMwFATZ15ikyV8+GMJtb/aofErcu4Ps5U4Npq+OBiKB94utB/+5MCWp5BquaA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9}
+    version: 0.0.0
+    peerDependencies:
+      effect: ^4.1.4
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -2441,6 +2469,9 @@ packages:
   dset@3.1.4:
     resolution: {integrity: sha512-2QF/g9/zTaPDc3BjNcVTGoBbXBgYfMTTceLaYcFJ/W9kggFUkhxD/hMEeuLKbugyef9SqAx8cpgwlIP/jinUTA==}
     engines: {node: '>=4'}
+
+  effect@4.1.6:
+    resolution: {integrity: sha512-P3CxMsdcSCle/7/FnPILd9GJkNqGtduKam2LX9Xsb8LoOjmeQ9Kmsuh16JwtIthaxLyiTCOzUUt+PZsXIohl+A==}
 
   electron-to-chromium@1.5.463:
     resolution: {integrity: sha512-nVWNU6ltFjopvOdD44J4zoBkgO0M+WZiFKKFV7EjebOH9z0KNphk6bCEjplXtJofL21ARIuuwWOCsFkBVklm6w==}
@@ -4248,6 +4279,8 @@ snapshots:
 
   '@dual-bundle/import-meta-resolve@4.2.1': {}
 
+  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9(effect@4.1.6)': {}
+
   '@emnapi/core@1.11.1':
     dependencies:
       '@emnapi/wasi-threads': 1.2.2
@@ -5731,6 +5764,8 @@ snapshots:
       domhandler: 5.0.3
 
   dset@3.1.4: {}
+
+  effect@4.1.6: {}
 
   electron-to-chromium@1.5.463: {}
 

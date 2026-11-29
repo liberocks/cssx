@@ -15,4 +15,8 @@ const props = cssx.props(styles.card, isDisabled && 'is-disabled');
 
 CSSX can replace fully static `props` calls with a `{ className }` object. Dynamic inputs use the small runtime merge.
 
+Effect UI's HTML host accepts CSSX output through its `.class(...)` builder.
+See the [Effect UI example](../../examples/effect-ui) for a Vite app with
+extracted CSS and a conditional style.
+
 See the [workspace README](../../README.md) for supported utilities, variants, setup, exclusions, and migration guidance.

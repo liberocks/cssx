@@ -22,6 +22,22 @@ it('compiles CSSX source into transformed JavaScript and utility rules', async (
   expect(result?.candidates).toHaveProperty('p-4');
 });
 
+it('extracts CSSX styles passed to Effect UI HTML class builders', async () => {
+  const result = await transformCssxModule(
+    `import * as cssx from '@cssxio/cssx';
+const styles = cssx.create({ root: 'p-4 bg-slate-950', active: 'scale-105' });
+export const view = (h, active) => h.main.class(cssx.props(styles.root, active && styles.active).className);`,
+    '/project/EffectUi.ts',
+  );
+
+  expect(result?.code).toContain('h.main.class(cssx.props(styles.root, active && styles.active).className)');
+  expect(result?.candidates).toHaveProperty('p-4');
+  expect(result?.candidates).toHaveProperty('bg-slate-950');
+  expect(result?.candidates).toHaveProperty('scale-105');
+  expect(serializeCss(result?.rules ?? [])).toContain('background-color:');
+  expect(serializeCss(result?.rules ?? [])).toContain('--cssx-scale-x:1.05');
+});
+
 it('skips unsupported source files and modules without a CSSX import', async () => {
   await expect(transformCssxModule('const className = "p-4";', '/project/styles.ts')).resolves.toBeNull();
   await expect(

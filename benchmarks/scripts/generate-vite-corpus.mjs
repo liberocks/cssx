@@ -24,8 +24,8 @@ const components = Array.from({ length: 2_000 }, (_, index) => {
   };
 });
 
-if (!['cssx', 'tailwind', 'styled-components', 'stylex'].includes(target)) {
-  throw new Error('Choose one target: cssx, tailwind, styled-components, stylex.');
+if (!['cssx', 'effect-ui', 'tailwind', 'styled-components', 'stylex'].includes(target)) {
+  throw new Error('Choose one target: cssx, effect-ui, tailwind, styled-components, stylex.');
 }
 
 const cards = (classNames) => `
@@ -71,6 +71,23 @@ export function Corpus() {
       .join('')}</>)}
   </section>;
 }
+`;
+} else if (target === 'effect-ui') {
+  source = `import * as cssx from '@cssxio/cssx';
+import type { Html } from '@effect/ui/html';
+const styles = cssx.create({
+${components.map((component) => `  ${component.name}: ${JSON.stringify(component.candidates.join(' '))},`).join('\n')}
+});
+export const Corpus = <M,>(h: Html.H<M>) => h.section.class(cssx.sx('grid gap-2')).children(
+  Array.from({ length: ${REPEAT_COUNT} }, (_, copy) => h.div.children(
+${components
+  .map(
+    (component, index) =>
+      `    h.article.class(cssx.props(styles.${component.name}).className).children('Component ', String(${index + 1} + copy * ${components.length})),`,
+  )
+  .join('\n')}
+  )),
+);
 `;
 } else {
   source = `import * as stylex from '@stylexjs/stylex';

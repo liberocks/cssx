@@ -11,6 +11,7 @@ pnpm dev
 | -------------- | ------------------------------------------- | -------------------------- |
 | `astro`        | Vite                                        | `/assets/cssx.css`         |
 | `electron`     | Vite renderer                               | `./cssx.css`               |
+| `effect-ui`    | Effect UI HTML host with Vite               | `/cssx.css`                |
 | `expo`         | Native Babel transform                      | React Native style objects |
 | `gatsby`       | webpack                                     | `/cssx.css`                |
 | `next`         | webpack                                     | `/_next/static/cssx.css`   |

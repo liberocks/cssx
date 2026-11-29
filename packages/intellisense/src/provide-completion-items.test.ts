@@ -80,6 +80,35 @@ it('completes multiline cssx.create strings and includes concrete text and color
   );
 });
 
+it('completes utilities inside an Effect UI HTML builder sx call', () => {
+  const text = [
+    "import * as cssx from '@cssxio/cssx';",
+    "import { Html } from '@effect/ui/html';",
+    "const View = (h: Html.H<never>) => h.div.class(cssx.sx('hover:bg-'));",
+  ].join('\n');
+  const document = createDocument(text);
+  const prefixEnd = text.indexOf('hover:bg-') + 'hover:bg-'.length;
+  const items = provideCompletionItems(createEditor(), document, document.positionAt(prefixEnd));
+
+  expect(items).toEqual(
+    expect.arrayContaining([expect.objectContaining({ label: 'hover:bg-blue-500', kind: 'color' })]),
+  );
+});
+
+it('completes utilities in a cssx.create map used by an Effect UI view', () => {
+  const text = [
+    "import * as cssx from '@cssxio/cssx';",
+    "import { Html } from '@effect/ui/html';",
+    "const styles = cssx.create({ root: 'text-' });",
+    'const View = (h: Html.H<never>) => h.div.class(cssx.props(styles.root).className);',
+  ].join('\n');
+  const document = createDocument(text);
+  const prefixEnd = text.indexOf('text-') + 'text-'.length;
+  const items = provideCompletionItems(createEditor(), document, document.positionAt(prefixEnd));
+
+  expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'text-sm', kind: 'value' })]));
+});
+
 it('filters a utility prefix while retaining its variant and replacement range', () => {
   const text = "const value = ui.sxPlus('hover:an";
   const editor = createEditor({ classFunctions: ['ui.sxPlus'] });
@@ -160,4 +189,9 @@ it('skips suggestions when disabled or outside CSSX utility strings', () => {
 
   expect(provideCompletionItems(createEditor({ suggestions: false }), createDocument(text), position)).toBeUndefined();
   expect(provideCompletionItems(createEditor(), createDocument('const value = 1'), position)).toBeUndefined();
+
+  const effectUiClass = "h.div.class('text-')";
+  const effectUiClassDocument = createDocument(effectUiClass);
+  const effectUiClassPosition = effectUiClassDocument.positionAt(effectUiClass.indexOf('text-') + 'text-'.length);
+  expect(provideCompletionItems(createEditor(), effectUiClassDocument, effectUiClassPosition)).toBeUndefined();
 });
