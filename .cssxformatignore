@@ -1,1 +1,3 @@
 benchmarks/*/src/corpus.tsx
+experiments/**
+.worktrees/**
