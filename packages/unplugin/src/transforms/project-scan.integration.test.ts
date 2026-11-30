@@ -257,6 +257,14 @@ describe('project source scanning', () => {
     });
     const sourceFor = (utility: string) =>
       `import { sx } from '@cssxio/cssx'; export const className = sx('${utility}');`;
+    const peakMemory = { heapUsedBytes: 0, rssBytes: 0 };
+    const sampleMemory = () => {
+      const memory = process.memoryUsage();
+      peakMemory.heapUsedBytes = Math.max(peakMemory.heapUsedBytes, memory.heapUsed);
+      peakMemory.rssBytes = Math.max(peakMemory.rssBytes, memory.rss);
+    };
+    sampleMemory();
+    const memoryMonitor = setInterval(sampleMemory, 10);
 
     try {
       await mkdir(join(root, 'src'), { recursive: true });
@@ -267,14 +275,13 @@ describe('project source scanning', () => {
       await Promise.all(sourceFiles);
       await writeFile(changedFile, sourceFor('p-4 bg-slate-100'));
       await mkdir(join(root, '.open-next'), { recursive: true });
-      await writeFile(
-        join(root, '.open-next', 'handler.mjs'),
-        `import { sx } from '@cssxio/cssx';\n${'export const className = sx("p-1");\n'.repeat(300_000)}`,
-      );
+      const generatedBundle = `import { sx } from '@cssxio/cssx';\n${'export const className = sx("p-1");\n'.repeat(300_000)}`;
+      await writeFile(join(root, '.open-next', 'handler.mjs'), generatedBundle);
 
       const initialStarted = performance.now();
       const initial = await scanProjectCssxSourceModules(root, developmentOptions);
       const initialElapsed = performance.now() - initialStarted;
+      sampleMemory();
       expect(initial).toHaveLength(400);
       const samples: number[] = [];
       for (let edit = 0; edit < 30; edit++) {
@@ -297,19 +304,35 @@ describe('project source scanning', () => {
         const stylesheet = await compileCssxStylesheet(modules ?? [], undefined, undefined, false, undefined, false);
         const elapsed = performance.now() - started;
         samples.push(elapsed);
+        sampleMemory();
         expect(stylesheet.css).toContain(utility.startsWith('px-') ? 'padding-left:' : 'padding:');
-        if (process.env.npm_lifecycle_event === 'benchmark:dev-hmr') {
-          expect(elapsed, `warm cached edit ${edit + 1}`).toBeLessThanOrEqual(100);
-        }
       }
       samples.sort((left, right) => left - right);
       const memory = process.memoryUsage();
+      const median = (samples[14]! + samples[15]!) / 2;
+      const p95 = samples[Math.ceil(samples.length * 0.95) - 1]!;
+      const max = samples.at(-1)!;
       console.info(
-        `CSSX 400-module benchmark: initial scan ${initialElapsed.toFixed(1)} ms; warm cached edit p50 ${samples[14]!.toFixed(1)} ms, p95 ${samples[28]!.toFixed(1)} ms, max ${samples[29]!.toFixed(1)} ms; heap ${(
-          memory.heapUsed / 1048576
-        ).toFixed(1)} MB, RSS ${(memory.rss / 1048576).toFixed(1)} MB.`,
+        `CSSX 400-module benchmark: initial scan ${initialElapsed.toFixed(1)} ms; warm cached edit median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, max ${max.toFixed(1)} ms; peak heap ${(peakMemory.heapUsedBytes / 1048576).toFixed(1)} MB, peak RSS ${(peakMemory.rssBytes / 1048576).toFixed(1)} MB.`,
+      );
+      console.info(
+        `CSSX_BENCHMARK_RESULT:${JSON.stringify({
+          workload: {
+            sourceModules: 400,
+            warmEdits: samples.length,
+            generatedBundleBytes: Buffer.byteLength(generatedBundle),
+          },
+          initialScanMs: initialElapsed,
+          medianMs: median,
+          p95Ms: p95,
+          maxMs: max,
+          samplesMs: samples,
+          peakMemory,
+          finalMemory: { heapUsedBytes: memory.heapUsed, rssBytes: memory.rss },
+        })}`,
       );
     } finally {
+      clearInterval(memoryMonitor);
       await rm(temporaryRoot, { recursive: true, force: true });
     }
   }, 30_000);

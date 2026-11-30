@@ -10,7 +10,7 @@
     "build": "pnpm --recursive run build",
     "benchmark": "pnpm --dir benchmarks benchmark",
     "benchmark:vite": "pnpm --dir benchmarks benchmark:vite",
-    "benchmark:dev-hmr": "pnpm test:benchmark-parity && vitest run --maxWorkers=1 packages/unplugin/src/transforms/project-scan.integration.test.ts -t 'measures 30 warm cached edits' --reporter=verbose",
+    "benchmark:dev-hmr": "pnpm --dir packages/compiler build && pnpm --dir packages/babel-plugin build && node benchmarks/scripts/assert-compiler-build.mjs && pnpm test:benchmark-parity && node benchmarks/scripts/dev-hmr.mjs",
     "benchmark:cssx-utilities": "pnpm --dir benchmarks benchmark:cssx-utilities",
     "benchmark:tailwind-utilities": "pnpm --dir benchmarks benchmark:tailwind-utilities",
     "build:packages": "node scripts/build-packages.mjs",

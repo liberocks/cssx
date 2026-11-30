@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/.cache/**',
       '**/public/**',
       '.worktrees/**',
+      'docs/**',
       'experiments/**',
     ],
   },

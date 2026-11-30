@@ -44,6 +44,7 @@ console.table(
     'CSS raw': `${result.css.bytes.toLocaleString()} B`,
     'CSS gzip': `${result.css.gzip.toLocaleString()} B`,
     'CSS Brotli': `${result.css.brotli.toLocaleString()} B`,
+    'Peak process-tree RSS': `${(result.peakMemory.processTreeRssBytes / 1048576).toFixed(1)} MB`,
   })),
 );
 const nativeCssx = results.find((result) => result.name === 'CSSX native');
@@ -83,13 +84,19 @@ async function buildProject(project) {
     ...(project.native ? { CSSX_REQUIRE_NATIVE_COMPILER: '1' } : {}),
     ...(project.legacyNames ? { CSSX_BENCHMARK_LEGACY_NAMES: '1' } : {}),
   };
-  await run(process.execPath, [resolve(root, 'scripts/generate-vite-corpus.mjs'), project.directory], directory);
-  await buildProjectOnce(directory, environment);
+  const memoryMonitor = startMemoryMonitor();
   const samples = [];
-  for (let index = 0; index < measuredBuilds; index += 1) {
-    const started = performance.now();
+  let peakMemory;
+  try {
+    await run(process.execPath, [resolve(root, 'scripts/generate-vite-corpus.mjs'), project.directory], directory);
     await buildProjectOnce(directory, environment);
-    samples.push(performance.now() - started);
+    for (let index = 0; index < measuredBuilds; index += 1) {
+      const started = performance.now();
+      await buildProjectOnce(directory, environment);
+      samples.push(performance.now() - started);
+    }
+  } finally {
+    peakMemory = await memoryMonitor.stop();
   }
   samples.sort((left, right) => left - right);
   const duration = samples[Math.floor(samples.length / 2)] ?? 0;
@@ -98,6 +105,7 @@ async function buildProject(project) {
     duration,
     p95: percentile(samples, 0.95),
     samples,
+    peakMemory,
     ...(await inspectBuild(project, directory)),
   };
 }
@@ -240,5 +248,72 @@ function run(command, argumentsList, cwd = root, environment) {
         resolvePromise();
       },
     );
+  });
+}
+
+function startMemoryMonitor() {
+  const peak = { heapUsedBytes: 0, rssBytes: 0, processTreeRssBytes: 0 };
+  const pendingSamples = new Set();
+  let samplingError;
+  const sample = () => {
+    const memory = process.memoryUsage();
+    peak.heapUsedBytes = Math.max(peak.heapUsedBytes, memory.heapUsed);
+    peak.rssBytes = Math.max(peak.rssBytes, memory.rss);
+    let request;
+    request = processTreeRssBytes(process.pid)
+      .then((bytes) => {
+        peak.processTreeRssBytes = Math.max(peak.processTreeRssBytes, bytes);
+      })
+      .catch((error) => {
+        samplingError ??= error;
+      })
+      .finally(() => pendingSamples.delete(request));
+    pendingSamples.add(request);
+  };
+  sample();
+  const interval = setInterval(sample, 50);
+  let stopped = false;
+
+  return {
+    async stop() {
+      if (stopped) return peak;
+      stopped = true;
+      clearInterval(interval);
+      sample();
+      await Promise.all(pendingSamples);
+      if (samplingError) {
+        throw new Error('Could not sample benchmark process-tree memory.', { cause: samplingError });
+      }
+      return peak;
+    },
+  };
+}
+
+function processTreeRssBytes(rootPid) {
+  return new Promise((resolvePromise, reject) => {
+    execFile('ps', ['-axo', 'pid=,ppid=,rss=,comm='], (error, stdout, stderr) => {
+      if (error) {
+        reject(new Error(stderr || error.message));
+        return;
+      }
+      const children = new Map();
+      let rootRssBytes = 0;
+      for (const line of stdout.split('\n')) {
+        const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line);
+        if (!match) continue;
+        const pid = Number(match[1]);
+        const parentPid = Number(match[2]);
+        const rssBytes = Number(match[3]) * 1024;
+        const command = match[4]?.split('/').at(-1);
+        if (command === 'ps') continue;
+        if (pid === rootPid) rootRssBytes = rssBytes;
+        const entries = children.get(parentPid) ?? [];
+        entries.push({ pid, rssBytes });
+        children.set(parentPid, entries);
+      }
+      const totalFor = (pid) =>
+        (children.get(pid) ?? []).reduce((total, child) => total + child.rssBytes + totalFor(child.pid), 0);
+      resolvePromise(rootRssBytes + totalFor(rootPid));
+    });
   });
 }

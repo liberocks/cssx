@@ -325,3 +325,13 @@ jobs:
           mkdir -p packages/compiler-native/native
           cp packages/compiler/native/target/release/libcssx_compiler_node.so packages/compiler-native/native/cssx_compiler_node.linux-x64.node
       - run: pnpm benchmark
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cssx-benchmark-results-${{ github.sha }}
+          path: |
+            docs/roadmap/benchmark-results-*.json
+            docs/roadmap/benchmark-parity.json
+            docs/roadmap/benchmark-artifacts/
+          if-no-files-found: ignore
+          retention-days: 30

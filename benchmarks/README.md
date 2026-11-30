@@ -154,6 +154,8 @@ The report measures the initial `index.html` and all JavaScript and CSS
 reachable from that entry. It reports raw, gzip, and Brotli sizes for HTML,
 JavaScript, CSS, and their combined route payload. Each asset is compressed
 independently. Source maps, manifests, and non-initial assets are excluded from
-the route payload. The Tailwind uses its official full import, including
-preflight. The fixture stays within the utility subset shared by the styling
-integrations; Effect UI renders those CSSX utilities through its HTML host.
+the route payload. It also reports peak parent heap/RSS and sampled process-tree
+RSS for each project while the isolated Vite CLI builds run. The Tailwind uses
+its official full import, including preflight. The fixture stays within the
+utility subset shared by the styling integrations; Effect UI renders those CSSX
+utilities through its HTML host.
