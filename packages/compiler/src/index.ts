@@ -1,6 +1,10 @@
 export { splitCandidateList } from './candidates/candidate';
 export type { ClassNameAllocator, ClassNameOptions } from './atoms/class-name';
-export type { ClassNameAllocatorSnapshot } from './atoms/class-name';
+export type {
+  ClassNameAllocatorSnapshot,
+  ClassNameAllocatorSnapshotV2,
+  LegacyClassNameAllocatorSnapshot,
+} from './atoms/class-name';
 export { createClassNameAllocator } from './atoms/class-name-allocator';
 export { nextStableCompositeOrdinal } from './atoms/next-stable-composite-ordinal';
 export { stableCompositeName } from './atoms/stable-composite-name';

@@ -1,4 +1,5 @@
-import type { ClassNameAllocator, ClassNameAllocatorSnapshot } from './class-name';
+import { COMPILER_ABI } from '../compiler/compiler-abi';
+import type { ClassNameAllocator, ClassNameAllocatorSnapshotV2 } from './class-name';
 import { classNameAllocatorStates } from './class-name-allocator-state';
 
 /**
@@ -7,17 +8,18 @@ import { classNameAllocatorStates } from './class-name-allocator-state';
  * @param allocator Allocator created by `createClassNameAllocator`.
  * @returns A JSON-safe snapshot.
  */
-export function snapshotClassNameAllocator(allocator: ClassNameAllocator): ClassNameAllocatorSnapshot {
+export function snapshotClassNameAllocator(allocator: ClassNameAllocator): ClassNameAllocatorSnapshotV2 {
   const state = classNameAllocatorStates.get(allocator);
   if (!state) {
     throw new Error('CSSX can only snapshot allocators created by createClassNameAllocator().');
   }
   const assignedNames = new Set(state.classNames.values());
   return {
-    version: 1,
+    version: 2,
+    compilerAbi: COMPILER_ABI,
     options: { ...state.naming },
     serialCounter: state.serialCounter,
-    assignments: [...state.classNames.entries()],
-    reserved: [...state.allocated].filter((name) => !assignedNames.has(name)),
+    assignments: [...state.classNames.entries()].sort(([left], [right]) => left.localeCompare(right)),
+    reserved: [...state.allocated].filter((name) => !assignedNames.has(name)).sort(),
   };
 }
