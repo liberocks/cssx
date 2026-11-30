@@ -20,6 +20,7 @@ it('rejects duplicate snapshot assignments', () => {
 });
 
 it.each([
+  [null, 'unsupported or invalid format'],
   [{ version: 3, options: {}, serialCounter: 0, assignments: [], reserved: [] }, 'unsupported or invalid format'],
   [
     { version: 1, options: {}, serialCounter: Number.NaN, assignments: [], reserved: [] },
@@ -32,6 +33,10 @@ it.each([
   ],
   [
     { version: 1, options: {}, serialCounter: 0, assignments: [['a', null]], reserved: [] },
+    'duplicate or invalid assignments',
+  ],
+  [
+    { version: 1, options: {}, serialCounter: 0, assignments: [['a']], reserved: [] },
     'duplicate or invalid assignments',
   ],
   [

@@ -1,5 +1,4 @@
 import { COMPILER_ABI } from '../compiler/compiler-abi';
-import { normalizeClassNameOptions } from '../compiler/normalize-class-name-options';
 import type { ClassNameAllocator, ClassNameAllocatorSnapshot } from './class-name';
 import { createClassNameAllocator } from './class-name-allocator';
 import { classNameAllocatorStates } from './class-name-allocator-state';
@@ -36,13 +35,12 @@ export function restoreClassNameAllocator(snapshot: ClassNameAllocatorSnapshot):
   if (Object.keys(snapshot.options).some((key) => !['variant', 'prefix', 'suffix', 'length'].includes(key))) {
     throw new Error('CSSX class-name allocator manifest contains unsupported naming options.');
   }
-  let naming: ReturnType<typeof normalizeClassNameOptions>;
+  let allocator: ClassNameAllocator;
   try {
-    naming = normalizeClassNameOptions(snapshot.options);
+    allocator = createClassNameAllocator(snapshot.options);
   } catch {
     throw new Error('CSSX class-name allocator manifest contains invalid naming options.');
   }
-  const allocator = createClassNameAllocator(naming);
   const state = classNameAllocatorStates.get(allocator)!;
   const identities = new Set<string>();
   for (const assignment of snapshot.assignments) {
