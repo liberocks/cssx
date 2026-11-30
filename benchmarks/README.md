@@ -5,6 +5,13 @@ ranking. They use a canonical component corpus with explicit physical padding,
 colors, font size, and line height. Every runner validates that final CSS
 contains every component width and the shared canonical declarations.
 
+Every benchmark command runs `pnpm test:benchmark-parity` before collecting
+timing or bundle-size measurements. The Chromium smoke test builds the small
+CSSX and Tailwind fixtures, then compares their computed styles in Chromium,
+including the hover state. Install the browser once with
+`pnpm --dir tests exec playwright install chromium`. A parity failure stops the
+benchmark before any measurement is accepted.
+
 | Variant | Components | Declarations |
 | ------- | ---------: | -----------: |
 | Small   |        100 |        1,620 |

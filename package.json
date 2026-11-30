@@ -27,6 +27,7 @@
     "test:hmr": "pnpm --dir tests test:hmr",
     "test:visual": "pnpm --dir tests test",
     "test:visual:update": "pnpm --dir tests test:update",
+    "test:benchmark-parity": "pnpm --dir tests test:benchmark-parity",
     "test:release": "pnpm format:check && pnpm lint && pnpm test:coverage && pnpm test:package-contract && node scripts/generate-utility-reference.mjs --check && pnpm typecheck",
     "test:watch": "vitest",
     "test:coverage": "pnpm build:packages && vitest run --coverage --maxWorkers=1 --exclude packages/cssx/src/package-contract.test.ts && node scripts/test-intellisense-coverage.mjs",

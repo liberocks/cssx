@@ -46,12 +46,12 @@ export function printResults(results) {
 }
 
 /** Bundles and minifies JavaScript so every final-build artifact uses one optimizer. */
-export async function bundleJavaScript(source) {
+export async function bundleJavaScript(source, resolveDir = process.cwd()) {
   const result = await build({
     stdin: {
       contents: source,
       sourcefile: 'components.js',
-      resolveDir: process.cwd(),
+      resolveDir,
     },
     bundle: true,
     format: 'esm',
@@ -66,13 +66,13 @@ export async function bundleJavaScript(source) {
 }
 
 /** Minifies CSS through the same pinned final-output optimizer used by every runner. */
-export async function bundleCss(source) {
+export async function bundleCss(source, resolveDir = process.cwd()) {
   const result = await build({
     stdin: {
       contents: source,
       sourcefile: 'styles.css',
       loader: 'css',
-      resolveDir: process.cwd(),
+      resolveDir,
     },
     minify: true,
     write: false,

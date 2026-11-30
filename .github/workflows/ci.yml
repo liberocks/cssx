@@ -318,6 +318,8 @@ jobs:
       - run: pnpm --dir examples/astro install --frozen-lockfile
       - run: pnpm test:release
       - run: pnpm benchmark:dev-hmr
+      - run: pnpm --dir tests exec playwright install --with-deps chromium
+      - run: pnpm test:benchmark-parity
       - run: rustup toolchain install 1.99.1 --profile minimal
       - run: cargo +1.99.1 build --locked --manifest-path packages/compiler/native/Cargo.toml --release --jobs 2 -p cssx-compiler-node
       - run: |
