@@ -23,6 +23,7 @@ benchmarks/*/src/corpus.tsx
 coverage/
 tests/.tmp/
 design/
+/docs/
 .opencode/
 TODO.md
 .impeccable.md

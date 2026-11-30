@@ -14,6 +14,28 @@ function transform(source: string, options: Parameters<typeof cssxBabelPlugin>[1
 }
 
 describe('CSSX Babel plugin', () => {
+  it('only compiles explicit CSSX calls and leaves ordinary class attributes untouched', () => {
+    const result = transformSync(
+      `
+        import { sx as style } from '@cssxio/cssx';
+        export const compiled = style('p-4');
+        export const ordinary = <div className="p-4 app-card" />;
+      `,
+      {
+        babelrc: false,
+        configFile: false,
+        parserOpts: { plugins: ['jsx'] },
+        plugins: [cssxBabelPlugin],
+      },
+    );
+
+    expect(result?.code).toContain('compiled = "s');
+    expect(result?.code).toContain('className="p-4 app-card"');
+    const metadata = (result?.metadata as unknown as { readonly cssx: { readonly candidates: Record<string, string> } })
+      .cssx;
+    expect(metadata.candidates).toHaveProperty('p-4');
+  });
+
   it('extracts create styles and folds fully static props calls', () => {
     const result = transformSync(
       `
