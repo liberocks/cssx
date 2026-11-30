@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createParityFixture } from '../benchmarks/scripts/parity-fixture.mjs';
 
@@ -49,4 +52,27 @@ test('CSSX and Tailwind smoke cards have matching computed styles before benchma
   const tailwindHoveredStyles = await readStyles('#tailwind-card');
   expect(cssxHoveredStyles).toEqual(tailwindHoveredStyles);
   expect(cssxHoveredStyles.opacity).toBe('1');
+
+  const browser = page.context().browser();
+  if (!browser) {
+    throw new Error('The benchmark parity test requires a Playwright browser.');
+  }
+  const parityPath = resolve(dirname(fileURLToPath(import.meta.url)), '../docs/roadmap/benchmark-parity.json');
+  await mkdir(dirname(parityPath), { recursive: true });
+  await writeFile(
+    parityPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        status: 'passed',
+        fixture: 'small canonical CSSX and Tailwind cards',
+        comparedProperties,
+        hoverProperty: 'opacity',
+        browser: { name: browser.browserType().name(), version: browser.version() },
+        completedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    )}\n`,
+  );
 });

@@ -12,6 +12,16 @@ including the hover state. Install the browser once with
 `pnpm --dir tests exec playwright install chromium`. A parity failure stops the
 benchmark before any measurement is accepted.
 
+Each completed benchmark command prints a human-readable table and writes a
+machine-readable JSON report under `/docs/roadmap/benchmark-results-<run-id>.json`.
+The report contains every measured sample, median and p95, raw/gzip/Brotli byte
+counts, peak runner memory, the source commit, lockfile hash, package versions,
+Node/pnpm versions, platform and exact Chromium version. Raw JavaScript, CSS,
+and initial-route HTML/CSS/JS assets are retained under
+`/docs/roadmap/benchmark-artifacts/<run-id>/`. The root `/docs/` path is
+gitignored, so these reports and artifacts stay local; CI uploads its run as an
+artifact for review.
+
 | Variant | Components | Declarations |
 | ------- | ---------: | -----------: |
 | Small   |        100 |        1,620 |
@@ -49,12 +59,13 @@ styled-components uses its standard runtime-tagged component definitions, so
 its rules are included in the JavaScript artifact rather than a separately
 extracted CSS artifact.
 
-Reported output consists of separate JavaScript and CSS artifacts. Gzip size is
-the sum of independently compressed artifacts, matching normal delivery rather
-than compressing JavaScript and CSS together.
+Reported output consists of separate JavaScript and CSS artifacts. Gzip and
+Brotli sizes are calculated for each asset separately, then added, matching
+normal delivery rather than compressing JavaScript and CSS together.
 
-The benchmark uses gzip level 6 explicitly so size measurements are
-reproducible.
+The benchmark uses gzip level 6 and Brotli quality 6 explicitly so size
+measurements are reproducible. It samples runner RSS and heap during each
+measured process and reports the largest sampled values.
 
 ### Pre-extracted utility candidate compilation
 
@@ -107,7 +118,7 @@ replace the browser save-to-visible gate.
 - Runner order rotates across trials.
 - Every timed output must equal the warmup output and every process trial must
   produce identical artifact byte counts.
-- The table reports the median of all 90 timed samples per runner.
+- The table reports the median and p95 of all 90 timed samples per runner.
 
 Individual runners default to `large`:
 
@@ -139,9 +150,10 @@ framework ranking.
 pnpm --dir benchmarks benchmark:vite
 ```
 
-The report measures all JavaScript and CSS reachable from the initial
-`index.html` entry. It reports delivered, JavaScript, and CSS gzip sizes.
-Source maps, manifests, HTML, and any non-initial assets are excluded. The
-Tailwind uses its official full import, including preflight. The fixture stays
-within the utility subset shared by the styling integrations; Effect UI renders
-those CSSX utilities through its HTML host.
+The report measures the initial `index.html` and all JavaScript and CSS
+reachable from that entry. It reports raw, gzip, and Brotli sizes for HTML,
+JavaScript, CSS, and their combined route payload. Each asset is compressed
+independently. Source maps, manifests, and non-initial assets are excluded from
+the route payload. The Tailwind uses its official full import, including
+preflight. The fixture stays within the utility subset shared by the styling
+integrations; Effect UI renders those CSSX utilities through its HTML host.
