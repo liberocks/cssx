@@ -15,6 +15,7 @@ const definitions = {
   remix: { port: 4316 },
   solid: { port: 4317 },
   'effect-ui': { port: 4318 },
+  hybrid: { port: 4319 },
 };
 
 export const frameworks = Object.freeze(Object.keys(definitions));
