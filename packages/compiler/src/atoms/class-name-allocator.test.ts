@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { createClassNameAllocator } from './class-name-allocator';
+import { randomClassFragment } from './random-class-fragment';
 
 it('allocates serial names in canonical order and preserves prior identities', () => {
   const allocator = createClassNameAllocator({ variant: 'serial', prefix: 'u-', suffix: '-x' });
@@ -43,4 +44,31 @@ it('rejects an allocation when fixed-length random names cannot fit', () => {
   allocator.reserve(Array.from({ length: 36 }, (_, index) => index.toString(36)));
 
   expect(() => allocator.allocate(['overflow'])).toThrow('cannot name every generated class');
+});
+
+it('resolves a forced fixed-length collision deterministically within one allocation batch', () => {
+  const firstIdentityByFragment = new Map<string, string>();
+  let collision: readonly [string, string] | undefined;
+  for (let index = 0; index < 100 && !collision; index++) {
+    const identity = `forced-collision-${index}`;
+    const fragment = randomClassFragment(identity, 1, 0);
+    const firstIdentity = firstIdentityByFragment.get(fragment);
+    if (firstIdentity) {
+      collision = [firstIdentity, identity];
+    } else {
+      firstIdentityByFragment.set(fragment, identity);
+    }
+  }
+
+  expect(collision).toBeDefined();
+  const [first, second] = collision!;
+  const allocate = (identities: readonly string[]) => {
+    const allocator = createClassNameAllocator({ variant: 'random', prefix: '', suffix: '', length: 1 });
+    return allocator.allocate(identities);
+  };
+
+  const forward = allocate([first, second]);
+  const reversed = allocate([second, first]);
+  expect(forward.get(first)).not.toBe(forward.get(second));
+  expect(reversed).toEqual(forward);
 });
