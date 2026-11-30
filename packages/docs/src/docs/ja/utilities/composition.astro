@@ -43,6 +43,7 @@ const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 </tr>
 </tbody>
 </table>
+<p>CSSX の <code>props()</code> は引数の順番に従ってコンパイル済みスタイルを解決します。たとえば <code>props(styles.horizontal, styles.padding)</code> では、後にある <code>p-4</code> が 4 辺すべてに適用されます。引数を逆にすると、先の <code>p-4</code> が上下に残り、後の <code>px-2</code> が左右だけを置き換えます。Tailwind は生成済みスタイルシートの順番で優先順位が決まるため、class の並び順では決まりません。CSSX では入力順が明示的な合成ルールです。</p>
 <h4 id="example">Example</h4>
 <Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />
 <p><code>create</code> input is intentionally static. Dynamic utility strings should remain raw class strings or be modeled as explicit static style choices.</p>

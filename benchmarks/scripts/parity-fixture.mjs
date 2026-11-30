@@ -13,6 +13,7 @@ import { createWorkload } from './workload.mjs';
 
 const require = createRequire(import.meta.url);
 const benchmarksRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const tailwindThemePath = require.resolve('tailwindcss/theme.css');
 const tailwindCssPath = require.resolve('tailwindcss/utilities.css');
 
 /** Creates the deterministic browser fixture used to validate benchmark parity. */
@@ -57,17 +58,6 @@ export async function createParityFixture() {
     throw new Error('CSSX parity fixture did not produce a generated class name.');
   }
 
-  const tailwindStylesheet = await readFile(tailwindCssPath, 'utf8');
-  const tailwindCompiler = await compileTailwind('@import "tailwindcss/utilities.css" source(none);', {
-    base: dirname(tailwindCssPath),
-    loadStylesheet: async (id) => {
-      if (id !== 'tailwindcss/utilities.css') {
-        throw new Error(`Unexpected Tailwind stylesheet request: ${id}`);
-      }
-      return { content: tailwindStylesheet, base: dirname(tailwindCssPath) };
-    },
-  });
-
   return {
     cssx: {
       className: cssxClassName,
@@ -75,7 +65,45 @@ export async function createParityFixture() {
     },
     tailwind: {
       className: tailwindCandidates.join(' '),
-      css: await bundleCss(tailwindCompiler.build(tailwindCandidates), benchmarksRoot),
+      css: await bundleCss(await compileTailwindUtilities(tailwindCandidates), benchmarksRoot),
     },
   };
+}
+
+/** Creates a browser fixture with CSSX and Tailwind rules scoped to separate class names. */
+export async function createUtilityParityFixture(candidates) {
+  const cssxClassNames = new Map(candidates.map((candidate, index) => [candidate, `cssx-parity-${index}`]));
+  const compiledCssx = await compileUtilities(candidates, (candidate) => cssxClassNames.get(candidate) ?? candidate);
+
+  return {
+    cssx: {
+      className: candidates.map((candidate) => cssxClassNames.get(candidate) ?? candidate).join(' '),
+      css: await bundleCss(compiledCssx.css, benchmarksRoot),
+    },
+    tailwind: {
+      className: candidates.join(' '),
+      css: await bundleCss(await compileTailwindUtilities(candidates), benchmarksRoot),
+    },
+  };
+}
+
+async function compileTailwindUtilities(candidates) {
+  const tailwindTheme = await readFile(tailwindThemePath, 'utf8');
+  const tailwindStylesheet = await readFile(tailwindCssPath, 'utf8');
+  const tailwindCompiler = await compileTailwind(
+    '@import "tailwindcss/theme.css";\n@import "tailwindcss/utilities.css" source(none);',
+    {
+      base: dirname(tailwindCssPath),
+      loadStylesheet: async (id) => {
+        if (id === 'tailwindcss/theme.css') {
+          return { content: tailwindTheme, base: dirname(tailwindThemePath) };
+        }
+        if (id !== 'tailwindcss/utilities.css') {
+          throw new Error(`Unexpected Tailwind stylesheet request: ${id}`);
+        }
+        return { content: tailwindStylesheet, base: dirname(tailwindCssPath) };
+      },
+    },
+  );
+  return tailwindCompiler.build(candidates);
 }

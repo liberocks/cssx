@@ -108,7 +108,7 @@ Each style key compiles to one composite CSSX class. A locally resolvable static
 string contains many declarations. CSSX retains property-level atoms only as a
 fallback for combinations that depend on runtime conditions.
 
-`props` accepts compiled styles, nested arrays, empty values, and raw class strings. It applies compiled styles from left to right. Static `props` calls can be replaced during the build.
+`props` accepts compiled styles, nested arrays, empty values, and raw class strings. It applies compiled styles from left to right: a later `p-4` replaces earlier horizontal padding, while a later `px-2` replaces only the horizontal sides of an earlier `p-4`. Tailwind class-token order does not decide precedence; its generated stylesheet order does. Static `props` calls can be replaced during the build.
 
 `sx` accepts static utility strings, nested arrays, and conditional strings. CSSX builds the static utilities. Dynamic calls only join strings at runtime.
 

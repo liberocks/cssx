@@ -43,6 +43,7 @@ const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 </tr>
 </tbody>
 </table>
+<p>CSSX resolves compiled styles in <code>props()</code> argument order. For example, <code>props(styles.horizontal, styles.padding)</code> applies a later <code>p-4</code> to all four sides; reversing the arguments keeps the earlier <code>p-4</code> on the top and bottom while the later <code>px-2</code> replaces only the horizontal sides. Tailwind class-token order does not decide precedence because its generated stylesheet order does. Treat CSSX input order as explicit composition behavior.</p>
 <h4 id="example">Example</h4>
 <Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />
 <p><code>create</code> input is intentionally static. Dynamic utility strings should remain raw class strings or be modeled as explicit static style choices.</p>

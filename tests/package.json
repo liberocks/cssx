@@ -6,6 +6,7 @@
     "test": "node ./scripts/run-matrix.mjs",
     "test:update": "node ./scripts/run-matrix.mjs --update",
     "test:benchmark-parity": "playwright test benchmark-parity.spec.ts --config playwright.config.ts",
+    "test:conformance": "playwright test conformance --config playwright.config.ts",
     "test:hmr": "playwright test hmr/adapters-performance.spec.ts --config playwright.config.ts",
     "test:coverage": "playwright test coverage --config playwright.config.ts",
     "test:motion": "playwright test motion --config playwright.config.ts"
