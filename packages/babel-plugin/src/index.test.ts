@@ -201,13 +201,43 @@ describe('CSSX Babel plugin', () => {
   });
 
   it('reports invalid utility strings at the source location', () => {
-    expect(() =>
-      transformSync(`import * as cssx from '@cssxio/cssx'; cssx.create({ root: 'nope-value' });`, {
+    let diagnostic: Error | undefined;
+    try {
+      transformSync(`import * as cssx from '@cssxio/cssx';\ncssx.create({ root: 'nope-value' });`, {
         babelrc: false,
         configFile: false,
+        filename: 'src/InvalidStyle.tsx',
         plugins: [cssxBabelPlugin],
-      }),
-    ).toThrow('cannot classify utility');
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        diagnostic = error;
+      }
+    }
+
+    expect(diagnostic?.message).toContain('cannot classify utility');
+    expect(diagnostic?.message).toContain('> 2 |');
+    expect(diagnostic?.message).toContain('nope-value');
+  });
+
+  it('records source locations on passthrough diagnostics for unsupported sx tokens', () => {
+    const result = transformSync(`import { sx } from '@cssxio/cssx';\nconst className = sx('p-4 external-brand');`, {
+      babelrc: false,
+      configFile: false,
+      filename: 'src/ExternalClass.tsx',
+      plugins: [cssxBabelPlugin],
+    });
+    const metadata = result?.metadata as unknown as {
+      readonly cssx: {
+        readonly diagnostics: readonly { readonly utility: string; readonly line: number; readonly column: number }[];
+      };
+    };
+
+    expect(result?.code).toContain('external-brand');
+    expect(metadata.cssx.diagnostics).toEqual([
+      expect.objectContaining({ utility: 'external-brand', line: 1, column: expect.any(Number) }),
+    ]);
+    expect(metadata.cssx.diagnostics[0]?.column).toBeGreaterThan(0);
   });
 
   it('keeps production transform diagnostics concise', () => {
