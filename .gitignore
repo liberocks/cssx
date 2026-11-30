@@ -28,3 +28,5 @@ TODO.md
 .impeccable.md
 experiments
 .wrangler/
+tasks/
+.worktrees/
