@@ -92,6 +92,33 @@ describe('CSSX esbuild fixture', () => {
       expect(entry).toContain('import(');
       expect(css).toContain('.ui-button{background-color:var(--color-brand);}');
       expect(css).toContain('--color-brand:#789abc');
+
+      const externalResult = await build({
+        absWorkingDir: root,
+        bundle: true,
+        entryPoints: ['main.ts'],
+        external: ['@fixture/ui'],
+        format: 'esm',
+        metafile: true,
+        outdir: 'external-dist',
+        splitting: true,
+        plugins: [
+          cssxEsbuild({
+            mode: 'production',
+            packageStyles: ['@fixture/ui'],
+            theme: '@theme reference { --color-brand: #789abc; }',
+            preflight: false,
+            sourceMap: false,
+          }),
+        ],
+        treeShaking: true,
+        write: false,
+      });
+      const externalCss = externalResult.outputFiles?.find((file) => file.path.endsWith('cssx.css'))?.text ?? '';
+      const externalEntry = externalResult.outputFiles?.find((file) => file.path.endsWith('/main.js'))?.text ?? '';
+
+      expect(externalEntry).toContain('@fixture/ui');
+      expect(externalCss).toContain('.ui-button{background-color:var(--color-brand);}');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
