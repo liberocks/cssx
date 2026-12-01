@@ -28,18 +28,19 @@ export const docsMetadata: Record<string, DocMetadata> = {
       "cssx turns static utility strings into generated css during your build. start with the runtime package and the plugin for your bundler. install pnpm add @cssxio/cssx @cssxio/unplugin enable the vite plugin import cssx from '@cssxio/unplugin/vite'; import { defineconfig } from 'vite'; export default defineconfig({ plugins: [cssx({ cssfilename: 'assets/cssx.css' })], }); the plugin finds static cssx strings, compiles the utilities, and emits the stylesheet as part of the build. add utilities to a component import { sx } from '@cssxio/cssx'; export function button() { return ( <button classname={sx('rounded-lg bg-blue-600 px-4 py-2 text-white', 'hover:bg-blue-700')}>save changes</button> ); } use sx to join static utility strings and runtime conditions. cssx compiles the static strings; runtime values are joined as class names. see utility syntax and variants for the full reference.",
   },
   'getting-started/vite-chunk-css': {
-    title: 'Vite route and chunk CSS',
-    description: 'Split Vite CSS by route or lazy chunk and consume the versioned manifest in SSR and SSG.',
+    title: 'Vite deployment modes and route CSS',
+    description: 'Handle CSS correctly in client-rendered, server-rendered, and statically generated Vite apps.',
     section: 'Start here',
     order: 1,
-    keywords: ['vite', 'code splitting', 'route CSS', 'SSR', 'SSG', 'manifest', 'deployment'],
+    keywords: ['vite', 'CSR', 'code splitting', 'route CSS', 'SSR', 'SSG', 'manifest', 'deployment', 'hydration'],
     headings: [
+      { depth: 2, slug: 'choose-a-rendering-mode', text: 'Choose a rendering mode' },
       { depth: 2, slug: 'enable-chunk-extraction', text: 'Enable chunk extraction' },
       { depth: 2, slug: 'consume-the-build-manifest', text: 'Consume the build manifest' },
       { depth: 2, slug: 'deploy-matching-assets', text: 'Deploy matching assets' },
     ],
     searchText:
-      'vite css extraction chunks build.cssCodeSplit cssx-chunks.json formatVersion 1. chunk map lists css static imports dynamic imports and project-relative modules. SSR SSG helpers collectCssxChunkStylesheets collectCssxChunkPreloads. link route css before html. dynamic import css stays lazy. deploy manifest and hashed assets together and retain older assets for cached html, open tabs, service workers, and rollback. cssFileName applies to bundle mode. critical css inlining is separate measured follow-up.',
+      'vite csr ssr ssg deployment. client rendering links entry css; chunk extraction lets vite load lazy css with its javascript chunk. server rendering and static generation record route module ids and use collectCssxChunkStylesheets and collectCssxChunkPreloads with cssx-chunks.json. insert route css links before html. deploy the manifest and matching hashed assets together and retain older assets for cached html, open tabs, service workers, and rollback. hybrid fixture verifies ssr, ssg, csr, no javascript, first paint, hydration, navigation and route css.',
   },
   'utilities/arbitrary-declarations': {
     title: 'Arbitrary declarations',
