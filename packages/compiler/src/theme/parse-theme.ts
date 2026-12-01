@@ -1,11 +1,12 @@
 import { extractThemeKeyframes } from './extract-theme-keyframes';
+import { cssxUtilityDiagnostic, parseCssxUtility, readCssxUtilityBlock } from './parse-cssx-utility';
 import { parseThemeDeclarations } from './parse-theme-declarations';
 import { readThemeBalancedBlock } from './read-theme-balanced-block';
 import { readThemeModifier } from './read-theme-modifier';
 import { skipThemeWhitespaceAndComments } from './skip-theme-whitespace-and-comments';
 import { DEFAULT_THEME } from './theme-defaults';
 import { DEFAULT_KEYFRAMES } from './theme-keyframes';
-import type { CssxTheme, ThemeOutputMode } from './theme-types';
+import type { CssxTheme, CssxUtilityDefinition, ThemeOutputMode } from './theme-types';
 
 /** Maximum accepted CSS source length for a theme. */
 const MAX_THEME_LENGTH = 131_072;
@@ -16,6 +17,7 @@ const DEFAULT_CSSX_THEME: CssxTheme = Object.freeze({
   keyframes: Object.freeze({ ...DEFAULT_KEYFRAMES }),
   mode: 'inline',
   prefix: '',
+  utilities: Object.freeze({}),
 });
 
 /**
@@ -37,6 +39,7 @@ export function parseTheme(source = ''): CssxTheme {
   }
   const tokens: Record<string, string> = { ...DEFAULT_THEME };
   const keyframes: Record<string, string> = { ...DEFAULT_KEYFRAMES };
+  const utilities: Record<string, CssxUtilityDefinition> = Object.create(null) as Record<string, CssxUtilityDefinition>;
   let mode: ThemeOutputMode = 'inline';
   let prefix = '';
   let configuredOutput: string | undefined;
@@ -47,8 +50,37 @@ export function parseTheme(source = ''): CssxTheme {
     if (index >= source.length) {
       break;
     }
+    if (source.startsWith('@utility', index)) {
+      const directiveOffset = index;
+      index += '@utility'.length;
+      index = skipThemeWhitespaceAndComments(source, index);
+      const nameOffset = index;
+      const nameMatch = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*/.exec(source.slice(index));
+      if (!nameMatch || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(nameMatch[0])) {
+        throw cssxUtilityDiagnostic(source, directiveOffset, '<invalid>', 'expected a lowercase static utility name');
+      }
+      const name = nameMatch[0];
+      index += name.length;
+      index = skipThemeWhitespaceAndComments(source, index);
+      if (source[index] !== '{') {
+        throw cssxUtilityDiagnostic(source, index || nameOffset, name, 'expected "{" after the utility name');
+      }
+      const block = readCssxUtilityBlock(source, index, source, name);
+      const existing = utilities[name];
+      if (existing) {
+        throw cssxUtilityDiagnostic(
+          source,
+          directiveOffset,
+          name,
+          `is defined more than once; the first definition is at ${existing.source.line}:${existing.source.column}`,
+        );
+      }
+      utilities[name] = parseCssxUtility(name, block.content, source, index + 1, directiveOffset);
+      index = block.end;
+      continue;
+    }
     if (!source.startsWith('@theme', index)) {
-      throw new Error('CSSX theme input only accepts @theme blocks.');
+      throw new Error('CSSX theme input only accepts @theme and @utility blocks.');
     }
     index += '@theme'.length;
     index = skipThemeWhitespaceAndComments(source, index);
@@ -71,5 +103,11 @@ export function parseTheme(source = ''): CssxTheme {
     parseThemeDeclarations(declarations, tokens);
     index = block.end;
   }
-  return Object.freeze({ tokens: Object.freeze(tokens), keyframes: Object.freeze(keyframes), mode, prefix });
+  return Object.freeze({
+    tokens: Object.freeze(tokens),
+    keyframes: Object.freeze(keyframes),
+    mode,
+    prefix,
+    utilities: Object.freeze(utilities),
+  });
 }

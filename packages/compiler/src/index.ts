@@ -33,7 +33,13 @@ export { mergeCompiledStyles } from './composition/merge-compiled-styles';
 export type { ReusabilityBudget } from './composition/reusability';
 export { serializeCss } from './css/serialize-css';
 export type { StyleCompilerOptions } from './compiler/style-compiler';
-export type { CssxTheme, ThemeOutputMode } from './theme/theme';
+export type {
+  CssxTheme,
+  CssxUtilityDeclaration,
+  CssxUtilityDefinition,
+  CssxUtilitySourceLocation,
+  ThemeOutputMode,
+} from './theme/theme';
 export { parseTheme } from './theme/theme';
 export {
   compileSourceUtilities,

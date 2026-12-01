@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { parseCssxUtility } from './parse-cssx-utility';
 import { parseTheme } from './parse-theme';
 
 describe('parseTheme', () => {
@@ -76,6 +77,130 @@ describe('parseTheme', () => {
     expect(parseTheme('@theme prefix(app) { --color-brand: #123456; }').prefix).toBe('app');
     expect(() => parseTheme('@theme reference { --color-brand: #123456; } @theme static { --spacing: 2px; }')).toThrow(
       'conflicting output modes',
+    );
+  });
+
+  it('parses frozen static utility definitions and one-level nested selectors', () => {
+    const theme = parseTheme(`
+      /* This comment contains a brace: } */
+      @theme { --color-brand: #123456; }
+      @utility scrollbar-hidden {
+        /* Comments between declarations are ignored safely. */
+        scrollbar-width: none;
+        &::-webkit-scrollbar { display: none; }
+      }
+    `);
+
+    expect(theme.tokens['--color-brand']).toBe('#123456');
+    expect(theme.utilities?.['scrollbar-hidden']).toMatchObject({
+      name: 'scrollbar-hidden',
+      declarations: [
+        { property: 'scrollbar-width', value: 'none' },
+        { property: 'display', value: 'none', selectorSuffix: '::-webkit-scrollbar' },
+      ],
+      source: { line: 4, column: 7 },
+    });
+    expect(Object.isFrozen(theme.utilities)).toBe(true);
+    expect(Object.isFrozen(theme.utilities?.['scrollbar-hidden'])).toBe(true);
+    expect(Object.isFrozen(theme.utilities?.['scrollbar-hidden']?.declarations)).toBe(true);
+    expect(Object.isFrozen(theme.utilities?.['scrollbar-hidden']?.declarations[0])).toBe(true);
+  });
+
+  it('keeps quoted delimiters, escapes, functions and bracketed custom values intact', () => {
+    const theme = parseTheme(String.raw`
+      @utility literal-values {
+        content: "a } ; \"quoted\"";
+        background-image: /* Keep a declaration comment. */ url("data:image/svg+xml;utf8,{x}");
+        --cssx-list: [one; two];
+      }
+    `);
+    expect(theme.utilities?.['literal-values']?.declarations).toEqual([
+      { property: 'content', value: String.raw`"a } ; \"quoted\""` },
+      { property: 'background-image', value: '/* Keep a declaration comment. */ url("data:image/svg+xml;utf8,{x}")' },
+      { property: '--cssx-list', value: '[one; two]' },
+    ]);
+    expect(parseTheme('@utility no-semicolon { color: red }').utilities?.['no-semicolon']?.declarations).toEqual([
+      { property: 'color', value: 'red' },
+    ]);
+  });
+
+  it('reports duplicate, malformed, empty and unsupported utility definitions at stable source locations', () => {
+    expect(() => parseTheme('@utility example { color: red; }\n@utility example { color: blue; }')).toThrow(
+      'CSSX @utility "example" at 2:1: is defined more than once; the first definition is at 1:1.',
+    );
+    expect(() => parseTheme('@utility Uppercase { color: red; }')).toThrow(
+      'CSSX @utility "<invalid>" at 1:1: expected a lowercase static utility name.',
+    );
+    expect(() => parseTheme('@utility example color: red;')).toThrow(
+      'CSSX @utility "example" at 1:18: expected "{" after the utility name.',
+    );
+    expect(() => parseTheme('@utility example { }')).toThrow(
+      'CSSX @utility "example" at 1:1: the definition must contain at least one declaration.',
+    );
+    expect(() => parseTheme('@utility example {\n  color red;\n}')).toThrow(
+      'CSSX @utility "example" at 2:3: contains an invalid declaration "color red".',
+    );
+    expect(() => parseTheme('@utility example { @media (min-width: 40rem) { color: red; } }')).toThrow(
+      'CSSX @utility "example" at 1:20: nested selectors must start with one "&"',
+    );
+    expect(() => parseTheme('@utility example { &:hover { color: red; & > span { color: blue; } } }')).toThrow(
+      'CSSX @utility "example" at 1:51: nested selectors can only be one level deep.',
+    );
+    expect(() => parseTheme('@utility example { { color: red; } }')).toThrow(
+      'nested selectors must start with one "&"',
+    );
+    expect(() => parseTheme('@utility example { span & { color: red; } }')).toThrow(
+      'nested selectors must start with one "&"',
+    );
+    expect(() => parseTheme('@utility example { &:hover@media { color: red; } }')).toThrow(
+      'nested selectors must start with one "&"',
+    );
+    expect(() => parseTheme('@utility example { &:hover<unsafe> { color: red; } }')).toThrow(
+      'nested selectors must start with one "&"',
+    );
+    expect(() => parseTheme('@utility example { color: red; }\n@utility')).toThrow(
+      'CSSX @utility "<invalid>" at 2:1: expected a lowercase static utility name.',
+    );
+  });
+
+  it('rejects unsafe, unbalanced and unterminated utility input', () => {
+    expect(() => parseTheme('@utility example { &::before, &::after { content: ">"; } }')).toThrow(
+      'nested selectors must start with one "&"',
+    );
+    expect(() => parseTheme('@utility example { color: red; &:hover { } }')).toThrow(
+      'nested selector rules must contain a declaration',
+    );
+    expect(() => parseTheme('@utility example { color: calc(1rem; }')).toThrow(
+      'contains an unterminated string or unbalanced value',
+    );
+    expect(() => parseTheme('@utility example { color: "unterminated; }')).toThrow('has an unterminated block');
+    expect(() => parseTheme('@utility example { color: red; /* unfinished')).toThrow(
+      'contains an unterminated comment',
+    );
+    expect(() => parseCssxUtility('example', '/* unfinished', '/* unfinished', 0, 0)).toThrow(
+      'contains an unterminated comment',
+    );
+    expect(() => parseCssxUtility('example', 'color: red /* unfinished', 'color: red /* unfinished', 0, 0)).toThrow(
+      'contains an unterminated comment',
+    );
+    expect(() => parseCssxUtility('example', 'color: red);', 'color: red);', 0, 0)).toThrow(
+      'contains an unmatched closing parenthesis',
+    );
+    expect(() => parseCssxUtility('example', 'color: red];', 'color: red];', 0, 0)).toThrow(
+      'contains an unmatched closing bracket',
+    );
+    expect(() => parseCssxUtility('example', 'color: calc(1rem', 'color: calc(1rem', 0, 0)).toThrow(
+      'contains an unterminated string or unbalanced value',
+    );
+    expect(() => parseCssxUtility('example', 'content: "open', 'content: "open', 0, 0)).toThrow(
+      'contains an unterminated string or unbalanced value',
+    );
+    expect(() => parseCssxUtility('example', 'color: red }', 'color: red }', 0, 0)).toThrow(
+      'contains an unexpected closing brace',
+    );
+    expect(() => parseTheme('@utility example { ; color: red; }')).not.toThrow();
+    expect(() => parseTheme('@utility example { color: red; } body { color: blue; }')).toThrow(
+      'only accepts @theme and @utility blocks',
     );
   });
 });
