@@ -40,5 +40,22 @@ const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 </tr>
 </tbody>
 </table>
+<h2 id="design-system-policy">デザインシステムポリシー</h2>
+<p>デザインシステムポリシーは任意です。ビルドプラグインと CSSX IntelliSense は同じコンパイラルールを使うため、エディタとビルドで同じ候補に同じ診断が出ます。既存の動作を保つには <code>policy</code> オプションを省略します。</p>
+<pre><code>{`import cssx from '@cssxio/unplugin/vite';
+
+cssx({
+  policy: {
+    rules: {
+      arbitraryColors: 'error',
+      arbitrarySpacing: 'warn',
+      allowedTypography: { severity: 'error', allow: ['text-sm', 'font-semibold'] },
+      allowedZIndex: { severity: 'error', allow: ['z-10', 'z-50'] },
+      deprecatedUtilities: { severity: 'warn', replacements: { 'text-opacity-50': 'text-black/50' } },
+    },
+  },
+});`}</code></pre>
+<p>色と余白・サイズのルールはコンパイラが解決した宣言を調べます。テーマトークンに基づく意味のあるユーティリティは許可され、任意の生値は診断対象になります。プロジェクトの名前付き <code>@utility</code> は意味を持つ抽象化として扱います。タイポグラフィと z-index は明示的なユーティリティ許可リストを使います。廃止ユーティリティは現在のコンパイラが出力しないものでも置換案を表示します。</p>
+<p>エディタ診断には同じ JSON ポリシーを <code>cssxIntelliSense.policy</code> に設定します。ビルド診断の重大度は <code>warn</code> または <code>error</code> で、error はビルドを失敗させます。例外には、正確なルール ID、候補全体、ワークスペース相対のソースファイル、理由を指定します。共有 <code>evaluateCssxPolicy</code> API は CLI と CI から利用できるバージョン付き JSON レポートを返します。CSSX CLI の組み込み連携は CSSX-019 で実装します。</p>
 <h4 id="example">Example</h4>
 <Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />

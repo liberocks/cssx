@@ -209,10 +209,64 @@ const stylesheet = await compileCssxStylesheet([
 | `layer`                   | —                                       | CSS layer name that wraps generated CSS. It must be a single valid layer identifier, such as `cssx`.                                                                                                                                                    |
 | `theme`                   | —                                       | Inline CSSX `@theme`, static `@utility`, and `@custom-variant` source used while transforming and compiling CSS. The theme is compiled into generated rules; it does not add a global stylesheet.                                                       |
 | `themeFile`               | —                                       | Path, relative to the current working directory, to a CSSX theme file containing `@theme`, static `@utility`, and/or `@custom-variant` declarations. It is reread when CSS is generated; adapters watch it as a dependency. Do not use it with `theme`. |
+| `policy`                  | —                                       | Optional shared compiler policy. Warnings use the bundler diagnostic hook; configured errors fail the transform. Omit the option to preserve existing behavior.                                                                                         |
 | `darkMode`                | `media`                                 | Activates `dark:` utilities with the system color-scheme media query (`media`), `[data-theme=dark]` (`selector`), or a `.dark` ancestor (`class`). Use the selector that matches your theme controller.                                                 |
 | `preflight`               | `true`                                  | Adds Tailwind-compatible browser baseline rules before utilities. Set it to `false` only when the application deliberately owns a different global reset.                                                                                               |
 
 The universal adapter validates options when it is created. `theme` and `themeFile` cannot be used together. Invalid CSS paths and layer names fail the build before CSS is emitted. See the [compiler README](../compiler/README.md#project-defined-static-utilities) for `@utility` and [project-defined custom variants](../compiler/README.md#project-defined-custom-variants). CSSX does not process CSS `@import`; place extension declarations in the configured `themeFile`.
+
+### Design-system policy
+
+Policy uses the compiler's parsed candidate and resolved declarations. It is
+disabled when `policy` is omitted. The IntelliSense setting
+`cssxIntelliSense.policy` accepts this same JSON shape, and the compiler exports
+`evaluateCssxPolicy` for editor, CLI, and CI integrations. The built-in CSSX CLI
+command consumes this shared contract in CSSX-019.
+
+```ts
+import cssx from '@cssxio/unplugin/vite';
+
+cssx({
+  policy: {
+    rules: {
+      arbitraryColors: 'error',
+      arbitrarySpacing: 'warn',
+      allowedTypography: { severity: 'error', allow: ['text-sm', 'text-base', 'font-semibold'] },
+      allowedZIndex: { severity: 'error', allow: ['z-0', 'z-10', 'z-50'] },
+      deprecatedUtilities: {
+        severity: 'warn',
+        replacements: { 'text-opacity-50': 'text-black/50' },
+      },
+    },
+    exceptions: [
+      {
+        ruleId: 'cssx/arbitrary-colors',
+        candidate: 'bg-[#ff0000]',
+        source: 'src/LegacyBanner.tsx',
+        reason: 'Replace this legacy brand value after the asset migration.',
+      },
+    ],
+  },
+});
+```
+
+`arbitraryColors` checks resolved color declarations; `arbitrarySpacing` checks
+resolved spacing and sizing declarations. Direct references such as
+`bg-[var(--color-brand)]` are accepted when that token exists in the configured
+theme. A named project `@utility` is treated as a semantic abstraction. The
+typography and z-index allowlists contain exact utility names without variants;
+variants retain the same policy result. `deprecatedUtilities.replacements`
+maps exact utility names to human-readable replacement guidance, including
+utilities that the current compiler no longer emits.
+
+Each exception matches one exact rule ID, complete candidate, project-relative
+source path, and non-empty reason. Wildcards and global suppressions are
+rejected. Applied exceptions appear in the evaluator's `suppressions` array.
+`evaluateCssxPolicy({ candidates, theme, policy })` returns JSON with
+`schemaVersion: 1`, source-located diagnostics, suppressions, and error/warning
+counts. Build integrations turn `error` findings into failed transforms and
+forward `warn` findings through the bundler. IntelliSense uses the same
+evaluator and rule IDs, so editor results match build results.
 
 CSSX emits the Tailwind-compatible browser baseline by default, so utility
 migrations retain box sizing, inherited typography, link treatment, and native

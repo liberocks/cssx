@@ -102,6 +102,8 @@ const second = compileStyleRecords({ card: 'bg-white' }, { classNameAllocator })
 - `compileStyleRecordMaps(inputs, options?)` returns `CompiledStyleRecordMaps` for several maps. It uses one class-name namespace and exposes the shared `classes` map.
 - `classifyUtility(candidate)` returns a `UtilityConflictRecord` with the candidate's variant `scope`, write `group`, and cleared `conflicts`, or `null` when it cannot be composed safely.
 - `mergeCompiledStyles(styles)` applies `CompiledStyle` records from left to right and returns the final class string. Later utilities clear conflicting earlier groups in the same scope.
+- `evaluateCssxPolicy({ candidates, theme, policy })` applies shared design-system rules to parsed candidates and resolved declarations. Its JSON result contains source-located diagnostics, applied exceptions, and a count summary.
+- `validateCssxPolicy(policy)` validates the serializable policy configuration. `assertCssxPolicy(policy)` throws an actionable configuration error when the object is invalid.
 
 ### Types
 
@@ -126,6 +128,51 @@ const second = compileStyleRecords({ card: 'bg-white' }, { classNameAllocator })
 - `CssxTheme` is resolved theme data: `tokens`, `keyframes`, project-defined `utilities` and `customVariants`, output `mode`, and variable `prefix`.
 - `ThemeOutputMode` is `inline`, `reference`, or `static`. Inline output writes resolved values in rules; reference output emits used variables; static output emits all theme variables.
 - `serializeThemeTokens(theme, css)` emits the theme variable declarations required by CSS that references the theme. It is used by integrations that combine compiler output with precompiled package CSS.
+
+### Design-system policy
+
+Policy settings are optional and shared by build plugins, IntelliSense, and
+CLI integrations. Omit `policy` or set a rule to `off` to keep that rule
+inactive. The evaluator accepts the compiler's parsed theme so every tool uses
+the same candidate parser and declaration resolver.
+
+```ts
+import { evaluateCssxPolicy, parseTheme } from '@cssxio/compiler';
+
+const policy = {
+  rules: {
+    arbitraryColors: 'error',
+    arbitrarySpacing: 'warn',
+    allowedTypography: { severity: 'error', allow: ['text-sm', 'font-semibold'] },
+    allowedZIndex: { severity: 'error', allow: ['z-10', 'z-50'] },
+    deprecatedUtilities: { severity: 'warn', replacements: { 'text-opacity-50': 'text-black/50' } },
+  },
+  exceptions: [
+    {
+      ruleId: 'cssx/arbitrary-colors',
+      candidate: 'bg-[#ff0000]',
+      source: 'src/LegacyBanner.tsx',
+      reason: 'Temporary exception during brand asset migration.',
+    },
+  ],
+} as const;
+
+const report = evaluateCssxPolicy({
+  candidates: [{ candidate: 'bg-[#ff0000]', location: { source: 'src/LegacyBanner.tsx', line: 8, column: 14 } }],
+  theme: parseTheme('@theme { --color-brand: #123456; }'),
+  policy,
+});
+```
+
+Rule IDs are stable `cssx/...` strings. Diagnostics use zero-based source
+coordinates, candidate text, severity, remediation, and an optional replacement.
+Exceptions must match one complete candidate, one exact workspace-relative
+source path, and one rule ID; a reason is required. Wildcards and unscoped
+exceptions are invalid. Suppressed findings remain visible in the report's
+`suppressions` array. Named `@utility` definitions are semantic abstractions;
+arbitrary color and spacing checks inspect the declarations the compiler
+resolved. A direct reference to one declared theme token is accepted. Policy
+does not change CSS generation or runtime behavior.
 
 `theme` is CSSX `@theme`, `@utility`, and `@custom-variant` input added to the default theme. CSSX validates it, resolves token references while building, and rejects invalid declarations, unsafe values, missing tokens, and circular references. Custom color and breakpoint tokens can define utility values without adding global CSS.
 

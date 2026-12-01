@@ -351,8 +351,16 @@ export const docsMetadata: Record<string, DocMetadata> = {
     description: 'How CSSX parses utility strings, values, modifiers, and declarations.',
     section: 'Utility syntax',
     order: 1,
-    keywords: ['utility syntax', 'arbitrary values', 'important', 'negative', 'custom properties'],
+    keywords: [
+      'utility syntax',
+      'arbitrary values',
+      'important',
+      'negative',
+      'custom properties',
+      'design system policy',
+    ],
     headings: [
+      { depth: 2, slug: 'design-system-policy', text: 'Design-system policy' },
       {
         depth: 4,
         slug: 'example',
@@ -360,7 +368,7 @@ export const docsMetadata: Record<string, DocMetadata> = {
       },
     ],
     searchText:
-      "cssx checks every utility while building. a bracketed value must be static and safe. an unsupported utility stops the build. the examples below use @cssxio/cssx. class styles -<utility> negates supported spacing, dimensions, order, angles, hue rotation, and scale values. !<utility> or <utility>! marks every declaration emitted by the utility as !important. <family>-[value] provides a validated static arbitrary value for that family. <supported-family>-(--property) uses var(--property) where that family accepts custom properties. [property:value] emits one validated static declaration. example const styles = cssx.create({ card: 'sm:!-mt-2 bg-position-(--hero-position)', }); <article {...cssx.props(styles.card)} />;",
+      "cssx checks every utility while building. a bracketed value must be static and safe. an unsupported utility stops the build. optional design-system policy is disabled by default and shares compiler rules between the plugin, IntelliSense, and CLI integrations. arbitraryColors and arbitrarySpacing inspect resolved declarations; semantic theme utilities and named @utility definitions are distinguished from raw values. allowedTypography and allowedZIndex use explicit candidate allowlists. deprecatedUtilities includes replacements for older names. exact exceptions include rule ID, full candidate, workspace-relative source, and reason. error findings fail builds, warning findings use the bundler warning hook. evaluateCssxPolicy returns schemaVersion 1 diagnostics, suppressions, and error/warning counts. class styles -<utility> negates supported spacing, dimensions, order, angles, hue rotation, and scale values. !<utility> or <utility>! marks every declaration emitted by the utility as !important. <family>-[value] provides a validated static arbitrary value for that family. <supported-family>-(--property) uses var(--property) where that family accepts custom properties. [property:value] emits one validated static declaration. example const styles = cssx.create({ card: 'sm:!-mt-2 bg-position-(--hero-position)', }); <article {...cssx.props(styles.card)} />;",
   },
   'utilities/tables': {
     title: 'Tables',
