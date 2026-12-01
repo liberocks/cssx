@@ -105,6 +105,39 @@ describe('project scan persistent cache', () => {
     expect(await createContext({}, true)).toBeDefined();
   });
 
+  it('invalidates persistent project-scan cache fingerprints when registered extension data changes', async () => {
+    const extension = {
+      schemaVersion: 1,
+      name: '@acme/cache-extension',
+      version: '1.0.0',
+      cssxApi: '^1.0.0',
+      utilities: [{ name: 'cache-utility', declarations: [{ property: 'display', value: 'block' }] }],
+    };
+    const first = await createContext({ extensions: [extension] });
+    const reordered = await createContext({
+      extensions: [
+        {
+          utilities: extension.utilities,
+          cssxApi: extension.cssxApi,
+          version: extension.version,
+          name: extension.name,
+          schemaVersion: extension.schemaVersion,
+        },
+      ],
+    });
+    const changed = await createContext({
+      extensions: [
+        {
+          ...extension,
+          utilities: [{ name: 'cache-utility', declarations: [{ property: 'display', value: 'grid' }] }],
+        },
+      ],
+    });
+
+    expect(first?.fingerprint).toBe(reordered?.fingerprint);
+    expect(first?.fingerprint).not.toBe(changed?.fingerprint);
+  });
+
   it('declines options that cannot be represented safely as JSON', async () => {
     await expect(createContext({ theme: Number.NaN as unknown as string })).resolves.toBeUndefined();
     await expect(

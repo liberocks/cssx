@@ -1,4 +1,4 @@
-import type { ClassNameOptions, CssxPolicyOptions, DarkMode, ReusabilityBudget } from '@cssxio/compiler';
+import type { ClassNameOptions, CssxExtension, CssxPolicyOptions, DarkMode, ReusabilityBudget } from '@cssxio/compiler';
 
 import type { CssxNextMdxOptions } from '../adapters/next-mdx';
 
@@ -86,6 +86,8 @@ export interface CssxPluginOptions {
   readonly theme?: string;
   /** Path to a CSSX `@theme` file. Cannot be used with `theme`. */
   readonly themeFile?: string;
+  /** Explicit, serializable extension manifests. The plugin never discovers or loads extensions itself. */
+  readonly extensions?: readonly CssxExtension[];
   /** Optional CSS layer that wraps the generated CSS. */
   readonly layer?: string;
   /** Controls how aggressively static styles share generated class fragments. */

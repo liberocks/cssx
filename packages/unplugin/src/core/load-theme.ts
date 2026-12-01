@@ -1,3 +1,4 @@
+import { mergeCssxExtensionTheme } from '@cssxio/compiler';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -17,7 +18,10 @@ const themeCache = new Map<string, { readonly signature: string; readonly source
  */
 export async function loadTheme(options: CssxPluginOptions, root = process.cwd()): Promise<string | undefined> {
   if (options.themeFile === undefined) {
-    return options.theme;
+    if (options.theme === undefined && !options.extensions?.length) {
+      return undefined;
+    }
+    return mergeCssxExtensionTheme(options.theme, options.extensions);
   }
   const fileName = resolve(root, options.themeFile);
   const info = await stat(fileName, { bigint: true });
@@ -28,5 +32,5 @@ export async function loadTheme(options: CssxPluginOptions, root = process.cwd()
   }
   const source = await readFile(fileName, 'utf8');
   themeCache.set(fileName, { signature, source });
-  return source;
+  return mergeCssxExtensionTheme(source, options.extensions);
 }
