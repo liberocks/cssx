@@ -6,7 +6,12 @@ export const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '.
 
 /** Public package entry points and exports that must remain available to consumers. */
 export const publicExports = [
-  { specifier: '@cssxio/cssx', packageDirectory: 'packages/cssx', exportPath: '.', exports: ['create', 'props', 'sx'] },
+  {
+    specifier: '@cssxio/cssx',
+    packageDirectory: 'packages/cssx',
+    exportPath: '.',
+    exports: ['create', 'props', 'sx', 'variants'],
+  },
   {
     specifier: '@cssxio/compiler',
     packageDirectory: 'packages/compiler',

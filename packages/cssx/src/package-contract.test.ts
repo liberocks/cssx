@@ -141,9 +141,26 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
 const styles = cssx.create({ page: 'flex p-6', title: 'text-lg' });
 const page: cssx.CompiledStyle = styles.page;
 const props: { readonly className: string } = cssx.props(styles.page, styles.title);
+const button = cssx.variants({
+  base: 'inline-flex rounded-md',
+  variants: {
+    intent: { primary: 'bg-blue-600', outline: 'border bg-transparent' },
+    disabled: { true: 'opacity-50', false: null },
+  },
+  defaultVariants: { intent: 'primary', disabled: false },
+  compoundVariants: [{ intent: ['primary', 'outline'], disabled: true, className: 'font-medium' }],
+});
+const selectedButton: readonly cssx.StyleInput[] = button({ intent: 'outline', disabled: true });
+const buttonProps: { readonly className: string } = cssx.props(button({ className: 'app-button' }));
+// @ts-expect-error Unknown recipe axes must fail against the published type declarations.
+button({ shape: 'pill' });
+// @ts-expect-error Unknown axis options must fail against the published type declarations.
+button({ intent: 'ghost' });
 
 void page;
 void props;
+void selectedButton;
+void buttonProps;
 `,
     );
 
