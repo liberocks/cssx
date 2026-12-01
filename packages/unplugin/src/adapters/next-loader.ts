@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 
-import { createCssxDebugReport } from '../core/create-debug-report';
 import type { CssxPluginOptions } from '../core/options';
 import {
   developmentPluginOptions,
@@ -253,6 +252,8 @@ async function writeNextStylesheet(
     root,
   );
   if (options.debug) {
+    const debugReportModule = '@cssxio/unplugin/internal/debug-report';
+    const { createCssxDebugReport } = (await import(debugReportModule)) as typeof import('../core/create-debug-report');
     const report = createCssxDebugReport(modules, stylesheet.css, { ...reportOptions, theme }, root);
     if (options.debug === true) {
       console.info(

@@ -21,7 +21,9 @@
       "@cssxio/babel-plugin": ["packages/babel-plugin/src/index.ts"],
       "@cssxio/unplugin/internal/development-runtime": ["packages/unplugin/src/development-runtime.ts"],
       "@cssxio/unplugin/internal/transform-runtime": ["packages/unplugin/src/transform-runtime.ts"],
-      "@cssxio/unplugin/internal/package-styles-runtime": ["packages/unplugin/src/package-styles-runtime.ts"]
+      "@cssxio/unplugin/internal/package-styles-runtime": ["packages/unplugin/src/package-styles-runtime.ts"],
+      "@cssxio/unplugin/internal/debug-report": ["packages/unplugin/src/core/create-debug-report.ts"],
+      "@cssxio/unplugin/esbuild": ["packages/unplugin/src/adapters/esbuild.ts"]
     }
   },
   "include": ["packages/**/*.ts", "vitest.config.ts"],

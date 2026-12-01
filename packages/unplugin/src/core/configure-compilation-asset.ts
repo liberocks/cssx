@@ -7,7 +7,6 @@ import { compileCssxStylesheet, cssSourceMap, cssWithSourceMapComment } from '..
 import type { CssxSourceModule } from '../native/stylesheet-types';
 import { mergeCssxSourceModules } from '../transforms/merge-cssx-source-modules';
 import { sourceDataFromModule } from '../transforms/source-data-from-module';
-import { createCssxDebugReport } from './create-debug-report';
 import { resolveCssFileName } from './options';
 import type { CssxPluginOptions } from './options';
 import { includePackageStyleModulesIfConfigured } from './package-style-integration';
@@ -55,6 +54,7 @@ export function configureCompilationAsset(
         stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONS,
       },
       async () => {
+        const root = compiler.context ?? process.cwd();
         const collectedData = projectSourceData
           ? await projectSourceData()
           : mergeCssxSourceModules(
@@ -64,7 +64,7 @@ export function configureCompilationAsset(
               transformedDataById?.values() ?? [],
             );
         const sourceData = await includePackageStyleModulesIfConfigured(
-          compiler.context ?? process.cwd(),
+          root,
           pluginOptions?.packageStyles,
           collectedData,
         );
@@ -76,21 +76,23 @@ export function configureCompilationAsset(
           sourceMap,
           darkMode,
           preflight,
-          compiler.context ?? process.cwd(),
+          root,
         );
         if (pluginOptions?.debug) {
+          const debugReportModule = '@cssxio/unplugin/internal/debug-report';
+          const { createCssxDebugReport } = (await import(debugReportModule)) as typeof import('./create-debug-report');
           const report = createCssxDebugReport(
             sourceData,
             compiled.css,
             { ...pluginOptions, theme: resolvedTheme },
-            compiler.context ?? process.cwd(),
+            root,
           );
           if (pluginOptions.debug === true) {
             console.info(
               `CSSX: ${report.naming.mode} naming; ${report.classes.filter((item) => item.selectorFound).length}/${report.classes.length} generated classes have selectors; compiler mappings ${report.serverClientMappings.status}${report.serverClientMappings.conflicts.length ? ` (${report.serverClientMappings.conflicts.length} utility conflicts)` : ''}.`,
             );
           } else {
-            const reportPath = resolve(compiler.context, pluginOptions.debug.reportFile);
+            const reportPath = resolve(root, pluginOptions.debug.reportFile);
             await mkdir(dirname(reportPath), { recursive: true });
             await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
           }

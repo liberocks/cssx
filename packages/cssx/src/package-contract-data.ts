@@ -100,6 +100,12 @@ export const publicExports = [
     exports: ['default'],
   },
   {
+    specifier: '@cssxio/unplugin/internal/debug-report',
+    packageDirectory: 'packages/unplugin',
+    exportPath: './internal/debug-report',
+    exports: ['createCssxDebugReport'],
+  },
+  {
     specifier: '@cssxio/unplugin/internal/development-runtime',
     packageDirectory: 'packages/unplugin',
     exportPath: './internal/development-runtime',

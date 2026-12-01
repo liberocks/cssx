@@ -58,6 +58,11 @@
       "import": "./dist/package-styles-runtime.js",
       "require": "./dist/package-styles-runtime.cjs"
     },
+    "./internal/debug-report": {
+      "types": "./dist/core/create-debug-report.d.ts",
+      "import": "./dist/core/create-debug-report.js",
+      "require": "./dist/core/create-debug-report.cjs"
+    },
     "./rspack": {
       "types": "./dist/rspack.d.ts",
       "import": "./dist/rspack.js",
@@ -74,7 +79,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsup src/index.ts src/vite.ts src/rollup.ts src/webpack.ts src/rspack.ts src/esbuild.ts src/next.ts src/next-loader.ts src/development-runtime.ts src/transform-runtime.ts src/package-styles-runtime.ts src/unplugin-factory-runtime.ts --format esm,cjs --dts --minify --external @cssxio/unplugin/esbuild --external @cssxio/unplugin/internal/development-runtime --external @cssxio/unplugin/internal/transform-runtime --external @cssxio/unplugin/internal/package-styles-runtime --clean"
+    "build": "tsup src/index.ts src/vite.ts src/rollup.ts src/webpack.ts src/rspack.ts src/esbuild.ts src/next.ts src/next-loader.ts src/development-runtime.ts src/transform-runtime.ts src/package-styles-runtime.ts src/unplugin-factory-runtime.ts src/core/create-debug-report.ts --format esm,cjs --dts --minify --external @cssxio/unplugin/esbuild --external @cssxio/unplugin/internal/development-runtime --external @cssxio/unplugin/internal/transform-runtime --external @cssxio/unplugin/internal/package-styles-runtime --external @cssxio/unplugin/internal/debug-report --clean"
   },
   "dependencies": {
     "@babel/core": "^7.29.7",

@@ -55,7 +55,7 @@ it('writes the structured diagnostic report when debug has a report path', async
       undefined,
       undefined,
       false,
-      async () => [moduleData],
+      async () => [{ ...moduleData, id: join(root, 'card.tsx') }],
       { debug: { reportFile: 'reports/cssx.json' } },
     );
     await harness.emit();
@@ -65,7 +65,7 @@ it('writes the structured diagnostic report when debug has a report path', async
     };
     expect(report.classes).toContainEqual({
       className: 's0x',
-      module: '/project/card.tsx',
+      module: 'card.tsx',
       utilities: ['p-4'],
       line: 3,
       column: 5,
