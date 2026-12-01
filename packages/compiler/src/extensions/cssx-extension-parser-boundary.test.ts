@@ -4,8 +4,7 @@ import { defineCssxExtension, mergeCssxExtensionTheme } from './cssx-extension';
 import type { CssxExtension } from './cssx-extension';
 
 const themeMock = vi.hoisted(() => ({
-  override: null as
-    null | ((source: string, theme: import('../theme/theme').CssxTheme) => import('../theme/theme').CssxTheme),
+  override: null as null | ((source: string, theme: import('../theme/theme').CssxTheme) => unknown),
 }));
 
 vi.mock('../theme/theme', async (importOriginal) => {
@@ -14,7 +13,7 @@ vi.mock('../theme/theme', async (importOriginal) => {
     ...original,
     parseTheme: (source = '') => {
       const parsed = original.parseTheme(source);
-      return themeMock.override?.(source, parsed) ?? parsed;
+      return (themeMock.override?.(source, parsed) ?? parsed) as typeof parsed;
     },
   };
 });
@@ -61,7 +60,9 @@ describe('CSSX extension parser boundary', () => {
     );
 
     themeMock.override = (source, parsed) => {
-      if (!source.includes('@utility')) return parsed;
+      if (!source.includes('@utility')) {
+        return parsed;
+      }
       const utility = parsed.utilities?.['parser-probe'];
       return {
         ...parsed,
@@ -85,7 +86,9 @@ describe('CSSX extension parser boundary', () => {
     );
 
     themeMock.override = (source, parsed) => {
-      if (!source.includes('@utility')) return parsed;
+      if (!source.includes('@utility')) {
+        return parsed;
+      }
       const variant = parsed.customVariants?.['parser-state'];
       return {
         ...parsed,
@@ -100,7 +103,9 @@ describe('CSSX extension parser boundary', () => {
 
   it('preserves parser diagnostics and labels failures while merging the combined project theme', () => {
     themeMock.override = (source) => {
-      if (source.includes('@utility')) throw new Error('rejected extension parse');
+      if (source.includes('@utility')) {
+        throw new Error('rejected extension parse');
+      }
       return undefined as never;
     };
     expect(() => defineCssxExtension(extension)).toThrow(
@@ -108,7 +113,9 @@ describe('CSSX extension parser boundary', () => {
     );
 
     themeMock.override = (source) => {
-      if (source.includes('@utility')) throw 'rejected extension parse';
+      if (source.includes('@utility')) {
+        throw 'rejected extension parse';
+      }
       return undefined as never;
     };
     expect(() => defineCssxExtension(extension)).toThrow(
@@ -116,7 +123,9 @@ describe('CSSX extension parser boundary', () => {
     );
 
     themeMock.override = (source) => {
-      if (source.includes('@theme') && source.includes('@utility')) throw new Error('rejected combined theme');
+      if (source.includes('@theme') && source.includes('@utility')) {
+        throw new Error('rejected combined theme');
+      }
       return undefined as never;
     };
     expect(() => mergeCssxExtensionTheme('@theme { --color-marker: red; }', [extension])).toThrow(

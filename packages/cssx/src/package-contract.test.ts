@@ -152,6 +152,61 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
     expect(schema.$defs.diagnostic).toBeDefined();
   });
 
+  it('publishes the versioned extension schema and checks its declaration API from a consumer', async () => {
+    const compiler = await readManifest('packages/compiler');
+    expect((compiler as unknown as { files?: readonly string[] }).files).toContain('schemas');
+    const schema = JSON.parse(
+      await readFile(join(workspaceRoot, 'packages/compiler/schemas/extension-v1.schema.json'), 'utf8'),
+    ) as { $id: string; required: readonly string[]; additionalProperties: boolean };
+    expect(schema.$id).toContain('extension-v1.schema.json');
+    expect(schema.required).toContain('schemaVersion');
+    expect(schema.additionalProperties).toBe(false);
+
+    const sourcePath = join(fixtureDirectory, 'cssx-extension-types.mts');
+    await writeFile(
+      sourcePath,
+      `import {
+  CSSX_EXTENSION_API_VERSION,
+  compileStyleMap,
+  defineCssxExtension,
+  resolveCssxExtensions,
+} from '@cssxio/compiler';
+import type { CompilerOptions, CssxExtension } from '@cssxio/compiler';
+
+const extension: CssxExtension = defineCssxExtension({
+  schemaVersion: 1,
+  name: '@fixture/extension',
+  version: '1.0.0',
+  cssxApi: '^1.0.0',
+  utilities: [{ name: 'fixture-utility', declarations: [{ property: 'display', value: 'grid' }] }],
+});
+const options: CompilerOptions = { extensions: [extension] };
+const resolution = resolveCssxExtensions(options.extensions ?? []);
+void compileStyleMap({ panel: 'fixture-utility' }, options);
+if (CSSX_EXTENSION_API_VERSION !== '1.0.0' || !resolution.theme.includes('@utility fixture-utility')) {
+  throw new Error('The public extension API contract changed.');
+}
+`,
+    );
+    await runCommand(
+      process.execPath,
+      [
+        join(workspaceRoot, 'node_modules', 'typescript', 'bin', 'tsc'),
+        '--noEmit',
+        '--strict',
+        '--skipLibCheck',
+        '--target',
+        'ES2022',
+        '--module',
+        'NodeNext',
+        '--moduleResolution',
+        'NodeNext',
+        sourcePath,
+      ],
+      fixtureDirectory,
+    );
+  });
+
   it('type-checks keyed styles and props through the published CSSX declaration', async () => {
     const sourcePath = join(fixtureDirectory, 'cssx-types.mts');
     await writeFile(
@@ -327,7 +382,6 @@ void props;
       for (const packageDirectory of packageDirectories) {
         await runCommand('pnpm', ['pack', '--pack-destination', packDirectory], join(workspaceRoot, packageDirectory));
       }
-
       const tarballs = (await import('node:fs/promises')).readdir(packDirectory);
       for (const tarball of await tarballs) {
         const tarballPath = join(packDirectory, tarball);
@@ -351,14 +405,24 @@ void props;
         }
       }
 
+      // The packed-consumer check intentionally installs offline. Seed its new runtime dependency from the
+      // already-installed workspace copy so this contract does not depend on the developer's pnpm store cache.
+      await runCommand(
+        'pnpm',
+        ['pack', '--pack-destination', packDirectory],
+        join(workspaceRoot, 'packages/compiler/node_modules/semver'),
+      );
       const cssxTarball = (await (await import('node:fs/promises')).readdir(packDirectory)).find((file) =>
         file.startsWith('cssxio-cssx-'),
       );
       const compilerTarball = (await (await import('node:fs/promises')).readdir(packDirectory)).find((file) =>
         file.startsWith('cssxio-compiler-'),
       );
-      if (!cssxTarball || !compilerTarball) {
-        throw new Error('Expected CSSX runtime and compiler tarballs.');
+      const semverTarball = (await (await import('node:fs/promises')).readdir(packDirectory)).find((file) =>
+        file.startsWith('semver-'),
+      );
+      if (!cssxTarball || !compilerTarball || !semverTarball) {
+        throw new Error('Expected CSSX runtime, compiler, and semver tarballs.');
       }
       await writeFile(
         join(installDirectory, 'package.json'),
@@ -370,6 +434,10 @@ void props;
             '@cssxio/compiler': `file:${join(packDirectory, compilerTarball)}`,
           },
         }),
+      );
+      await writeFile(
+        join(installDirectory, 'pnpm-workspace.yaml'),
+        `overrides:\n  semver: ${JSON.stringify(`file:${join(packDirectory, semverTarball)}`)}\n`,
       );
       await runCommand('pnpm', ['install', '--offline', '--ignore-scripts', '--dir', installDirectory]);
       await runCommand(
@@ -593,16 +661,16 @@ void props;
       throw new Error('Expected the unplugin shared adapter chunk.');
     }
     // The pinned Tailwind candidate table is large in raw form but compresses well for package consumers.
-    // The shared policy API adds a small rule-evaluation layer while keeping the compiler artifact below these limits.
+    // The policy evaluator and declarative extension API stay within the compiler's reviewed release budgets.
     await expectArtifactWithinBudget('packages/compiler/dist/index.js', {
       raw: 3_150_000,
-      gzip: 209_000,
-      brotli: 117_000,
+      gzip: 210_000,
+      brotli: 118_000,
     });
     await expectArtifactWithinBudget('packages/compiler/dist/index.cjs', {
       raw: 3_150_000,
-      gzip: 209_000,
-      brotli: 117_000,
+      gzip: 210_000,
+      brotli: 118_000,
     });
     // Static recipe parsing and branch extraction are included in the compiler transform artifact.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {

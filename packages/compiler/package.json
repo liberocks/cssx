@@ -26,7 +26,7 @@
   ],
   "sideEffects": false,
   "dependencies": {
-    "semver": "^7.8.5"
+    "semver": "7.8.5"
   },
   "scripts": {
     "build": "tsup && node ../../scripts/write-build-manifest.mjs"

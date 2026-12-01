@@ -47,7 +47,10 @@ export interface CssxExtensionResolution {
   readonly theme: string;
 }
 
+/** Record used while validating untrusted JSON-compatible manifest values. */
 type DataRecord = Record<string, unknown>;
+
+/** Internal representation with omitted optional manifest arrays normalized to empty arrays. */
 type NormalizedCssxExtension = CssxExtension & {
   readonly dependencies: readonly CssxExtensionDependency[];
   readonly utilities: readonly CssxExtensionUtility[];
@@ -186,6 +189,7 @@ export function mergeCssxExtensionTheme(
   return combined;
 }
 
+/** Validates one external value and creates a deterministic immutable manifest copy. */
 function normalizeExtension(value: unknown): NormalizedCssxExtension {
   const input = record(value, 'CSSX extension');
   onlyKeys(
@@ -233,6 +237,7 @@ function normalizeExtension(value: unknown): NormalizedCssxExtension {
   });
 }
 
+/** Validates and sorts the dependency declarations in a manifest. */
 function normalizeDependencies(value: unknown, extensionName: string): CssxExtensionDependency[] {
   if (value === undefined) {
     return [];
@@ -272,6 +277,7 @@ function normalizeDependencies(value: unknown, extensionName: string): CssxExten
     .sort((left, right) => compareText(left.name, right.name));
 }
 
+/** Validates and sorts the utility declarations in a manifest. */
 function normalizeUtilities(value: unknown, extensionName: string): CssxExtensionUtility[] {
   if (value === undefined) {
     return [];
@@ -301,6 +307,7 @@ function normalizeUtilities(value: unknown, extensionName: string): CssxExtensio
     .sort((left, right) => compareText(left.name, right.name));
 }
 
+/** Validates one static CSS declaration and optional nested selector suffix. */
 function normalizeDeclaration(value: unknown, extensionName: string, utilityName: string): CssxUtilityDeclaration {
   const declaration = record(value, `CSSX extension "${extensionName}" utility "${utilityName}" declaration`);
   onlyKeys(declaration, ['property', 'value', 'selectorSuffix'], `CSSX extension "${extensionName}" declaration`);
@@ -334,6 +341,7 @@ function normalizeDeclaration(value: unknown, extensionName: string, utilityName
   return Object.freeze({ property: normalizedProperty, value: cssValue, selectorSuffix: selectorSuffix.trim() });
 }
 
+/** Validates and sorts the custom selector variants in a manifest. */
 function normalizeVariants(value: unknown, extensionName: string): CssxExtensionVariant[] {
   if (value === undefined) {
     return [];
@@ -363,6 +371,7 @@ function normalizeVariants(value: unknown, extensionName: string): CssxExtension
     .sort((left, right) => compareText(left.name, right.name));
 }
 
+/** Ensures compiler parsing preserves only the definitions declared by this extension. */
 function validateExtensionTheme(extension: NormalizedCssxExtension): void {
   const source = serializeCssxExtensionTheme(extension);
   let parsed;
@@ -418,6 +427,7 @@ function validateExtensionTheme(extension: NormalizedCssxExtension): void {
   }
 }
 
+/** Serializes normalized manifest entries using the compiler's existing theme syntax. */
 function serializeCssxExtensionTheme(extension: NormalizedCssxExtension): string {
   const sections: string[] = [];
   for (const utility of extension.utilities) {
@@ -446,6 +456,7 @@ function serializeCssxExtensionTheme(extension: NormalizedCssxExtension): string
   return sections.join('\n');
 }
 
+/** Narrows a manifest value to a non-null object record. */
 function record(value: unknown, description: string): DataRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error(`${description} must be an object.`);
@@ -453,6 +464,7 @@ function record(value: unknown, description: string): DataRecord {
   return value as DataRecord;
 }
 
+/** Rejects fields that are outside the selected extension schema version. */
 function onlyKeys(value: DataRecord, allowed: readonly string[], description: string): void {
   const unknown = Object.keys(value).find((key) => !allowed.includes(key));
   if (unknown) {
@@ -460,6 +472,7 @@ function onlyKeys(value: DataRecord, allowed: readonly string[], description: st
   }
 }
 
+/** Reads a required non-empty string from an external manifest value. */
 function requiredString(value: unknown, description: string): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new Error(`${description} must be a non-empty string.`);
@@ -467,36 +480,44 @@ function requiredString(value: unknown, description: string): string {
   return value.trim();
 }
 
+/** Checks the package-name syntax accepted for extension identifiers. */
 function isPackageName(value: string): boolean {
   return /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(value);
 }
 
+/** Checks the static, lowercase name syntax accepted by CSSX definitions. */
 function isCssxDefinitionName(value: string): boolean {
   return /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(value);
 }
 
+/** Compares string records without relying on insertion order. */
 function sameEntries(left: Readonly<Record<string, string>>, right: Readonly<Record<string, string>>): boolean {
   return JSON.stringify(sortedEntries(left)) === JSON.stringify(sortedEntries(right));
 }
 
+/** Returns string record entries in stable key order for comparison. */
 function sortedEntries(value: Readonly<Record<string, string>>): [string, string][] {
   return Object.keys(value)
     .sort(compareText)
     .map((key) => [key, value[key]!]);
 }
 
+/** Compares already-normalized string lists in order. */
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/** Sorts strings using locale-independent code-unit ordering. */
 function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
+/** Adds extension identity to a validation or parser error. */
 function extensionError(extension: CssxExtension, message: string): Error {
   return new Error(`CSSX extension "${extension.name}" v${extension.version}: ${message}`);
 }
 
+/** Converts thrown values to a concise diagnostic string. */
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

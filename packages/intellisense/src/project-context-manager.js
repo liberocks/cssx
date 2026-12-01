@@ -3,6 +3,7 @@
 
 /** Creates immutable project snapshots with the compiler's resolver. */
 const { createProjectSnapshot } = require('./project-resolver');
+/** Imports the public compiler API used to merge configured extension definitions. */
 const { mergeCssxExtensionTheme } = require('@cssxio/compiler');
 
 /** VS Code settings group used by project-aware IntelliSense. */

@@ -187,6 +187,22 @@ export const docsMetadata: Record<string, DocMetadata> = {
     searchText:
       'cssx CLI read only agent CI noninteractive validate --json explain candidate tokens theme css inspect source file analyze static candidate frequency. CSSX-018 shared policy evaluator JSON policy theme file importSource. schemaVersion 1 public cli-report-v1.schema.json. one JSON stdout, stable diagnostic code severity file candidate suggestion zero-based range deterministic order. exit 0 pass or policy warning, 1 unsupported utility or source parse error or policy error, 2 usage path config error. only imported sx static strings; aliases namespace shadowing; no ordinary className, dynamic string, execution of bundler JavaScript config. no source edits, CSS generation, repair patch. formatter --check default, write explicit. migration dry run default.',
   },
+  'utilities/extension-sdk': {
+    title: 'Extension SDK',
+    description: 'Publish static utilities and selector variants through the versioned, data-only extension API.',
+    section: 'Advanced',
+    order: 27,
+    keywords: ['extension', 'SDK', 'plugin', 'utility', 'custom variant', 'SemVer', 'manifest', 'IntelliSense'],
+    headings: [
+      { depth: 2, slug: 'define-an-extension-package', text: 'Define an extension package' },
+      { depth: 2, slug: 'register-in-the-build', text: 'Register in the build' },
+      { depth: 2, slug: 'compatibility-and-order', text: 'Compatibility and ordering' },
+      { depth: 2, slug: 'editor-manifests', text: 'Editor manifests' },
+      { depth: 2, slug: 'trust-and-security-boundary', text: 'Trust and security boundary' },
+    ],
+    searchText:
+      'third-party extension SDK defineCssxExtension resolveCssxExtensions CSSX_EXTENSION_API_VERSION 1.0.0 CssxExtension manifest-v1 schema schemaVersion name exact package version cssxApi semver range dependencies utilities declarations property value selectorSuffix variants selector static data only no hooks callbacks. consumer explicitly imports package and passes extensions to cssx bundler plugin. deterministic dependency topological order lexical tie break conflicts duplicate names project theme version mismatch actionable. IntelliSense extensionFiles workspace-relative JSON files no JavaScript execution watches edits. no automatic package discovery Tailwind plugins or untrusted runtime hooks.',
+  },
   'utilities/containment-rendering': {
     title: 'Containment and rendering',
     description: 'Content visibility, containment, intrinsic sizes, and image rendering.',

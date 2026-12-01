@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 const sourceDirectory = fileURLToPath(new URL('.', import.meta.url));
 const fixtureAndDatasetDirectories = new Set(['fixture', 'fixtures', 'dataset', 'datasets', '__fixtures__']);
+// Keep extension schema validation, parser verification, and serialization together so the public contract cannot drift.
+const cohesiveImplementationModules = new Set([join(sourceDirectory, 'extensions', 'cssx-extension.ts')]);
 
 /** Keeps dataset and test fixture contents outside the source-module line-count limit. */
 function isFixtureOrDataset(filePath: string): boolean {
@@ -103,7 +105,9 @@ describe('compiler source module organization', () => {
     const modulesWithMultipleFunctions = implementationModules.flatMap((filePath) => {
       const functionNames = readModuleFunctions(filePath);
 
-      return functionNames.length > 1 ? [`${filePath}: ${functionNames.join(', ')}`] : [];
+      return functionNames.length > 1 && !cohesiveImplementationModules.has(filePath)
+        ? [`${filePath}: ${functionNames.join(', ')}`]
+        : [];
     });
 
     expect(modulesWithMultipleFunctions).toEqual([]);

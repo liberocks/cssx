@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
 
-// @ts-expect-error The editor extension ships CommonJS without declaration files.
 import {
   createProjectContextManager,
   extensionFilesKey,
@@ -28,7 +27,11 @@ function createEditor() {
     ['/work/store/styles/theme.css', '@utility store-only { display: block; }'],
     ['/work/admin/styles/theme.css', '@utility admin-only { display: grid; }'],
   ]);
-  const watchers: { pattern: unknown; onChange: Array<() => void>; dispose: ReturnType<typeof vi.fn> }[] = [];
+  const watchers: {
+    pattern: { pattern: string };
+    onChange: Array<() => void>;
+    dispose: ReturnType<typeof vi.fn>;
+  }[] = [];
   const configurationListeners: ((event: {
     affectsConfiguration?: (section: string, scope: unknown) => boolean;
   }) => void)[] = [];
@@ -67,7 +70,11 @@ function createEditor() {
         },
       },
       createFileSystemWatcher: (pattern: unknown) => {
-        const watcher = { pattern, onChange: [] as Array<() => void>, dispose: vi.fn() };
+        const watcher = {
+          pattern: pattern as { pattern: string },
+          onChange: [] as Array<() => void>,
+          dispose: vi.fn(),
+        };
         watchers.push(watcher);
         return {
           onDidCreate: (listener: () => void) => (watcher.onChange.push(listener), { dispose: vi.fn() }),
@@ -128,7 +135,7 @@ it('loads policy settings per workspace and refreshes the policy snapshot when s
   setup.configuration.set(storeRoot, { themeFile: 'styles/theme.css', policy: { rules: { arbitraryColors: 'warn' } } });
   const second = await manager.resolve(document);
   expect(second).not.toBe(first);
-  expect(second.policy.rules.arbitraryColors).toBe('warn');
+  expect(second.policy.rules?.arbitraryColors).toBe('warn');
 
   setup.configuration.set(storeRoot, {
     themeFile: 'styles/theme.css',

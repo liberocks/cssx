@@ -240,4 +240,50 @@ export function Button({ intent, size, className, children }) {
       lang: 'tsx',
     },
   ],
+  'utilities/extension-sdk': [
+    {
+      code: `import { defineCssxExtension } from '@cssxio/compiler';
+
+export const extension = defineCssxExtension({
+  schemaVersion: 1,
+  name: '@acme/cssx-kit',
+  version: '1.2.0',
+  cssxApi: '^1.0.0',
+  utilities: [
+    {
+      name: 'scrollbar-hidden',
+      declarations: [
+        { property: 'scrollbar-width', value: 'none' },
+        { property: 'display', value: 'none', selectorSuffix: '::-webkit-scrollbar' },
+      ],
+    },
+  ],
+  variants: [{ name: 'data-open', selector: '&:where([data-state="open"])' }],
+});`,
+      lang: 'ts',
+    },
+    {
+      code: `import cssx from '@cssxio/unplugin/vite';
+import { extension } from '@acme/cssx-kit';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [cssx({ extensions: [extension] })],
+});`,
+      lang: 'ts',
+    },
+    {
+      code: `{
+  "schemaVersion": 1,
+  "name": "@acme/cssx-kit",
+  "version": "1.2.0",
+  "cssxApi": "^1.0.0",
+  "utilities": [
+    { "name": "scrollbar-hidden", "declarations": [{ "property": "scrollbar-width", "value": "none" }] }
+  ],
+  "variants": [{ "name": "data-open", "selector": "&:where([data-state=\\"open\\"])" }]
+}`,
+      lang: 'json',
+    },
+  ],
 } satisfies Record<string, DocCodeBlock[]>;
