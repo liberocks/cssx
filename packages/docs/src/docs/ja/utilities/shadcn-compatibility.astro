@@ -1,9 +1,12 @@
 ---
 import { Code } from 'astro:components';
-import { docsPath } from '../../config.ts';
 import { docExamples } from '../../examples.ts';
 
 const codeBlocks = docExamples['utilities/shadcn-compatibility'] ?? [];
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 ---
 
 <p>CSSX は shadcn/ui のユーティリティスタイルをコンパイルできます。React コンポーネント、Radix UI または Base UI のプリミティブ、イベント処理、アクセシビリティの動作はホストアプリに残します。互換性フィクスチャは代表的なレジストリクラスの Tailwind/CSSX 出力を比較します。コンポーネントを置き換えたり再実装したりするものではありません。</p>
@@ -47,3 +50,4 @@ const codeBlocks = docExamples['utilities/shadcn-compatibility'] ?? [];
 
 <h2 id="validation-fixture">検証フィクスチャ</h2>
 <p>ソース一覧とテストは <code>tests/conformance/shadcn-reference.ts</code> と <code>tests/conformance/shadcn-compat.spec.ts</code> にあります。リポジトリ root で <code>pnpm --dir tests exec playwright test conformance/shadcn-compat.spec.ts --config playwright.config.ts</code> を実行します。両方で同じ固定トークンを使うため、ブラウザーの計算済み色はチャンネル許容誤差 0 で比較します。テストは代表的な utility 分岐とマーカーを確認し、上流コンポーネントのすべての props や registry 行を検証するものではありません。</p>
+<p>対応する JSX とローカル CVA パターンを確認しながら codemod する場合は、<a href={`${docsPath}/utilities/migration-assistant`}>Tailwind 移行アシスタント</a>を参照してください。</p>

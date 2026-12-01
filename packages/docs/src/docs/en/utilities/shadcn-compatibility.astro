@@ -1,9 +1,12 @@
 ---
 import { Code } from 'astro:components';
-import { docsPath } from '../../config.ts';
 import { docExamples } from '../../examples.ts';
 
 const codeBlocks = docExamples['utilities/shadcn-compatibility'] ?? [];
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 ---
 
 <p>CSSX can compile utility styles used by shadcn/ui while the host application keeps its React components, Radix UI or Base UI primitives, event handlers, and accessibility behavior. The compatibility fixture compares CSSX and Tailwind output for representative registry utilities; it does not replace or reimplement those components.</p>
@@ -48,3 +51,4 @@ const codeBlocks = docExamples['utilities/shadcn-compatibility'] ?? [];
 
 <h2 id="validation-fixture">Validation fixture</h2>
 <p>The source inventory and paired checks live in <code>tests/conformance/shadcn-reference.ts</code> and <code>tests/conformance/shadcn-compat.spec.ts</code>. Run <code>pnpm --dir tests exec playwright test conformance/shadcn-compat.spec.ts --config playwright.config.ts</code> from the repository root. Computed colors are compared exactly in the same browser with zero channel tolerance because both fixtures use the same pinned token values. The fixture intentionally tests representative utility branches and markers, not every component prop or every upstream registry line.</p>
+<p>For a reviewed codemod of supported JSX and local CVA patterns, see the <a href={`${docsPath}/utilities/migration-assistant`}>Tailwind migration assistant</a>.</p>

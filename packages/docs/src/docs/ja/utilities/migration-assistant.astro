@@ -1,0 +1,28 @@
+<p><code>cssx-migrate</code> は、対応する Tailwind クラス式を CSSX へ移すための任意の AST ベースアシスタントです。コンポーネントの動作を保ち、安全に変換できない入力は診断として報告します。</p>
+
+<h2 id="run-a-dry-run">dry run を実行する</h2>
+<p><code>@cssxio/formatter</code> をインストールすると、<code>cssx-format</code> と <code>cssx-migrate</code> を使えます。対象ファイルまたはディレクトリを指定してください。既定では差分を表示し、ソースファイルには書き込みません。</p>
+<pre><code>pnpm add -D @cssxio/formatter
+pnpm exec cssx-migrate --from tailwind --dry-run src/components
+pnpm exec cssx-migrate --from tailwind --write src/components/Button.tsx
+pnpm exec cssx-migrate --from tailwind --report json src/components</code></pre>
+<p>ソースを変更するのは <code>--write</code> を指定した場合だけです。パスを省略するとエラーになり、プロジェクト全体を自動スキャンしません。JSX と TSX を含む JavaScript、TypeScript のソース拡張子に対応します。JSON レポートには変更ファイル数、変換数、診断が含まれます。</p>
+
+<h2 id="supported-inputs">対応する入力</h2>
+<table>
+  <thead><tr><th>ソース形式</th><th>変換内容</th></tr></thead>
+  <tbody>
+    <tr><td>静的な JSX <code>className</code> 文字列</td><td>元の文字列を <code>sx()</code> で囲みます。</td></tr>
+    <tr><td>条件式と配列内のリテラル分岐</td><td>対応する文字列と boolean 条件を <code>sx()</code> で囲みます。</td></tr>
+    <tr><td><code>clsx</code> または <code>classnames</code> の単独 import</td><td>静的な引数と静的なオブジェクトマップを変換します。import された binding の全使用箇所が変換された場合に限り、その import を削除します。</td></tr>
+    <tr><td>JSX <code>className</code> だけで使うローカル CVA レシピ</td><td>静的な base と通常の <code>variants</code>、<code>defaultVariants</code>、<code>compoundVariants</code> オブジェクトを <code>variants()</code> に変換し、選択した結果を <code>props()</code> に渡します。</td></tr>
+  </tbody>
+</table>
+<p>CVA レシピはローカル定義で、すべての参照が JSX の <code>className</code> にある直接呼び出しである必要があります。export 済みレシピ、spread 設定、計算されたキー、未対応の設定、別の呼び出し箇所は診断を出し、変更しません。単独の CVA import は、すべての呼び出しが変換された場合に限り削除します。他の specifier と同じ import に含まれている場合は手動で整理してください。</p>
+
+<h2 id="unchanged-inputs">変更しない入力</h2>
+<p>実行時の template interpolation、実行時 identifier、未知の helper 呼び出し（<code>cn()</code> wrapper など）、spread 引数、曖昧な CVA の使用方法は推測しません。診断にはソースの行と列、手動での対応案を表示します。</p>
+<p>codemod が編集するのは <code>className</code> の値と追加・削除する import だけです。event handler、component props、role、アクセシビリティ属性、<code>data-*</code>、テスト selector、コメント、無関係な文字列をソースのまま保ちます。リテラルのホストクラスは <code>sx()</code> に渡す文字列に含めたままにします。CSSX はそのクラスを引き継ぎ、対応する utility candidate をコンパイルします。</p>
+
+<h2 id="validate-the-port">移行を検証する</h2>
+<p>dry-run の差分を確認し、<code>--write</code> で適用した後、プロジェクトの型チェックとブラウザテストを実行してください。静的 utility の抽出には通常どおり Babel plugin または framework integration が必要です。移行アシスタントは Tailwind 設定、CSS <code>@apply</code>、plugin 出力、<code>tailwind-merge</code>、component の動作を処理しません。ホストアプリの担当範囲として維持してください。固定した utility と theme の一覧は<a href="/ja/docs/utilities/shadcn-compatibility">shadcn 互換性リファレンス</a>を、手動での CVA 移行は<a href="/ja/docs/utilities/component-recipes">コンポーネントレシピ</a>を参照してください。</p>

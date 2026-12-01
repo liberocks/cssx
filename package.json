@@ -24,7 +24,7 @@
     "test:integration": "pnpm build:packages && vitest run --maxWorkers=1 packages/unplugin/src/adapters/development-coordinator.integration.test.ts packages/unplugin/src/adapters/next-development-server.integration.test.ts packages/unplugin/src/transforms/project-scan.integration.test.ts packages/unplugin/src/transforms/project-scan-races.integration.test.ts packages/unplugin/src/transforms/project-scan-watcher.integration.test.ts packages/formatter/tests/integration tests/integration/next-development-ownership.test.ts",
     "test:e2e": "pnpm test:visual && pnpm --config.verify-deps-before-run=false exec vitest run --maxWorkers=1 packages/formatter/tests/e2e",
     "test:package-contract": "pnpm build:packages && pnpm --filter @cssxio/docs run build && vitest run --maxWorkers=2 packages/cssx/src/package-contract.test.ts",
-    "test:migration": "vitest run --maxWorkers=1 packages/formatter/tests/e2e/migrate-cli.e2e.test.ts",
+    "test:migration": "vitest run --maxWorkers=1 packages/formatter/tests/e2e/migrate-cli.e2e.test.ts && tsc --project packages/formatter/tsconfig.migration.json --noEmit",
     "test:hmr": "pnpm --dir tests test:hmr",
     "test:visual": "pnpm --dir tests test",
     "test:visual:update": "pnpm --dir tests test:update",
