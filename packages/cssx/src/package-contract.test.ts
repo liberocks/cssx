@@ -606,10 +606,10 @@ void props;
       brotli: 12_400,
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
-      // Native Oxc static-style dispatch stays lazy; compressed overhead remains under 3 KB.
-      raw: 71_000,
-      gzip: 24_000,
-      brotli: 21_000,
+      // Development-only persistent scanning keeps the unplugin artifact within its release budgets.
+      raw: 75_000,
+      gzip: 25_000,
+      brotli: 22_000,
     });
   }, 30_000);
 

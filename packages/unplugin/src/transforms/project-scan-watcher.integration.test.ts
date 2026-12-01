@@ -1,11 +1,14 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 
 import { canonicalPathSync } from '../core/canonical-path';
+import { developmentPluginOptions } from '../core/options';
+import { compileCssxStylesheet } from '../native/stylesheet';
 import {
   getCachedProjectScanSourceModules,
+  getProjectScanCacheMetrics,
   scanProjectCssxSourceModules,
   updateProjectScanModule,
   watchProjectCssxSourceModules,
@@ -229,6 +232,55 @@ it('skips Rollup-owned source events and removes deleted source metadata from th
     await rm(sourceFile);
     await updateProjectScanModule(root, sourceFile, options, null);
     expect(getCachedProjectScanSourceModules(root, options)).toEqual([]);
+  } finally {
+    stop?.();
+    watchMocks.capture = false;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('retransforms project metadata when a watched theme file changes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-watcher-theme-'));
+  const sourceDirectory = join(root, 'src');
+  const sourceFile = join(sourceDirectory, 'component.tsx');
+  const themeFile = join(root, 'theme.css');
+  const options = developmentPluginOptions({
+    themeFile,
+    cacheDirectory: '.cache',
+    sourceMap: false,
+    preflight: false,
+  });
+  let latestModules: readonly import('../native/stylesheet').CssxSourceModule[] = [];
+  let updates = 0;
+  let stop: (() => void) | undefined;
+  try {
+    await mkdir(sourceDirectory, { recursive: true });
+    await writeFile(themeFile, '@theme reference { --color-brand: red; }');
+    await writeFile(sourceFile, `import { sx } from '@cssxio/cssx'; export const className = sx('bg-brand');`);
+    await scanProjectCssxSourceModules(root, options);
+    watchMocks.capture = true;
+    watchMocks.watchers.length = 0;
+    stop = await watchProjectCssxSourceModules(root, options, (modules) => {
+      latestModules = modules;
+      updates++;
+    });
+
+    await writeFile(themeFile, '@theme reference { --color-brand: blue; }');
+    watchMocks.watchers.find(({ path }) => path === canonicalPathSync(root))!.callback('change', 'theme.css');
+    await waitFor(() => updates === 1);
+
+    expect(getProjectScanCacheMetrics(root, options)).toEqual({ files: 1, cacheHits: 0, transformedFiles: 1 });
+    expect(latestModules).toHaveLength(1);
+    expect(latestModules[0]?.candidates).toHaveProperty('bg-brand');
+    const stylesheet = await compileCssxStylesheet(
+      latestModules,
+      await readFile(themeFile, 'utf8'),
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+    expect(stylesheet.css).toContain('--color-brand:blue');
   } finally {
     stop?.();
     watchMocks.capture = false;
