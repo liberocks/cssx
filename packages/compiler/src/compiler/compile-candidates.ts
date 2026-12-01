@@ -27,7 +27,7 @@ export function compileCandidates(
   const compiled = new Map<string, CompiledCandidate>();
   for (const candidate of new Set(candidates)) {
     const parsedCandidate = parseCandidate(candidate);
-    const classification = classifyParsedCandidate(parsedCandidate);
+    const classification = classifyParsedCandidate(parsedCandidate, theme);
     if (!classification) {
       throw new Error(`CSSX cannot classify utility "${candidate}" for composition.`);
     }

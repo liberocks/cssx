@@ -131,6 +131,15 @@ describe('parseTheme', () => {
     expect(() => parseTheme('@utility Uppercase { color: red; }')).toThrow(
       'CSSX @utility "<invalid>" at 1:1: expected a lowercase static utility name.',
     );
+    expect(() => parseTheme('@utility icon-* { content: "icon"; }')).toThrow(
+      'CSSX @utility "icon" at 1:14: expected "{" after the utility name.',
+    );
+    expect(() => parseTheme('@import "utilities.css";')).toThrow(
+      'CSSX theme input only accepts @theme and @utility blocks.',
+    );
+    expect(() => parseTheme('@utilityfoo { color: red; }')).toThrow(
+      'CSSX theme input only accepts @theme and @utility blocks.',
+    );
     expect(() => parseTheme('@utility example color: red;')).toThrow(
       'CSSX @utility "example" at 1:18: expected "{" after the utility name.',
     );
@@ -153,6 +162,9 @@ describe('parseTheme', () => {
       'nested selectors must start with one "&"',
     );
     expect(() => parseTheme('@utility example { &:hover@media { color: red; } }')).toThrow(
+      'nested selectors must start with one "&"',
+    );
+    expect(() => parseTheme('@utility example { &:is(.one,.two) { color: red; } }')).toThrow(
       'nested selectors must start with one "&"',
     );
     expect(() => parseTheme('@utility example { &:hover<unsafe> { color: red; } }')).toThrow(

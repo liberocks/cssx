@@ -1,6 +1,8 @@
+import { cssxUtilityDiagnostic } from './cssx-utility-diagnostic';
 import { extractThemeKeyframes } from './extract-theme-keyframes';
-import { cssxUtilityDiagnostic, parseCssxUtility, readCssxUtilityBlock } from './parse-cssx-utility';
+import { parseCssxUtility } from './parse-cssx-utility';
 import { parseThemeDeclarations } from './parse-theme-declarations';
+import { readCssxUtilityBlock } from './read-cssx-utility-block';
 import { readThemeBalancedBlock } from './read-theme-balanced-block';
 import { readThemeModifier } from './read-theme-modifier';
 import { skipThemeWhitespaceAndComments } from './skip-theme-whitespace-and-comments';
@@ -50,11 +52,11 @@ export function parseTheme(source = ''): CssxTheme {
     if (index >= source.length) {
       break;
     }
-    if (source.startsWith('@utility', index)) {
+    const utilityEnd = index + '@utility'.length;
+    if (source.startsWith('@utility', index) && (utilityEnd === source.length || /[\s{]/.test(source[utilityEnd]!))) {
       const directiveOffset = index;
       index += '@utility'.length;
       index = skipThemeWhitespaceAndComments(source, index);
-      const nameOffset = index;
       const nameMatch = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*/.exec(source.slice(index));
       if (!nameMatch || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(nameMatch[0])) {
         throw cssxUtilityDiagnostic(source, directiveOffset, '<invalid>', 'expected a lowercase static utility name');
@@ -63,7 +65,7 @@ export function parseTheme(source = ''): CssxTheme {
       index += name.length;
       index = skipThemeWhitespaceAndComments(source, index);
       if (source[index] !== '{') {
-        throw cssxUtilityDiagnostic(source, index || nameOffset, name, 'expected "{" after the utility name');
+        throw cssxUtilityDiagnostic(source, index, name, 'expected "{" after the utility name');
       }
       const block = readCssxUtilityBlock(source, index, source, name);
       const existing = utilities[name];

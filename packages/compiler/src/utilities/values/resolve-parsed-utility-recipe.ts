@@ -9,6 +9,7 @@ import type { UtilitySemantics } from '../registry/semantics';
 import { structuralUtilityName } from '../registry/structural-utility-name';
 import type { ResolvedUtilityRecipe } from '../registry/utility-recipe-types';
 import type { UtilityDeclaration } from '../registry/utility-types';
+import { resolveCustomUtilityValue } from './resolve-custom-utility-value';
 import { atomizeDeclarations } from './utility-values';
 
 /**
@@ -26,6 +27,41 @@ export function resolveParsedUtilityRecipe(
   semantics: UtilitySemantics,
   theme: CssxTheme,
 ): ResolvedUtilityRecipe {
+  const customUtility = theme.utilities?.[candidate.utility];
+  if (customUtility) {
+    if (candidate.negative) {
+      throw new Error(`CSSX cannot negate static custom utility "${candidate.utility}".`);
+    }
+    const declarations = customUtility.declarations.map((declaration) => {
+      const semanticGroup = declaration.selectorSuffix
+        ? `custom:${candidate.utility}:${declaration.selectorSuffix}`
+        : `custom:${candidate.utility}`;
+      const value = resolveCustomUtilityValue(theme, declaration.value);
+      return {
+        ...declaration,
+        value: candidate.important && !/\s!important\s*$/i.test(value) ? `${value} !important` : value,
+        semanticGroup,
+        semanticConflicts: [semanticGroup],
+      };
+    });
+    const atoms = atomizeDeclarations(declarations);
+    return {
+      recipe: {
+        candidate: candidateSource,
+        atoms,
+        resources: {
+          keyframes: requiredAnimationKeyframes(declarations, theme),
+          properties: requiredPropertyNames(candidate.utility),
+        },
+        writes: atoms.map((atom) => {
+          const declaration = atom[0]!;
+          return { group: declaration.semanticGroup!, conflicts: declaration.semanticConflicts! };
+        }),
+      },
+      parsedCandidate: candidate,
+      semantics,
+    };
+  }
   if (semantics && structuralUtilityName(semantics.group)) {
     return {
       recipe: {

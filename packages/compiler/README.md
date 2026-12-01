@@ -112,6 +112,46 @@ const second = compileStyleRecords({ card: 'bg-white' }, { classNameAllocator })
 
 `theme` is CSSX `@theme` input added to the default theme. CSSX validates it, resolves token references while building, and rejects invalid declarations, unsafe values, missing tokens, and circular references. Custom color and breakpoint tokens can define utility values without adding global CSS.
 
+### Project-defined static utilities
+
+Add a project-owned `@utility` block to the same `theme` string or to the
+configured `themeFile`. The candidate is available to explicit CSSX inputs
+such as `sx()`, `create()`, and `compileStyleMap()`:
+
+```css
+@theme reference {
+  --color-brand: #67e8f9;
+}
+
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+```
+
+The supported definition name is a lowercase static name such as
+`scrollbar-hidden`. A definition contains CSS declarations and may contain
+one level of nested selectors. Each nested selector must begin with exactly
+one `&`; selector lists are not supported. CSSX applies existing variants to
+both root and nested rules, so `hover:scrollbar-hidden` works. A custom
+definition takes precedence over a built-in utility with the exact same name.
+Custom rules use the normal utility output and configured CSS layer, after the
+built-in utility groups. They compose with built-ins that write different CSS
+channels; CSSX does not infer property-level conflicts between a custom rule
+and a built-in rule.
+
+Functional definitions such as `icon-*`, nested at-rules, deeper selector
+nesting, selector lists, and CSS `@import` are rejected. `themeFile` is the
+extension file CSSX reads and watches; it is not a CSS import processor. Put
+`@theme` and `@utility` blocks directly in that file. CSSX parses these blocks
+as CSS data and does not run JavaScript configuration, Tailwind plugins, or
+other arbitrary code. Custom utility values may reference a simple theme
+variable with `var(--token)`; reference and static output modes apply the
+configured variable prefix, while inline mode resolves known theme tokens.
+
 ## Tailwind 4.3.3 conformance
 
 The compiler includes checked-in semantics for every static candidate in the
