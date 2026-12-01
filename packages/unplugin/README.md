@@ -163,6 +163,7 @@ const stylesheet = await compileCssxStylesheet([
 | `stableClassNameStrategy` | `source-location`                       | Chooses source location identities or module-order identities for source-addressed composites. Development adapters select `module-order`.                                                                                                              |
 | `debug`                   | `false`                                 | Prints a concise output summary or writes a class/source/selector diagnostic JSON report.                                                                                                                                                               |
 | `sourceRoots`             | project root                            | Additional source directories included in project metadata scans, such as linked workspace packages.                                                                                                                                                    |
+| `packageStyles`           | `[]`                                    | Published package names whose versioned CSSX style artifacts join the extracted stylesheet. Their declared `styleDependencies` are loaded automatically.                                                                                                |
 | `persistentCache`         | `true`                                  | Enables the development-only on-disk source metadata cache. Set to `false` to keep only the in-process HMR cache.                                                                                                                                       |
 | `cacheDirectory`          | `node_modules/.cache/cssx/project-scan` | Relative to the project root, or absolute. Directory used for versioned development scan snapshots; remove it to clear the persistent cache.                                                                                                            |
 | `sourceMap`               | `true`                                  | Whether to generate a separate CSS source map. Development defaults to `false` to keep warm updates lighter; set `sourceMap: true` to include development CSS maps.                                                                                     |
@@ -178,6 +179,89 @@ CSSX emits the Tailwind-compatible browser baseline by default, so utility
 migrations retain box sizing, inherited typography, link treatment, and native
 form-control normalization. Set `preflight: false` only when an existing app
 stylesheet deliberately owns different global element styles.
+
+### Composing styles from packages
+
+For linked workspace packages, add their source directories to `sourceRoots`.
+CSSX scans their source alongside the app, so recipes and utilities use the
+consumer's theme and class-name allocator. Source packages must import the
+configured CSSX runtime (`@cssxio/cssx` by default). With Next.js, `sourceRoots`
+may be project-relative or absolute.
+
+For published packages, compile the package styles once and ship a small
+data-only manifest beside the CSS. Point the package's `package.json` at the
+manifest and include both files in the published `files` list:
+
+```json
+{
+  "name": "@acme/ui",
+  "version": "1.2.0",
+  "cssx": { "manifest": "./dist/cssx.styles.json" },
+  "files": ["dist"],
+  "sideEffects": ["./dist/cssx.css"]
+}
+```
+
+The manifest format is versioned. `namespace` must be the package's CSSX
+`className.prefix` and end in `-`. Every generated class must start with that
+prefix. `classes` maps every generated selector used by exported recipes to a
+lowercase SHA-256 digest of its normalized declarations. `tokens` lists the
+consumer theme tokens and the package defaults used to compile the artifact.
+Every token needed by the package must be present in the consumer theme. The
+consumer value wins; when the theme uses inline output, CSSX emits the
+referenced token values as custom properties for the package CSS. Package
+artifacts use unprefixed theme token names; consumer `@theme` variable prefixes
+are rejected when package tokens are configured.
+
+```json
+{
+  "formatVersion": 1,
+  "package": { "name": "@acme/ui", "version": "1.2.0" },
+  "namespace": "acme-ui-",
+  "tokens": { "--color-brand": "#234567" },
+  "styleDependencies": ["@acme/tokens"],
+  "classes": {
+    "acme-ui-button": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "recipes": { "button": ["acme-ui-button"] },
+  "styles": ["./dist/cssx.css"]
+}
+```
+
+`styleDependencies` names packages whose styles must precede this package's
+styles. Their installed package must also publish a CSSX manifest. CSSX walks
+that dependency list in order, rejects cycles and missing manifests, and
+deduplicates byte-identical CSS files. It diagnoses unsupported manifest
+formats, package name/version mismatches, conflicting token defaults, reused
+class namespaces, and generated class collisions. Use the
+`CSSX_PACKAGE_STYLE_FORMAT_VERSION` export when a package build script needs to
+write the format version.
+
+Select the package roots at the consumer's CSSX plugin. Declared style
+dependencies are loaded automatically:
+
+```ts
+import cssx from '@cssxio/unplugin/vite';
+
+export default {
+  plugins: [cssx({ packageStyles: ['@acme/ui'] })],
+};
+```
+
+Package JavaScript is never imported to discover styles. `packageStyles` is an
+explicit inclusion list, so styles stay in CSSX's emitted stylesheet when a
+component is dynamically imported or supplied as an external component. Do not
+list packages that the app does not use. If an application imports a package's
+CSS file directly instead, list that CSS file in the package's `sideEffects`
+field so JavaScript tree-shaking preserves it. Published package styles are
+compiled once and are not recompiled against consumer utilities; only their
+declared token values follow the consumer theme. Use source consumption when
+package utilities or theme-defined recipes must be recompiled by the app.
+
+Use the same `packageStyles`, package versions, and CSSX theme in server and
+client builds. This gives SSR and hydration the same package style order and
+generated CSS. The current package-artifact workflow emits package styles into
+the shared CSS asset; route-specific CSS extraction is handled separately.
 
 ## Extracted CSS
 

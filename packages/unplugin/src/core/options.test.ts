@@ -31,6 +31,8 @@ describe('unplugin options', () => {
     );
     expect(() => assertPluginOptions({ theme: '', themeFile: 'theme.css' })).toThrow('either theme or themeFile');
     expect(() => assertPluginOptions({ layer: 'not valid' })).toThrow('valid CSS layer');
+    expect(() => assertPluginOptions({ packageStyles: ['@acme/ui', 'tokens'] })).not.toThrow();
+    expect(() => assertPluginOptions({ packageStyles: ['../ui'] })).toThrow('valid package names');
     expect(() => assertPluginOptions({ cssFileName: '' })).toThrow('non-empty relative');
     expect(() => assertPluginOptions({ cssFileName: '../escape.css' })).toThrow('must not escape');
     expect(() => assertPluginOptions({ cssFileName: 'styles.txt' })).toThrow('must end in .css');

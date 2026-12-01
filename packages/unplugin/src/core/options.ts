@@ -102,6 +102,8 @@ export interface CssxPluginOptions {
   readonly mdx?: CssxNextMdxOptions;
   /** Additional project-relative or absolute source roots included by Next.js preparation. */
   readonly sourceRoots?: readonly string[];
+  /** Published packages whose validated CSSX style artifacts join the extracted stylesheet. */
+  readonly packageStyles?: readonly string[];
   /** Enables the development-only on-disk project-scan cache. Defaults to `true`. */
   readonly persistentCache?: boolean;
   /** Directory for the development project-scan cache; defaults below `node_modules/.cache/cssx`. */

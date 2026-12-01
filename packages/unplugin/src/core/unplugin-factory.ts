@@ -28,6 +28,7 @@ export {
   type CssxSourceMap,
   type CssxStylesheet,
 } from '../native/stylesheet';
+export { CSSX_PACKAGE_STYLE_FORMAT_VERSION, type CssxPackageStyleManifest } from '../transforms/package-styles';
 export type { CssxPluginOptions } from './options';
 
 /** Matches supported source extensions before an optional query without scanning query text. */

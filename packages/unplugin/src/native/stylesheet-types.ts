@@ -20,6 +20,10 @@ export interface CssxSourceModule {
   readonly origins?: Readonly<Record<string, CssxCandidateOrigin>>;
   /** Complete utility CSS when a proven atomic transform compiled the module directly. */
   readonly precompiledCss?: string;
+  /** Required consumer theme tokens declared by a published CSSX package artifact. */
+  readonly packageThemeTokens?: Readonly<Record<string, string>>;
+  /** Published package classes mapped to declaration signatures for collision checks. */
+  readonly packageClassSignatures?: Readonly<Record<string, string>>;
 }
 
 /** A source map for generated CSS. */

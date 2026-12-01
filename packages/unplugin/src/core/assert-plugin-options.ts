@@ -21,6 +21,15 @@ export function assertPluginOptions(options: CssxPluginOptions): void {
   if (options.sourceRoots && options.sourceRoots.some((root) => typeof root !== 'string' || !root.trim())) {
     throw new Error('CSSX sourceRoots must contain non-empty file-system paths.');
   }
+  if (
+    options.packageStyles &&
+    (!Array.isArray(options.packageStyles) ||
+      options.packageStyles.some(
+        (name) => typeof name !== 'string' || !/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(name),
+      ))
+  ) {
+    throw new Error('CSSX packageStyles must contain valid package names.');
+  }
   if (options.persistentCache !== undefined && typeof options.persistentCache !== 'boolean') {
     throw new Error('CSSX persistentCache must be a boolean.');
   }
