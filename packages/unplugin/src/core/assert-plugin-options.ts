@@ -21,6 +21,15 @@ export function assertPluginOptions(options: CssxPluginOptions): void {
   if (options.sourceRoots && options.sourceRoots.some((root) => typeof root !== 'string' || !root.trim())) {
     throw new Error('CSSX sourceRoots must contain non-empty file-system paths.');
   }
+  if (options.persistentCache !== undefined && typeof options.persistentCache !== 'boolean') {
+    throw new Error('CSSX persistentCache must be a boolean.');
+  }
+  if (
+    options.cacheDirectory !== undefined &&
+    (typeof options.cacheDirectory !== 'string' || !options.cacheDirectory.trim())
+  ) {
+    throw new Error('CSSX cacheDirectory must be a non-empty file-system path.');
+  }
   const debug = options.debug as CssxPluginOptions['debug'] | null;
   if (
     debug === null ||

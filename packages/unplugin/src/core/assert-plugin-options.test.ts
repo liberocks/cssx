@@ -11,6 +11,10 @@ it('validates compiler coordination and diagnostic options', () => {
     expect(() => assertPluginOptions({ sourceRoots })).toThrow('sourceRoots');
   }
   expect(() => assertPluginOptions({ sourceRoots: [] })).not.toThrow();
+  expect(() => assertPluginOptions({ persistentCache: false })).not.toThrow();
+  expect(() => assertPluginOptions({ persistentCache: 'false' } as never)).toThrow('persistentCache must be');
+  expect(() => assertPluginOptions({ cacheDirectory: '' })).toThrow('cacheDirectory must be');
+  expect(() => assertPluginOptions({ cacheDirectory: '.cache/cssx' })).not.toThrow();
   expect(() => assertPluginOptions({ debug: null } as never)).toThrow('debug must be');
   expect(() => assertPluginOptions({ debug: 1 } as never)).toThrow('debug must be');
   expect(() => assertPluginOptions({ debug: {} as never })).toThrow('debug must be');
