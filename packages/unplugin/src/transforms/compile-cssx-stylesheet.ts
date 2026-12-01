@@ -49,14 +49,13 @@ export async function compileCssxStylesheet(
       } else if (candidates[candidate] !== className) {
         const primaryClasses = candidates[candidate]!.split(/\s+/).filter(Boolean);
         const moduleClasses = className.split(/\s+/).filter(Boolean);
-        if (primaryClasses.length !== moduleClasses.length) {
-          throw new Error(`CSSX candidate class collision for "${candidate}".`);
-        }
-        for (let index = 0; index < primaryClasses.length; index++) {
-          const primaryClass = primaryClasses[index]!;
-          const moduleClass = moduleClasses[index]!;
-          if (primaryClass !== moduleClass) {
-            (candidateAliases[primaryClass] ??= new Set()).add(moduleClass);
+        if (primaryClasses.length === moduleClasses.length) {
+          for (let index = 0; index < primaryClasses.length; index++) {
+            const primaryClass = primaryClasses[index]!;
+            const moduleClass = moduleClasses[index]!;
+            if (primaryClass !== moduleClass) {
+              (candidateAliases[primaryClass] ??= new Set()).add(moduleClass);
+            }
           }
         }
       }

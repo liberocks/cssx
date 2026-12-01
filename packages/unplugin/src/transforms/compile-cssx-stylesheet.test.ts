@@ -71,13 +71,30 @@ describe('compileCssxStylesheet', () => {
     expect(stylesheet.css).toMatch(/\.edge-one,\.edge-three,\.edge-two\{border-right-width:/);
   });
 
-  it('rejects scoped class lists with different atom counts for one utility', async () => {
-    await expect(
-      compileCssxStylesheet([
-        { id: '/one.ts', candidates: { 'p-4': 'one two' } },
-        { id: '/two.ts', candidates: { 'p-4': 'three' } },
-      ]),
-    ).rejects.toThrow('CSSX candidate class collision for "p-4".');
+  it('uses composite metadata when scoped class lists have different atom counts for one utility', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: '/atoms.ts',
+          candidates: { 'text-base': 'font-size line-height' },
+          atomicClasses: ['font-size', 'line-height'],
+        },
+        {
+          id: '/composite.ts',
+          candidates: { 'text-base': 'composite-text' },
+          composites: { 'composite-text': ['font-size', 'line-height'] },
+          atomicClasses: ['font-size', 'line-height'],
+        },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain('.composite-text,.font-size{font-size:1rem;}');
+    expect(stylesheet.css).toContain('.composite-text,.line-height{line-height:calc(1.5 / 1);}');
   });
 
   it('handles empty output, optional layers, and disabled preflight', async () => {
