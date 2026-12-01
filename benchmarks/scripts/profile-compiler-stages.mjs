@@ -157,14 +157,18 @@ function profileNative(workload) {
     ...new Set(styles.flatMap(({ utilities }) => compiler.splitCandidateList(utilities))),
   ].sort();
   const referenceUtilities = Object.keys(reference.metadata.cssx?.candidates ?? {}).sort();
+  const nativeStyleMap = Object.fromEntries(styles.map(({ name, utilities }) => [name, utilities]));
+  const nativeClasses = Object.entries(compiler.compileStyleRecords(nativeStyleMap).classes).sort(compareEntries);
+  const referenceClasses = Object.entries(reference.metadata.cssx?.candidates ?? {}).sort(compareEntries);
   if (
     !analysis.fastStaticCreate ||
     styles.length !== workload.componentCount ||
     directCalls.length !== convertedCalls.length ||
     JSON.stringify(directCalls) !== JSON.stringify(convertedCalls) ||
-    JSON.stringify(nativeUtilities) !== JSON.stringify(referenceUtilities)
+    JSON.stringify(nativeUtilities) !== JSON.stringify(referenceUtilities) ||
+    JSON.stringify(nativeClasses) !== JSON.stringify(referenceClasses)
   ) {
-    throw new Error(`Native and Babel reference analysis differ for the supported ${workload.variant} workload.`);
+    throw new Error(`Native and Babel reference output differs for the supported ${workload.variant} workload.`);
   }
   const replacedSource = analysis.replaceCalls(replacements);
   if (replacedSource.includes('cssx.create') || replacedSource.includes('cssx.props')) {
@@ -233,6 +237,8 @@ function profileNative(workload) {
       backend: 'Babel JavaScript plugin',
       supportedUtilitiesMatch: true,
       supportedUtilityCount: nativeUtilities.length,
+      compiledClassNamesMatch: true,
+      compiledCandidateCount: nativeClasses.length,
       unsupportedDynamicSxPreserved: true,
       unsupportedDiagnosticCount: unsupportedReference.metadata.cssx?.diagnostics?.length ?? 0,
     },
@@ -271,6 +277,10 @@ function transformReference(source, filename) {
   });
   if (!result?.code) throw new Error('Babel reference transform returned no output.');
   return result;
+}
+
+function compareEntries([left], [right]) {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 async function measure(operation, warmups = 5, iterations = 15) {
