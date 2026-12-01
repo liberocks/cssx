@@ -79,6 +79,7 @@ const CANDIDATES = [
   'border-x-2',
   'border-red-500',
   'outline-dashed',
+  'ring-1',
   'ring-2',
   'ring-offset-blue-500',
   'shadow-md',
