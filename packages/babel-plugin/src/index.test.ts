@@ -36,6 +36,24 @@ describe('CSSX Babel plugin', () => {
     expect(metadata.candidates).toHaveProperty('p-4');
   });
 
+  it('retains source utility order for static sx inspector conflict explanations', () => {
+    const result = transform(`
+      import { sx } from '@cssxio/cssx';
+      export const className = sx('p-4 p-8');
+    `);
+    const metadata = (
+      result?.metadata as unknown as {
+        readonly cssx: {
+          readonly compositionCandidates: Readonly<Record<string, readonly string[]>>;
+        };
+      }
+    ).cssx;
+    const [composite, candidates] = Object.entries(metadata.compositionCandidates)[0] ?? [];
+
+    expect(composite).toBeDefined();
+    expect(candidates).toEqual(['p-4', 'p-8']);
+  });
+
   it('extracts create styles and folds fully static props calls', () => {
     const result = transformSync(
       `

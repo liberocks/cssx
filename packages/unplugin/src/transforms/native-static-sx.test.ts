@@ -48,6 +48,7 @@ describe('compileStaticSxCalls', () => {
     expect(nativeResult).toEqual({
       candidates: babelResult?.candidates,
       composites: babelResult?.composites,
+      compositionCandidates: expect.any(Object),
       atomicClasses: babelResult?.atomicClasses,
       origins: babelResult?.origins,
     });

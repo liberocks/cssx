@@ -58,6 +58,11 @@ export function transformVariantsCall({ path, types, state, options, fileName }:
   for (const [className, atomicClasses] of Object.entries(compiled.composites)) {
     state.composites.set(className, atomicClasses);
   }
+  for (const [styleKey, className] of Object.entries(compiled.classNames)) {
+    for (const generatedClass of className.split(/\s+/).filter(Boolean)) {
+      state.compositionCandidates.set(generatedClass, compiled.candidates[styleKey]!);
+    }
+  }
 
   /** Resolves a parsed style key to the compiled object expected by variants(). */
   function compiledStyle(key: string): import('@cssxio/compiler').CompiledStyle {

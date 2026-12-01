@@ -72,6 +72,11 @@ export function transformCreateCall({ path, types, state, options, fileName }: T
   for (const [className, atomicClasses] of Object.entries(result.composites)) {
     state.composites.set(className, atomicClasses);
   }
+  for (const [styleKey, className] of Object.entries(result.classNames)) {
+    for (const generatedClass of className.split(/\s+/).filter(Boolean)) {
+      state.compositionCandidates.set(generatedClass, result.candidates[styleKey]!);
+    }
+  }
 
   if (parent.isVariableDeclarator() && types.isIdentifier(parent.node.id)) {
     const styleName = parent.node.id.name;

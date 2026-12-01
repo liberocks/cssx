@@ -24,6 +24,7 @@ function createState(): FileState {
     candidateOrigins: new Map(),
     liveCandidates: new Set(),
     composites: new Map(Object.entries(records.composites)),
+    compositionCandidates: new Map(),
     liveComposites: new Set(),
     liveFallbackClasses: new Set(),
     cssRanges: [],

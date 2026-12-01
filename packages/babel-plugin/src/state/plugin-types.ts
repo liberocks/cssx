@@ -51,6 +51,8 @@ export interface FileState {
   readonly liveCandidates: Set<string>;
   /** Winning atomic classes keyed by every composite class seen in this module. */
   readonly composites: Map<string, readonly string[]>;
+  /** Source utility order keyed by generated class for static `sx()` compositions. */
+  readonly compositionCandidates: Map<string, readonly string[]>;
   /** Composite classes that remain reachable from transformed source code. */
   readonly liveComposites: Set<string>;
   /** Atomic classes emitted directly or required by compiled runtime styles. */

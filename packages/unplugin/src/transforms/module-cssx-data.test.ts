@@ -12,6 +12,7 @@ it('creates an empty module record with every metadata collection initialized', 
     rules: [],
     candidates: {},
     composites: {},
+    compositionCandidates: {},
     origins: {},
     cssOnlySignature: '',
   });

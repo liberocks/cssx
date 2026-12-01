@@ -19,6 +19,7 @@ export function createPluginFileState(options: CssxPluginOptions): FileState {
     candidateOrigins: new Map(),
     liveCandidates: new Set(),
     composites: new Map(),
+    compositionCandidates: new Map(),
     liveComposites: new Set(),
     liveFallbackClasses: new Set(),
     cssRanges: [],

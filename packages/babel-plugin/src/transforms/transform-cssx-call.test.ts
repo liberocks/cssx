@@ -35,6 +35,7 @@ function transformCalls(source: string, options: CssxPluginOptions = {}) {
                 candidateOrigins: new Map(),
                 liveCandidates: new Set(),
                 composites: new Map(),
+                compositionCandidates: new Map(),
                 liveComposites: new Set(),
                 liveFallbackClasses: new Set(),
                 cssRanges: [],

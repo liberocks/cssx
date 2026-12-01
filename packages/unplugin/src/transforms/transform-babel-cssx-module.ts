@@ -18,6 +18,8 @@ interface CssxMetadata {
   readonly origins: Readonly<Record<string, CssxCandidateOrigin>>;
   /** Maps composite classes to their winning atomic classes. */
   readonly composites: Readonly<Record<string, readonly string[]>>;
+  /** Source utility order retained for static `sx()` compositions. */
+  readonly compositionCandidates?: Readonly<Record<string, readonly string[]>>;
   /** Atomic classes required by compiled styles that survive to runtime. */
   readonly atomicClasses: readonly string[];
   /** Source with CSSX utility literals removed. */
@@ -72,7 +74,8 @@ export async function transformBabelCssxModule(
     ...(inputSourceMap ? { inputSourceMap } : {}),
   }))!;
   const metadata = transformed.metadata as unknown as { readonly cssx: CssxMetadata };
-  const { candidates, origins, composites, atomicClasses, cssOnlySignature, diagnostics } = metadata.cssx;
+  const { candidates, origins, composites, compositionCandidates, atomicClasses, cssOnlySignature, diagnostics } =
+    metadata.cssx;
   const candidateNames = Object.keys(candidates);
   const utilityCss =
     transformOptions.compileCss === false || candidateNames.length === 0
@@ -93,6 +96,7 @@ export async function transformBabelCssxModule(
     rules: utilityCss ? [compiledCssRule(wrapCssLayer(utilityCss, options.layer))] : [],
     candidates,
     composites,
+    compositionCandidates,
     atomicClasses,
     origins,
     cssOnlySignature,

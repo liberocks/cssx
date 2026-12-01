@@ -123,10 +123,17 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           id,
           candidates: transformed.candidates,
           composites: transformed.composites,
+          compositionCandidates: transformed.compositionCandidates,
           atomicClasses: transformed.atomicClasses,
           origins: transformed.origins,
         };
-        const dataSignature = JSON.stringify([data.candidates, data.composites, data.atomicClasses, data.origins]);
+        const dataSignature = JSON.stringify([
+          data.candidates,
+          data.composites,
+          data.compositionCandidates,
+          data.atomicClasses,
+          data.origins,
+        ]);
         const previousData = dataById.get(id);
         const changed = previousData === undefined || sourceDataSignatures.get(previousData) !== dataSignature;
         sourceDataSignatures.set(data, dataSignature);
@@ -174,6 +181,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
                   developmentCompilationOptions.sourceMap,
                   options.darkMode,
                   options.preflight,
+                  workingDirectory,
                 );
                 latestDevelopmentStylesheet = stylesheet;
                 latestDevelopmentRevision = publishedRevision;
@@ -279,6 +287,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
             id,
             candidates: transformed.candidates,
             composites: transformed.composites,
+            compositionCandidates: transformed.compositionCandidates,
             atomicClasses: transformed.atomicClasses,
             origins: transformed.origins,
           });
@@ -353,6 +362,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
                 developmentCompilationOptions.sourceMap,
                 options.darkMode,
                 options.preflight,
+                workingDirectory,
               );
           latestDevelopmentStylesheet = compiled;
           latestDevelopmentRevision = stylesheetRevision;

@@ -165,6 +165,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
       rules: transformed?.rules ?? [],
       candidates: transformed?.candidates ?? {},
       composites: transformed?.composites ?? {},
+      compositionCandidates: transformed?.compositionCandidates ?? {},
       atomicClasses: transformed?.atomicClasses ?? [],
       origins: transformed?.origins ?? {},
       cssOnlySignature: transformed?.cssOnlySignature ?? '',
@@ -223,6 +224,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
                 JSON.stringify({
                   candidates: transformed.candidates,
                   composites: transformed.composites,
+                  compositionCandidates: transformed.compositionCandidates,
                   atomicClasses: transformed.atomicClasses,
                 }),
               ),
