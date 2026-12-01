@@ -15,6 +15,7 @@
     "benchmark:cssx-utilities": "pnpm --dir benchmarks benchmark:cssx-utilities",
     "benchmark:optimizer": "pnpm --dir benchmarks benchmark:optimizer",
     "benchmark:tailwind-utilities": "pnpm --dir benchmarks benchmark:tailwind-utilities",
+    "benchmark:intellisense": "node scripts/benchmark-intellisense.mjs",
     "build:packages": "node scripts/build-packages.mjs",
     "format": "pnpm --config.verify-deps-before-run=false --filter @cssxio/compiler build && pnpm --config.verify-deps-before-run=false --filter @cssxio/formatter build && cssx-format --write . && prettier . --write",
     "format:check": "pnpm --config.verify-deps-before-run=false --filter @cssxio/compiler build && pnpm --config.verify-deps-before-run=false --filter @cssxio/formatter build && cssx-format --check . && prettier . --check",

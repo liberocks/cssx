@@ -467,7 +467,7 @@ importers:
         version: link:../compiler
 
   packages/intellisense:
-    dependencies:
+    devDependencies:
       '@cssxio/compiler':
         specifier: ^0.16.0
         version: link:../compiler
