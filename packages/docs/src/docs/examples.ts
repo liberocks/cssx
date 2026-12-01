@@ -86,6 +86,64 @@ const cssxClassName = cssx.props(cssxButton({ intent: 'outline' })).className;`,
       lang: 'ts',
     },
   ],
+  'utilities/shadcn-compatibility': [
+    {
+      code: `import * as cssx from '@cssxio/cssx';
+
+const button = cssx.variants({
+  base: 'inline-flex items-center justify-center rounded-md text-sm font-medium',
+  variants: {
+    intent: {
+      primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+      outline: 'border border-input bg-background hover:bg-accent',
+    },
+    size: {
+      default: 'h-9 px-4 py-2',
+      icon: 'size-9',
+    },
+  },
+  defaultVariants: { intent: 'primary', size: 'default' },
+});
+
+export function Button({ intent, size, className, children }) {
+  return (
+    <button
+      className={cssx.props(button({
+        intent,
+        size,
+        className: ['animate-in', className].filter(Boolean).join(' '),
+      })).className}
+    >
+      {children}
+    </button>
+  );
+}`,
+      lang: 'tsx',
+    },
+    {
+      code: `@theme reference {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-md: calc(var(--radius) * 0.8);
+}
+
+@utility rounded-md {
+  border-radius: var(--radius-md);
+}
+
+/* Tailwind CSS 4.3.3 uses a different shadow scale from CSSX defaults. */
+@utility shadow-sm {
+  --cssx-shadow: 0 1px 3px 0 rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1);
+  box-shadow: var(--cssx-shadow, 0 0 #0000), var(--cssx-ring-offset-shadow, 0 0 #0000), var(--cssx-ring-shadow, 0 0 #0000);
+}`,
+      lang: 'css',
+    },
+  ],
   'utilities/containment-rendering': [
     {
       code: 'const styles = cssx.create({\n  logo: \'[mask-type:luminance] text-[14px] contain-[layout paint] bg-[url("/hero.svg")]\',\n});\n\n<div {...cssx.props(styles.logo)} />;',
