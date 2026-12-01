@@ -12,8 +12,10 @@ it('registers language providers and stores their disposables', () => {
       registerCompletionItemProvider: vi.fn(() => completionDisposable),
       registerHoverProvider: vi.fn(() => hoverDisposable),
       registerColorProvider: vi.fn(() => colorDisposable),
+      registerCodeActionsProvider: vi.fn(() => ({ dispose: vi.fn() })),
       createDiagnosticCollection: vi.fn(() => ({ dispose: vi.fn() })),
     },
+    CodeActionKind: { QuickFix: 'quickfix' },
   };
   const subscriptions: unknown[] = [];
 
@@ -35,11 +37,18 @@ it('registers language providers and stores their disposables', () => {
     expect.arrayContaining(['vue', 'svelte']),
     expect.objectContaining({ provideHover: expect.any(Function) }),
   );
-  expect(subscriptions).toHaveLength(4);
-  expect(subscriptions.slice(0, 3)).toEqual([completionDisposable, hoverDisposable, colorDisposable]);
+  expect(editor.languages.registerCodeActionsProvider).toHaveBeenCalledWith(
+    expect.any(Array),
+    expect.objectContaining({ provideCodeActions: expect.any(Function) }),
+    { providedCodeActionKinds: ['quickfix'] },
+  );
+  expect(subscriptions).toHaveLength(7);
+  expect(subscriptions).toContain(colorDisposable);
+  expect(subscriptions).toContain(completionDisposable);
+  expect(subscriptions).toContain(hoverDisposable);
 });
 
-it('updates the diagnostic collection as documents open, change, and close', () => {
+it('updates the diagnostic collection as documents open, change, and close', async () => {
   const source = "import { sx } from '@cssxio/cssx'; sx('external-class');";
   const textDocument = {
     uri: 'file:///project/app.ts',
@@ -75,8 +84,10 @@ it('updates the diagnostic collection as documents open, change, and close', () 
       registerCompletionItemProvider: vi.fn(() => ({ dispose: vi.fn() })),
       registerHoverProvider: vi.fn(() => ({ dispose: vi.fn() })),
       registerColorProvider: vi.fn(() => ({ dispose: vi.fn() })),
+      registerCodeActionsProvider: vi.fn(() => ({ dispose: vi.fn() })),
       createDiagnosticCollection: vi.fn(() => diagnosticCollection),
     },
+    CodeActionKind: { QuickFix: 'quickfix' },
     workspace: {
       textDocuments: [textDocument],
       getConfiguration: () => ({ get: (_name: string, fallback: unknown) => fallback }),
@@ -93,8 +104,8 @@ it('updates the diagnostic collection as documents open, change, and close', () 
   };
 
   activate({ subscriptions }, editor);
-  opened[0]!(textDocument);
-  changed[0]!({ document: textDocument });
+  await opened[0]!(textDocument);
+  await changed[0]!({ document: textDocument });
   closed[0]!(textDocument);
 
   expect(diagnosticCollection.set).toHaveBeenCalledTimes(3);
@@ -102,5 +113,5 @@ it('updates the diagnostic collection as documents open, change, and close', () 
     expect.objectContaining({ source: 'CSSX' }),
   ]);
   expect(diagnosticCollection.delete).toHaveBeenCalledWith(textDocument.uri);
-  expect(subscriptions).toHaveLength(7);
+  expect(subscriptions).toHaveLength(10);
 });

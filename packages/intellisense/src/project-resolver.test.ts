@@ -5,6 +5,7 @@ import {
   PROJECT_PROTOCOL_VERSION,
   createProjectSnapshot,
   describeProjectCandidate,
+  failureMessage,
   projectEntries,
   resolveProjectCandidate,
   suggestProjectCandidate,
@@ -14,6 +15,8 @@ const source = `
 @theme {
   --color-brand: #123456;
   --text-display-custom: 2rem;
+  --duration-quick: 120ms;
+  --ease-smooth: ease-in;
   --breakpoint-tablet: 50rem;
 }
 @utility brand-text { color: var(--color-brand); }
@@ -31,6 +34,7 @@ describe('project resolver protocol', () => {
     });
     expect(resolveProjectCandidate('data-open:brand-text', project)).toEqual({ valid: true });
     expect(resolveProjectCandidate('tablet:text-display-custom', project)).toEqual({ valid: true });
+    expect(resolveProjectCandidate('max-tablet:duration-quick', project)).toEqual({ valid: true });
     expect(resolveProjectCandidate('tablet:unknown', project).valid).toBe(false);
     expect(projectEntries('bg-brand', project)).toContainEqual({ label: 'bg-brand', detail: 'Project theme color' });
     expect(projectEntries('text-display-custom', project)).toContainEqual({
@@ -49,6 +53,18 @@ describe('project resolver protocol', () => {
       label: 'tablet:',
       detail: 'Project theme breakpoint',
     });
+    expect(projectEntries('max-tablet:', project)).toContainEqual({
+      label: 'max-tablet:',
+      detail: 'Project theme breakpoint',
+    });
+    expect(projectEntries('duration-quick', project)).toContainEqual({
+      label: 'duration-quick',
+      detail: 'Project theme token',
+    });
+    expect(projectEntries('ease-smooth', project)).toContainEqual({
+      label: 'ease-smooth',
+      detail: 'Project theme token',
+    });
   });
 
   it('describes compiler-resolved declarations and their theme token references', () => {
@@ -57,6 +73,11 @@ describe('project resolver protocol', () => {
 
     expect(description?.declarations).toContainEqual({ property: 'color', value: '#123456' });
     expect(description?.tokenReferences).toContain('--color-brand');
+    expect(
+      describeProjectCandidate('brand-text', project, () => {
+        throw new Error('recipe description failed');
+      }),
+    ).toBeUndefined();
   });
 
   it('suggests a close project-aware utility while preserving its variant prefix', () => {
@@ -64,8 +85,19 @@ describe('project resolver protocol', () => {
 
     expect(suggestProjectCandidate('text-smm', project)).toBe('text-sm');
     expect(suggestProjectCandidate('tablet:text-smm', project)).toBe('tablet:text-sm');
+    expect(suggestProjectCandidate('xext-sm', project)).toBe('text-sm');
+    expect(suggestProjectCandidate('completely-unknown', project)).toBeUndefined();
     expect(suggestProjectCandidate('completely-unknown', project)).toBeUndefined();
     expect(suggestProjectCandidate('', project)).toBeUndefined();
+    expect(suggestProjectCandidate('x'.repeat(81), project)).toBeUndefined();
+    expect(suggestProjectCandidate('text-smm', null)).toBe('text-sm');
+    expect(suggestProjectCandidate('a', project)).toBeUndefined();
+    expect(
+      suggestProjectCandidate('rounded-3x', {
+        ...project,
+        entries: [{ label: 'rounded-3xl', detail: 'unsupported catalog entry' }],
+      }),
+    ).toBeUndefined();
   });
 
   it('retains a parse error and does not validate against a silently substituted theme', () => {
@@ -76,5 +108,20 @@ describe('project resolver protocol', () => {
     expect(resolveProjectCandidate('p-4', project)).toMatchObject({ valid: false, error: project.error });
     expect(describeProjectCandidate('p-4', project)).toBeUndefined();
     expect(projectEntries('p-4', { protocolVersion: 99 })).toContainEqual(expect.objectContaining({ label: 'p-4' }));
+    expect(resolveProjectCandidate('p-4', { protocolVersion: 99 })).toMatchObject({
+      valid: false,
+      error: 'CSSX project theme is unavailable.',
+    });
+  });
+
+  it('preserves supplied load errors and normalizes non-Error failures', () => {
+    const project = createProjectSnapshot('', { error: 'theme file is unavailable' });
+
+    expect(project).toMatchObject({ error: 'theme file is unavailable', theme: undefined });
+    expect(resolveProjectCandidate('p-4', project)).toMatchObject({
+      valid: false,
+      error: 'theme file is unavailable',
+    });
+    expect(failureMessage('plain failure')).toBe('plain failure');
   });
 });

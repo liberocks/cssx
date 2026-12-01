@@ -14,7 +14,7 @@ const { hexToRgba, parseColorCandidate } = require('./color-utils');
  * @returns {import('vscode').ColorInformation[]} Color values and source ranges.
  */
 function provideDocumentColors(editor, document) {
-  if (!editor.workspace.getConfiguration('cssxIntelliSense').get('colorDecorators', true)) {
+  if (!editor.workspace.getConfiguration('cssxIntelliSense', document.uri).get('colorDecorators', true)) {
     return [];
   }
   return cssxTokens(document, editor).flatMap(({ token, range }) => {
@@ -36,7 +36,7 @@ function provideDocumentColors(editor, document) {
  * @returns {import('vscode').ColorPresentation[]} Replacement presentations.
  */
 function provideColorPresentations(editor, color, context) {
-  if (!editor.workspace.getConfiguration('cssxIntelliSense').get('colorDecorators', true)) {
+  if (!editor.workspace.getConfiguration('cssxIntelliSense', context.document.uri).get('colorDecorators', true)) {
     return [];
   }
   const sourceStart = context.document.offsetAt(context.range.start);

@@ -31,9 +31,9 @@ function isCssxString(document, position, editor = loadEditorApi()) {
 function cssxTokenAt(document, position, editor = loadEditorApi()) {
   const source = document.getText();
   const cursor = document.offsetAt(position);
-  const config = editor.workspace.getConfiguration('cssxIntelliSense');
+  const config = editor.workspace.getConfiguration('cssxIntelliSense', document.uri);
   const configured = config.get('classFunctions', []);
-  const aliases = importedFunctions(source);
+  const aliases = importedFunctions(source, config.get('importSource', '@cssxio/cssx'));
   const segments = stringSegments(source);
 
   for (const segment of segments) {
@@ -74,9 +74,9 @@ function cssxTokenAt(document, position, editor = loadEditorApi()) {
  */
 function cssxTokens(document, editor = loadEditorApi()) {
   const source = document.getText();
-  const config = editor.workspace.getConfiguration('cssxIntelliSense');
+  const config = editor.workspace.getConfiguration('cssxIntelliSense', document.uri);
   const configured = config.get('classFunctions', []);
-  const aliases = importedFunctions(source);
+  const aliases = importedFunctions(source, config.get('importSource', '@cssxio/cssx'));
   const tokens = [];
 
   for (const segment of stringSegments(source)) {
@@ -130,10 +130,11 @@ function isCssxContext(segment, configured, aliases) {
 }
 
 /** Collects local aliases imported from the CSSX package. */
-function importedFunctions(source) {
+function importedFunctions(source, importSource = '@cssxio/cssx') {
   const aliases = new Set();
   const sxAliases = new Set();
-  const imports = /\bimport\s+([\s\S]*?)\s+from\s*['"]@cssxio\/cssx['"]/g;
+  const escapedImportSource = String(importSource).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const imports = new RegExp(`\\bimport\\s+([\\s\\S]*?)\\s+from\\s*['"]${escapedImportSource}['"]`, 'g');
   for (const match of source.matchAll(imports)) {
     const clause = match[1];
     const namespace = /\*\s+as\s+([\w$]+)/.exec(clause)?.[1];

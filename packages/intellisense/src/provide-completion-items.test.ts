@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
+import { createProjectSnapshot } from './project-resolver.js';
+// @ts-expect-error The editor extension ships CommonJS without declaration files.
 import { provideCompletionItems } from './provide-completion-items.js';
 
 function createEditor(options: { suggestions?: boolean; classFunctions?: string[] } = {}) {
@@ -93,6 +95,33 @@ it('completes utilities inside an Effect UI HTML builder sx call', () => {
   expect(items).toEqual(
     expect.arrayContaining([expect.objectContaining({ label: 'hover:bg-blue-500', kind: 'color' })]),
   );
+});
+
+it('completes custom project utilities, color tokens, and custom variants through the compiler catalog', () => {
+  const project = createProjectSnapshot(`
+    @theme { --color-brand: #123456; }
+    @utility brand-text { color: var(--color-brand); }
+    @custom-variant data-open (&:where([data-state="open"]));
+  `);
+  const customUtility = "import { sx } from '@cssxio/cssx'; sx('data-open:brand-');";
+  const customDocument = createDocument(customUtility);
+  const customItems = provideCompletionItems(
+    createEditor(),
+    customDocument,
+    customDocument.positionAt(customUtility.indexOf('brand-') + 'brand-'.length),
+    project,
+  );
+  expect(customItems).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ label: 'data-open:brand-text', detail: 'Project-defined CSSX utility' }),
+    ]),
+  );
+
+  const color = "sx('bg-br')";
+  const colorDocument = createDocument(color);
+  expect(
+    provideCompletionItems(createEditor(), colorDocument, colorDocument.positionAt(color.length - 2), project),
+  ).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'bg-brand', detail: 'Project theme color' })]));
 });
 
 it('completes utilities in a cssx.create map used by an Effect UI view', () => {

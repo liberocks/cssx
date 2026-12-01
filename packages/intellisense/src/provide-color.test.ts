@@ -6,6 +6,7 @@ import { CATALOG } from './catalog-entries.js';
 import { provideColorPresentations, provideDocumentColors } from './provide-color.js';
 
 function createEditor(colorDecorators = true) {
+  const configurationScopes: unknown[] = [];
   class Range {
     constructor(
       readonly start: { line: number; character: number },
@@ -32,15 +33,19 @@ function createEditor(colorDecorators = true) {
     constructor(readonly label: string) {}
   }
   return {
+    configurationScopes,
     Color,
     ColorInformation,
     ColorPresentation,
     Range,
     TextEdit: { replace: (range: unknown, newText: string) => ({ range, newText }) },
     workspace: {
-      getConfiguration: () => ({
-        get: (name: string, fallback: unknown) => (name === 'colorDecorators' ? colorDecorators : fallback),
-      }),
+      getConfiguration: (_section: string, scope?: unknown) => (
+        configurationScopes.push(scope),
+        {
+          get: (name: string, fallback: unknown) => (name === 'colorDecorators' ? colorDecorators : fallback),
+        }
+      ),
     },
   };
 }
@@ -55,6 +60,7 @@ function createDocument(source: string) {
       : { line: 1, character: offset - newline - 1 };
   };
   return {
+    uri: { fsPath: '/project/file.ts' },
     getText(range?: { start: { line: number; character: number }; end: { line: number; character: number } }) {
       return range ? source.slice(offsetAt(range.start), offsetAt(range.end)) : source;
     },
@@ -70,6 +76,7 @@ describe('CSSX color providers', () => {
 
     expect(colors).toHaveLength(1);
     expect(colors[0]!.color).toEqual(expect.objectContaining({ red: expect.any(Number), alpha: 1 }));
+    expect(editor.configurationScopes).toEqual([{ fsPath: '/project/file.ts' }, { fsPath: '/project/file.ts' }]);
   });
 
   it('shows palette colors inside an Effect UI HTML builder sx call', () => {
@@ -107,6 +114,7 @@ describe('CSSX color providers', () => {
         textEdit: expect.objectContaining({ newText: 'hover:bg-[#00ff00]' }),
       }),
     );
+    expect(editor.configurationScopes).toContain(document.uri);
     expect(provideColorPresentations(editor, { red: 0, green: 1, blue: 0, alpha: 0.5 }, context)[0]?.label).toBe(
       'hover:bg-[#00ff0080]',
     );

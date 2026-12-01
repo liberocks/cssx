@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest';
 
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
+import { createProjectSnapshot } from './project-resolver.js';
+// @ts-expect-error The editor extension ships CommonJS without declaration files.
 import { provideDiagnostics } from './provide-diagnostics.js';
 
 function createEditor() {
   return {
-    DiagnosticSeverity: { Warning: 2 },
+    DiagnosticSeverity: { Error: 1, Warning: 2 },
     Diagnostic: class Diagnostic {
       source?: string;
 
@@ -65,4 +67,47 @@ it('does not warn on create maps or ordinary class attributes', () => {
   ].join('\n');
 
   expect(provideDiagnostics(createEditor(), createDocument(source))).toEqual([]);
+});
+
+it('uses project compiler semantics, custom variants, and typo suggestions', () => {
+  const project = createProjectSnapshot(`
+    @theme { --color-brand: #123456; }
+    @utility brand-text { color: var(--color-brand); }
+    @custom-variant data-open (&:where([data-state="open"]));
+  `);
+  const source = "import { sx } from '@cssxio/cssx'; sx('data-open:brand-text text-smm');";
+  const diagnostics = provideDiagnostics(createEditor(), createDocument(source), project);
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({
+    code: 'cssx-unknown-utility',
+    message: expect.stringContaining('Did you mean "text-sm"?'),
+    source: 'CSSX',
+  });
+});
+
+it('does not offer an unsafe replacement for selectors that need host-string escaping', () => {
+  const project = createProjectSnapshot('');
+  const diagnostics = provideDiagnostics(
+    createEditor(),
+    createDocument("import { sx } from '@cssxio/cssx'; sx('[&:hover]:text-smm');"),
+    project,
+  );
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ source: 'CSSX' });
+  expect(diagnostics[0]?.code).toBeUndefined();
+  expect(diagnostics[0]?.message).not.toContain('Did you mean');
+});
+
+it('reports malformed project themes once and suppresses guesses based on a default theme', () => {
+  const project = createProjectSnapshot('@utility invalid { color red; }');
+  const diagnostics = provideDiagnostics(createEditor(), createDocument("sx('unknown')"), project);
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({
+    code: 'cssx-theme-error',
+    message: expect.stringContaining('CSSX @utility'),
+    severity: 1,
+  });
 });

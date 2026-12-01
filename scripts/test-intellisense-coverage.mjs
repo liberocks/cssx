@@ -14,6 +14,9 @@ const modules = [
   ['provide-color', 'provide-color'],
   ['provide-completion-items', 'provide-completion-items'],
   ['provide-diagnostics', 'provide-diagnostics'],
+  ['provide-code-actions', 'provide-code-actions'],
+  ['project-resolver', 'project-resolver'],
+  ['project-context-manager', 'project-context-manager'],
 ];
 
 for (const [moduleName, testName] of modules) {

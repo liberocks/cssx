@@ -9,62 +9,8 @@ const { ALL_ENTRIES, COLOR_FAMILIES } = require('./catalog-entries');
 const { stripVariants } = require('./catalog-documentation');
 
 const PROJECT_PROTOCOL_VERSION = 1;
-const SPACING_PREFIXES = [
-  'gap-',
-  'gap-x-',
-  'gap-y-',
-  'inset-',
-  'inset-x-',
-  'inset-y-',
-  'inset-s-',
-  'inset-e-',
-  'top-',
-  'right-',
-  'bottom-',
-  'left-',
-  'start-',
-  'end-',
-  'w-',
-  'min-w-',
-  'max-w-',
-  'h-',
-  'min-h-',
-  'max-h-',
-  'p-',
-  'px-',
-  'py-',
-  'ps-',
-  'pe-',
-  'pt-',
-  'pr-',
-  'pb-',
-  'pl-',
-  'm-',
-  'mx-',
-  'my-',
-  'ms-',
-  'me-',
-  'mt-',
-  'mr-',
-  'mb-',
-  'ml-',
-  'scroll-m-',
-  'scroll-mx-',
-  'scroll-my-',
-  'scroll-mt-',
-  'scroll-mr-',
-  'scroll-mb-',
-  'scroll-ml-',
-  'scroll-p-',
-  'scroll-px-',
-  'scroll-py-',
-  'scroll-pt-',
-  'scroll-pr-',
-  'scroll-pb-',
-  'scroll-pl-',
-  'space-x-',
-  'space-y-',
-];
+const SUGGESTION_CACHE = new WeakMap();
+const SUGGESTION_INDEX_CACHE = new WeakMap();
 const THEME_PREFIXES = [
   [/^--text-/, 'text-'],
   [/^--font-weight-/, 'font-'],
@@ -88,7 +34,7 @@ function createProjectSnapshot(source = '', options = {}) {
     try {
       theme = parseTheme(source);
     } catch (failure) {
-      error = failure instanceof Error ? failure.message : String(failure);
+      error = failureMessage(failure);
     }
   }
   const snapshot = {
@@ -115,7 +61,7 @@ function resolveProjectCandidate(candidate, snapshot) {
     validateUtilityCandidate(candidate, snapshot.theme);
     return { valid: true };
   } catch (failure) {
-    return { valid: false, error: failure instanceof Error ? failure.message : String(failure) };
+    return { valid: false, error: failureMessage(failure) };
   }
 }
 
@@ -125,14 +71,21 @@ function projectEntries(prefix, snapshot) {
   return entries.filter((entry) => entry.label.startsWith(prefix));
 }
 
-/** Resolves declarations and token references for a complete candidate. */
-function describeProjectCandidate(candidate, snapshot) {
+/**
+ * Resolves declarations and token references for a complete candidate.
+ *
+ * @param {string} candidate - Candidate to describe.
+ * @param {object} snapshot - Parsed project theme snapshot.
+ * @param {(candidate: string, theme: object) => object} [describeRecipe] - Compiler description function.
+ * @returns {object | undefined} The resolved recipe, declarations, and tokens.
+ */
+function describeProjectCandidate(candidate, snapshot, describeRecipe = describeUtilityRecipe) {
   const resolved = resolveProjectCandidate(candidate, snapshot);
   if (!resolved.valid) {
     return undefined;
   }
   try {
-    const recipe = describeUtilityRecipe(candidate, snapshot.theme);
+    const recipe = describeRecipe(candidate, snapshot.theme);
     const declarations = recipe.atoms.flatMap((atom) => atom.map(({ property, value }) => ({ property, value })));
     const tokenReferences = [
       ...new Set(
@@ -157,26 +110,96 @@ function suggestProjectCandidate(candidate, snapshot) {
   if (!utility || utility.length > 80) {
     return undefined;
   }
-  const separator = candidate.lastIndexOf(utility);
-  const prefix = separator < 0 ? '' : candidate.slice(0, separator);
-  const candidates = projectEntries('', snapshot)
-    .map(({ label }) => label)
-    .filter((label) => label && !label.endsWith(':') && label.length <= 80);
+  let cache = snapshot && typeof snapshot === 'object' ? SUGGESTION_CACHE.get(snapshot) : undefined;
+  if (snapshot && typeof snapshot === 'object' && !cache) {
+    cache = new Map();
+    SUGGESTION_CACHE.set(snapshot, cache);
+  }
+  const cached = cache?.get(utility);
+  if (cached !== undefined) {
+    return cached ? withCandidatePrefix(candidate, utility, cached) : undefined;
+  }
+  const threshold = Math.max(1, Math.min(3, Math.floor(utility.length / 3) + 1));
+  const index = suggestionIndex(snapshot);
+  const matchingLengths = [];
+  for (let length = Math.max(1, utility.length - threshold); length <= utility.length + threshold; length += 1) {
+    matchingLengths.push(index.byLength.get(length));
+  }
+  const preferred = matchingLengths.flatMap((bucket) => bucket?.get(utility[0]) ?? []);
+  const candidates = preferred.length > 0 ? preferred : flattenBuckets(matchingLengths);
   let best;
-  for (const suggestion of candidates) {
-    const distance = editDistance(utility, suggestion, Math.min(3, Math.floor(utility.length / 3) + 1));
+  const consider = (suggestion) => {
+    const distance = editDistance(utility, suggestion, threshold);
     if (distance === undefined) {
-      continue;
+      return;
     }
     if (!best || distance < best.distance || (distance === best.distance && suggestion < best.suggestion)) {
       best = { distance, suggestion };
     }
+  };
+  for (const suggestion of candidates) {
+    consider(suggestion);
+  }
+  if (best?.distance !== 1 && preferred.length > 0) {
+    for (const suggestion of flattenBuckets(matchingLengths)) {
+      consider(suggestion);
+    }
   }
   if (!best) {
+    cache?.set(utility, null);
     return undefined;
   }
-  const threshold = Math.max(1, Math.min(3, Math.floor(utility.length / 3) + 1));
-  return best.distance <= threshold ? `${prefix}${best.suggestion}` : undefined;
+  let suggestion = best.suggestion;
+  const fullCandidate = withCandidatePrefix(candidate, utility, suggestion);
+  if (snapshot?.theme && !resolveProjectCandidate(fullCandidate, snapshot).valid) {
+    suggestion = null;
+  }
+  cache?.set(utility, suggestion);
+  return suggestion ? withCandidatePrefix(candidate, utility, suggestion) : undefined;
+}
+
+function suggestionIndex(snapshot) {
+  if (snapshot && typeof snapshot === 'object') {
+    const cached = SUGGESTION_INDEX_CACHE.get(snapshot);
+    if (cached) {
+      return cached;
+    }
+  }
+  const byLength = new Map();
+  for (const { label } of snapshot?.entries ?? ALL_ENTRIES) {
+    if (!label || label.endsWith(':') || label.length > 80) {
+      continue;
+    }
+    let byFirstCharacter = byLength.get(label.length);
+    if (!byFirstCharacter) {
+      byFirstCharacter = new Map();
+      byLength.set(label.length, byFirstCharacter);
+    }
+    let labels = byFirstCharacter.get(label[0]);
+    if (!labels) {
+      labels = [];
+      byFirstCharacter.set(label[0], labels);
+    }
+    labels.push(label);
+  }
+  const index = { byLength };
+  if (snapshot && typeof snapshot === 'object') {
+    SUGGESTION_INDEX_CACHE.set(snapshot, index);
+  }
+  return index;
+}
+
+function flattenBuckets(buckets) {
+  return buckets.flatMap((bucket) => [...(bucket?.values() ?? [])].flat());
+}
+
+function withCandidatePrefix(candidate, utility, suggestion) {
+  const separator = candidate.lastIndexOf(utility);
+  return `${candidate.slice(0, separator)}${suggestion}`;
+}
+
+function failureMessage(failure) {
+  return failure instanceof Error ? failure.message : String(failure);
 }
 
 /** Creates a sorted catalog containing only custom candidates accepted by the compiler. */
@@ -215,12 +238,6 @@ function createProjectEntries(theme) {
         addCandidate(`${family}${color}`, 'Project theme color');
       }
     }
-    if (tokenName.startsWith('--spacing-')) {
-      const spacing = suffix.slice('spacing-'.length);
-      for (const family of SPACING_PREFIXES) {
-        addCandidate(`${family}${spacing}`, 'Project theme spacing');
-      }
-    }
     if (tokenName.startsWith('--breakpoint-')) {
       const breakpoint = suffix.slice('breakpoint-'.length);
       for (const variant of [`${breakpoint}:`, `max-${breakpoint}:`]) {
@@ -245,9 +262,6 @@ function createProjectEntries(theme) {
 
 /** Calculates bounded Levenshtein distance and skips candidates beyond the threshold. */
 function editDistance(left, right, threshold) {
-  if (Math.abs(left.length - right.length) > threshold) {
-    return undefined;
-  }
   let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
   for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
     const current = [leftIndex];
@@ -274,6 +288,7 @@ module.exports = {
   PROJECT_PROTOCOL_VERSION,
   createProjectSnapshot,
   describeProjectCandidate,
+  failureMessage,
   projectEntries,
   resolveProjectCandidate,
   suggestProjectCandidate,

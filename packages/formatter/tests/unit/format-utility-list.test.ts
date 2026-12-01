@@ -19,6 +19,12 @@ describe('formatUtilityList', () => {
     expect(formatUtilityList('bg-white   custom-token p-4 rounded-xl')).toBe('bg-white custom-token p-4 rounded-xl');
   });
 
+  it('preserves project-only utilities and variants as safe formatting boundaries', () => {
+    expect(formatUtilityList('p-4 data-open:brand-text bg-white external-class')).toBe(
+      'p-4 data-open:brand-text bg-white external-class',
+    );
+  });
+
   it('orders base utilities before variants using CSSX variant ordering', () => {
     expect(formatUtilityList('xl:bg-white hover:p-4 sm:rounded-md p-4')).toBe(
       'p-4 sm:rounded-md xl:bg-white hover:p-4',

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
+import { createProjectSnapshot } from './project-resolver.js';
+// @ts-expect-error The editor extension ships CommonJS without declaration files.
 import { provideHover } from './provide-hover.js';
 
 function createEditor() {
@@ -100,4 +102,24 @@ it('matches utility documentation after decoding escaped host string quotes', ()
       contents: expect.objectContaining({ value: expect.stringContaining('**text-red-500**') }),
     }),
   );
+});
+
+it('shows compiler-resolved declarations and matching project token references', () => {
+  const project = createProjectSnapshot(`
+    @theme { --color-brand: #123456; }
+    @utility brand-text { color: var(--color-brand); }
+    @custom-variant data-open (&:where([data-state="open"]));
+  `);
+  const source = "import { sx } from '@cssxio/cssx'; sx('data-open:brand-text');";
+  const document = createDocument(source);
+  const hover = provideHover(createEditor(), document, document.positionAt(source.indexOf('brand-text') + 3), project);
+
+  expect(hover).toEqual(
+    expect.objectContaining({
+      contents: expect.objectContaining({
+        value: expect.stringContaining('`color`: `#123456`'),
+      }),
+    }),
+  );
+  expect((hover?.contents as { value: string }).value).toContain('`--color-brand`');
 });

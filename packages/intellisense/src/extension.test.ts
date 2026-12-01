@@ -10,6 +10,7 @@ function createEditor(options: { suggestions?: boolean; colorDecorators?: boolea
     provideDocumentColors: (...args: any[]) => any;
     provideColorPresentations: (...args: any[]) => any;
   }[] = [];
+  const codeActionProviders: { provideCodeActions: (...args: any[]) => any }[] = [];
   const diagnosticCollections: { set: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> }[] = [];
   class Range {
     constructor(
@@ -70,6 +71,8 @@ function createEditor(options: { suggestions?: boolean; colorDecorators?: boolea
     completionProviders,
     hoverProviders,
     colorProviders,
+    codeActionProviders,
+    CodeActionKind: { QuickFix: 'quickfix' },
     diagnosticCollections,
     languages: {
       registerCompletionItemProvider: vi.fn((_, provider) => {
@@ -82,6 +85,10 @@ function createEditor(options: { suggestions?: boolean; colorDecorators?: boolea
       }),
       registerColorProvider: vi.fn((_, provider) => {
         colorProviders.push(provider);
+        return { dispose() {} };
+      }),
+      registerCodeActionsProvider: vi.fn((_, provider) => {
+        codeActionProviders.push(provider);
         return { dispose() {} };
       }),
       createDiagnosticCollection: vi.fn(() => {
@@ -142,13 +149,13 @@ describe('IntelliSense extension', () => {
     expect(loadEditorApi((name: string) => (name === 'vscode' ? editor : undefined))).toBe(editor);
   });
 
-  it('registers completion, hover, color, and diagnostic providers', () => {
+  it('registers completion, hover, color, diagnostic, and quick-fix providers', () => {
     const editor = createEditor();
     const subscriptions: unknown[] = [];
 
     activate({ subscriptions }, editor);
 
-    expect(subscriptions).toHaveLength(4);
+    expect(subscriptions).toHaveLength(7);
     expect(editor.languages.registerCompletionItemProvider).toHaveBeenCalledWith(
       expect.arrayContaining(['typescriptreact', 'astro']),
       expect.objectContaining({ provideCompletionItems: expect.any(Function) }),
@@ -167,14 +174,15 @@ describe('IntelliSense extension', () => {
     );
     expect(editor.languages.createDiagnosticCollection).toHaveBeenCalledWith('cssx');
     expect(subscriptions).toContain(editor.diagnosticCollections[0]);
+    expect(editor.codeActionProviders).toHaveLength(1);
   });
 
-  it('completes configured functions and preserves their variant prefixes', () => {
+  it('completes configured functions and preserves their variant prefixes', async () => {
     const editor = createEditor({ classFunctions: ['ui.sxPlus'] });
     activate({ subscriptions: [] }, editor);
     const source = "ui.sxPlus('hover:an";
     const position = document(source).positionAt(source.length);
-    const items = editor.completionProviders[0]!.provideCompletionItems(document(source), position);
+    const items = await editor.completionProviders[0]!.provideCompletionItems(document(source), position);
 
     expect(items).toEqual(
       expect.arrayContaining([
@@ -188,18 +196,20 @@ describe('IntelliSense extension', () => {
     );
   });
 
-  it('provides hovers only for known CSSX utilities', () => {
+  it('provides compiler-resolved hovers only for compilable CSSX utilities', async () => {
     const editor = createEditor();
     activate({ subscriptions: [] }, editor);
     const provider = editor.hoverProviders[0]!;
     const source = "sx('flex";
     const position = document(source).positionAt(source.length);
 
-    expect(provider.provideHover(document(source), position)).toEqual(
-      expect.objectContaining({ contents: expect.objectContaining({ value: '**flex** — CSSX utility.' }) }),
+    expect(await provider.provideHover(document(source), position)).toEqual(
+      expect.objectContaining({
+        contents: expect.objectContaining({ value: expect.stringContaining('`display`: `flex`') }),
+      }),
     );
-    expect(provider.provideHover(document("sx('unknown"), position)).toBeUndefined();
-    expect(provider.provideHover(document('const value = 1'), position)).toBeUndefined();
+    expect(await provider.provideHover(document("sx('unknown"), position)).toBeUndefined();
+    expect(await provider.provideHover(document('const value = 1'), position)).toBeUndefined();
   });
 
   it('provides color swatches and color-picker edits preserving variants and opacity', () => {
