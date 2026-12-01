@@ -159,3 +159,64 @@ RSS for each project while the isolated Vite CLI builds run. The Tailwind uses
 its official full import, including preflight. The fixture stays within the
 utility subset shared by the styling integrations; Effect UI renders those CSSX
 utilities through its HTML host.
+
+## Real-world scenario coverage and limits
+
+The repository has several complementary fixtures. They answer different
+questions and must not be combined into one performance claim:
+
+| Scenario                                | Command and fixture                                                                                                                          | Evidence produced                                                                                                                                                                                                                                                                      | Scope limit                                                                                                                                                          |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard-style component compatibility | `pnpm --dir tests test:conformance`; pinned shadcn New York reference in `tests/conformance/shadcn-reference.ts` and `shadcn-compat.spec.ts` | Paired CSSX/Tailwind computed styles for 15 UI nodes, light/dark screenshots, responsive sizing, RTL, states, and accessibility markers. Registry source and package versions are pinned in the fixture.                                                                               | This is a representative dashboard-like component page, not a complete shadcn product or a benchmark of dashboard data loading.                                      |
+| Documentation and blog routes           | `pnpm --dir packages/docs build`; production routes in `examples/vite/hybrid`                                                                | The docs package build validates its generated documentation site. The hybrid fixture includes a prerendered Markdown market-notes article with a separate static origin.                                                                                                              | Docs build success is not an interaction or route-transfer benchmark. The Markdown page is one article fixture, not a full CMS/blog workload.                        |
+| Hybrid market terminal                  | `node tests/scripts/run-framework-test.mjs hybrid production`                                                                                | Production SSR stock route, browser-rendered dashboard, prerendered article, separate asset origin, no-JavaScript rendering, hydration, first paint, navigation, route stylesheets, and lazy assets are checked in Chromium. The route manifest also records route CSS transfer sizes. | Controlled Chromium fixture data; it does not model a live exchange feed, production traffic, or user-device network distribution.                                   |
+| Large project scan and HMR              | `pnpm benchmark:dev-hmr` and `pnpm test:hmr`                                                                                                 | The scan benchmark uses 400 source modules plus a generated `.open-next` bundle and 30 warm edits. The HMR browser test checks edits appear while preserving browser state and reports lab timing.                                                                                     | Synthetic monorepo-like project, not a measured customer monorepo. Scan duration is not save-to-visible latency; use the HMR browser test for that separate measure. |
+| Final app bundles                       | `pnpm benchmark`                                                                                                                             | 100/500/1,000-component canonical final bundles plus the six-framework Vite app with 2,000 styles and 200,000 rendered elements; includes raw/gzip/Brotli initial-route payload and sampled process-tree memory.                                                                       | Synthetic corpus and build-process metrics. They do not prove interaction quality, hydration correctness, or production readiness on their own.                      |
+| Native platform integration             | `pnpm --dir examples/expo test` and CI platform jobs                                                                                         | Expo Android/iOS exports and React Native style contracts; React Native and Electron package examples are also built/tested by CI.                                                                                                                                                     | This is integration coverage, not a native-device performance benchmark.                                                                                             |
+
+The current suite has no end-to-end e-commerce fixture and no actual-user
+monitoring (RUM) collection. No benchmark report in this repository is a field
+INP result. Browser timings, first-paint checks, build durations, and HMR
+measurements are controlled laboratory measurements. An INP or other field
+claim requires real-user telemetry collected from production users with a
+documented sample window and population; do not infer it from Playwright or
+build output. E-commerce performance, native-device performance, and production
+RUM remain unmeasured.
+
+## Compare same-machine timing reports
+
+The full benchmark preflight runs the report-comparator unit tests before it
+builds packages and runs browser parity. A report can be compared only after
+its parity field says `passed`. To compare a candidate with a baseline, run the
+same benchmark command on both revisions and keep both ignored local report
+files under `/docs/roadmap`:
+
+```sh
+pnpm benchmark:vite
+pnpm benchmark:compare \
+  docs/roadmap/benchmark-results-<baseline-run-id>.json \
+  docs/roadmap/benchmark-results-<candidate-run-id>.json
+```
+
+For valid comparison, both reports must have the same suite, workload, lockfile
+hash, package/browser versions, operating system, architecture, CPU model and
+count, Node version, and pnpm version. The reports must include successful
+browser parity evidence and have at least five finite, non-negative raw timing
+samples for every corresponding result. A mismatch is an invalid comparison,
+not a pass. In particular, do not compare CI timings with a laptop report or
+compare different Node, pnpm, browser, dependency-lock, or workload versions.
+
+For each matching result, the comparator calculates the baseline median, the
+nearest-rank p95, and median absolute deviation (MAD) from the raw baseline
+samples. The candidate passes when its p95 is no greater than
+`baseline p95 + 3 × baseline MAD`. This makes the timing allowance depend on
+observed run-to-run spread. The CLI exits non-zero for an incompatible report
+or a result outside this envelope. It does not compare output size or memory;
+review those report fields beside the baseline and candidate, and retain their
+raw assets when explaining a change. A timing pass is evidence for that one
+workload/profile only, never a general CSSX-versus-framework ranking.
+
+For release evidence, run and retain the task-specific parity/conformance
+checks, `pnpm test:hmr`, and both benchmark commands. Record the report paths,
+revision SHAs, machine profile, exact package/browser versions, and comparator
+output in the local task handoff. Keep lab measurements explicitly labeled.
