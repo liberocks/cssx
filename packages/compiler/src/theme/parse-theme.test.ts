@@ -132,9 +132,9 @@ describe('parseTheme', () => {
     expect(() => parseTheme('@custom-variant hover (&[data-hover]);')).toThrow(
       'built-in variant names cannot be redefined',
     );
-    expect(() => parseTheme('@theme { --breakpoint-tablet: 50rem; } @custom-variant tablet (&[data-tablet]);')).toThrow(
-      'configured breakpoint names cannot be redefined',
-    );
+    expect(() =>
+      parseTheme('@theme { --breakpoint-tablet: 50rem; }\n@custom-variant tablet (&[data-tablet]);'),
+    ).toThrow('CSSX @custom-variant "tablet" at 2:1: configured breakpoint names cannot be redefined.');
     expect(() => parseTheme('@custom-variant novel &:hover;')).toThrow(
       'CSSX @custom-variant "novel" at 1:23: expected "(" before the selector template.',
     );

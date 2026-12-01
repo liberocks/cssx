@@ -30,6 +30,13 @@ describe('applyConditionVariant', () => {
     expect(darkClass.selectors).toEqual(['.x:where(.dark, .dark *)']);
   });
 
+  it('leaves arbitrary selector variants for the selector resolver', () => {
+    const state = createState();
+
+    expect(applyConditionVariant('[&:hover]', theme, {}, state)).toBe(false);
+    expect(state.atRules).toEqual([]);
+  });
+
   it('applies environment, print, starting-style, and view-transition conditions', () => {
     const state = createState();
     for (const variant of ['motion-safe', 'motion-reduce', 'starting', 'print', 'vt-old-[card]']) {

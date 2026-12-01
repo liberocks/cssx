@@ -555,16 +555,16 @@ void props;
       throw new Error('Expected the unplugin shared adapter chunk.');
     }
     // The pinned Tailwind candidate table is large in raw form but compresses well for package consumers.
-    // Versioned allocator validation and the CSS-first static utility parser/resolver add under 1 KiB Brotli.
+    // CSS-first static utilities and custom selector variants stay within the 113 KiB Brotli release budget.
     await expectArtifactWithinBudget('packages/compiler/dist/index.js', {
       raw: 3_150_000,
       gzip: 205_000,
-      brotli: 112_000,
+      brotli: 113_000,
     });
     await expectArtifactWithinBudget('packages/compiler/dist/index.cjs', {
       raw: 3_150_000,
       gzip: 205_000,
-      brotli: 112_000,
+      brotli: 113_000,
     });
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
       raw: 25_000,

@@ -208,7 +208,7 @@ it('keeps the published sheet when a later theme compilation fails', async () =>
 
     (options as { theme?: string }).theme = 'invalid theme input';
     await expect(notifySourceUpdate(modules)).rejects.toThrow(
-      'CSSX theme input only accepts @theme and @utility blocks.',
+      'CSSX theme input only accepts @theme and @utility blocks and @custom-variant declarations.',
     );
     await expect(readFile(styleSheetFile, 'utf8')).resolves.toBe(previouslyPublished);
   } finally {

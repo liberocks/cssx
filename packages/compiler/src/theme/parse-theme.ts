@@ -37,6 +37,15 @@ const DEFAULT_CSSX_THEME: CssxTheme = Object.freeze({
  * @returns Resolved immutable theme data.
  */
 export function parseTheme(source = ''): CssxTheme {
+  /** Converts a stored one-based source location back to its character offset. */
+  function sourceOffset(location: { readonly line: number; readonly column: number }): number {
+    let offset = 0;
+    for (let line = 1; line < location.line; line++) {
+      offset = source.indexOf('\n', offset) + 1;
+    }
+    return offset + location.column - 1;
+  }
+
   if (source.length > MAX_THEME_LENGTH) {
     throw new Error('CSSX theme input exceeds the 128 KiB limit.');
   }
@@ -135,7 +144,7 @@ export function parseTheme(source = ''): CssxTheme {
       if (definition.name === breakpointName || definition.name === `max-${breakpointName}`) {
         throw cssxCustomVariantDiagnostic(
           source,
-          sourceOffset(source, definition.source),
+          sourceOffset(definition.source),
           definition.name,
           'configured breakpoint names cannot be redefined',
         );
@@ -150,13 +159,4 @@ export function parseTheme(source = ''): CssxTheme {
     utilities: Object.freeze(utilities),
     customVariants: Object.freeze(customVariants),
   });
-}
-
-/** Converts a stored one-based source location back to its character offset. */
-function sourceOffset(source: string, location: { readonly line: number; readonly column: number }): number {
-  let offset = 0;
-  for (let line = 1; line < location.line; line++) {
-    offset = source.indexOf('\n', offset) + 1;
-  }
-  return offset + location.column - 1;
 }

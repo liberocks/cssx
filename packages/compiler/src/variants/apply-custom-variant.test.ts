@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { parseTheme } from '../theme/theme';
+import type { CssxTheme } from '../theme/theme';
 import { applyCustomVariant } from './apply-custom-variant';
 import type { VariantRenderState } from './variant-render-state';
 
@@ -42,4 +43,25 @@ it('preserves pseudo-element suffixes on the candidate when applying custom rela
 it('returns false when no exact or structural custom definition exists', () => {
   expect(applyCustomVariant('missing', theme, createState())).toBe(false);
   expect(applyCustomVariant('group-missing', theme, createState())).toBe(false);
+
+  const themeWithoutCustomVariants: CssxTheme = {
+    tokens: theme.tokens,
+    keyframes: theme.keyframes,
+    mode: theme.mode,
+    prefix: theme.prefix,
+  };
+  expect(applyCustomVariant('missing', themeWithoutCustomVariants, createState())).toBe(false);
+});
+
+it('rejects an invalid selector from a directly constructed theme object', () => {
+  const invalidTheme = {
+    ...theme,
+    customVariants: {
+      broken: { name: 'broken', selector: '.no-nesting-marker', source: { line: 1, column: 1 } },
+    },
+  };
+
+  expect(() => applyCustomVariant('broken', invalidTheme, createState())).toThrow(
+    'CSSX custom variant has no validated nesting marker.',
+  );
 });

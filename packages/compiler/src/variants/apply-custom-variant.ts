@@ -15,6 +15,29 @@ import type { VariantRenderState } from './variant-render-state';
  * @returns Whether a custom variant was found and applied.
  */
 export function applyCustomVariant(variant: string, theme: CssxTheme, state: VariantRenderState): boolean {
+  /** Finds a registered state selector behind a group or peer prefix. */
+  function resolveStructuralVariant(): {
+    readonly definition: NonNullable<CssxTheme['customVariants']>[string];
+    readonly relationship: 'group' | 'peer';
+  } | null {
+    if (variant.startsWith('group-') && customVariants[variant.slice('group-'.length)]) {
+      return { definition: customVariants[variant.slice('group-'.length)]!, relationship: 'group' };
+    }
+    if (variant.startsWith('peer-') && customVariants[variant.slice('peer-'.length)]) {
+      return { definition: customVariants[variant.slice('peer-'.length)]!, relationship: 'peer' };
+    }
+    return null;
+  }
+
+  /** Substitutes the one validated nesting marker with a class selector. */
+  function replaceTemplate(template: string, selector: string): string {
+    const replaced = replaceNestingSelectors(template, selector);
+    if (replaced === null) {
+      throw new Error('CSSX custom variant has no validated nesting marker.');
+    }
+    return replaced;
+  }
+
   const customVariants = theme.customVariants ?? {};
   const exact = customVariants[variant];
   if (exact) {
@@ -25,7 +48,7 @@ export function applyCustomVariant(variant: string, theme: CssxTheme, state: Var
     return true;
   }
 
-  const structural = resolveStructuralVariant(variant, customVariants);
+  const structural = resolveStructuralVariant();
   if (!structural) {
     return false;
   }
@@ -38,30 +61,4 @@ export function applyCustomVariant(variant: string, theme: CssxTheme, state: Var
   );
   state.selectorSuffix = '';
   return true;
-}
-
-/** Finds a registered state selector behind a group or peer prefix. */
-function resolveStructuralVariant(
-  variant: string,
-  customVariants: NonNullable<CssxTheme['customVariants']>,
-): {
-  readonly definition: NonNullable<CssxTheme['customVariants']>[string];
-  readonly relationship: 'group' | 'peer';
-} | null {
-  if (variant.startsWith('group-') && customVariants[variant.slice('group-'.length)]) {
-    return { definition: customVariants[variant.slice('group-'.length)]!, relationship: 'group' };
-  }
-  if (variant.startsWith('peer-') && customVariants[variant.slice('peer-'.length)]) {
-    return { definition: customVariants[variant.slice('peer-'.length)]!, relationship: 'peer' };
-  }
-  return null;
-}
-
-/** Substitutes the one validated nesting marker with a class selector. */
-function replaceTemplate(template: string, selector: string): string {
-  const replaced = replaceNestingSelectors(template, selector);
-  if (replaced === null) {
-    throw new Error('CSSX custom variant has no validated nesting marker.');
-  }
-  return replaced;
 }
