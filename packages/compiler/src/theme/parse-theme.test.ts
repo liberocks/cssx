@@ -106,6 +106,43 @@ describe('parseTheme', () => {
     expect(Object.isFrozen(theme.utilities?.['scrollbar-hidden']?.declarations[0])).toBe(true);
   });
 
+  it('parses and freezes project-defined selector variants with source locations', () => {
+    const theme = parseTheme(`
+      @theme { --color-brand: #123456; }
+      @custom-variant /* comments may separate tokens */ data-open (&:where([data-state="open"]));
+    `);
+
+    expect(theme.customVariants?.['data-open']).toEqual({
+      name: 'data-open',
+      selector: '&:where([data-state="open"])',
+      source: { line: 3, column: 7 },
+    });
+    expect(Object.isFrozen(theme.customVariants)).toBe(true);
+    expect(Object.isFrozen(theme.customVariants?.['data-open'])).toBe(true);
+    expect(Object.isFrozen(parseTheme().customVariants)).toBe(true);
+  });
+
+  it('reports duplicate and malformed custom variants at deterministic locations', () => {
+    expect(() =>
+      parseTheme('@custom-variant open (&[data-state=open]);\n@custom-variant open (&[data-open]);'),
+    ).toThrow('CSSX @custom-variant "open" at 2:1: is defined more than once; the first definition is at 1:1.');
+    expect(() => parseTheme('@custom-variant Upper (&:hover);')).toThrow(
+      'CSSX @custom-variant "<invalid>" at 1:1: expected a lowercase static variant name.',
+    );
+    expect(() => parseTheme('@custom-variant open &:hover;')).toThrow(
+      'CSSX @custom-variant "open" at 1:22: expected "(" before the selector template.',
+    );
+    expect(() => parseTheme('@custom-variant open ();')).toThrow('the selector template must not be empty');
+    expect(() => parseTheme('@custom-variant open (:hover);')).toThrow('must contain exactly one real "&"');
+    expect(() => parseTheme('@custom-variant open (&:hover &);')).toThrow('must contain exactly one real "&"');
+    expect(() => parseTheme('@custom-variant open (&:hover, :focus);')).toThrow('selector lists are not supported');
+    expect(() => parseTheme('@custom-variant open (&:is(.ready)')).toThrow('unterminated selector template');
+    expect(() => parseTheme('@custom-variant open (&:hover)')).toThrow('expected ";" after the selector template');
+    expect(() => parseTheme('@custom-variant open (&:hover { color: red; });')).toThrow(
+      'contains unsupported selector syntax',
+    );
+  });
+
   it('keeps quoted delimiters, escapes, functions and bracketed custom values intact', () => {
     const theme = parseTheme(String.raw`
       @utility literal-values {
@@ -135,10 +172,10 @@ describe('parseTheme', () => {
       'CSSX @utility "icon" at 1:14: expected "{" after the utility name.',
     );
     expect(() => parseTheme('@import "utilities.css";')).toThrow(
-      'CSSX theme input only accepts @theme and @utility blocks.',
+      'CSSX theme input only accepts @theme and @utility blocks and @custom-variant declarations.',
     );
     expect(() => parseTheme('@utilityfoo { color: red; }')).toThrow(
-      'CSSX theme input only accepts @theme and @utility blocks.',
+      'CSSX theme input only accepts @theme and @utility blocks and @custom-variant declarations.',
     );
     expect(() => parseTheme('@utility example color: red;')).toThrow(
       'CSSX @utility "example" at 1:18: expected "{" after the utility name.',
@@ -212,7 +249,7 @@ describe('parseTheme', () => {
     );
     expect(() => parseTheme('@utility example { ; color: red; }')).not.toThrow();
     expect(() => parseTheme('@utility example { color: red; } body { color: blue; }')).toThrow(
-      'only accepts @theme and @utility blocks',
+      'only accepts @theme and @utility blocks and @custom-variant declarations',
     );
   });
 });

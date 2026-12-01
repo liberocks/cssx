@@ -4,6 +4,7 @@ export { resolveThemeValue } from './resolve-theme-value';
 export { serializeThemeKeyframe } from './serialize-theme-keyframe';
 export { serializeThemeTokens } from './serialize-theme-tokens';
 export type {
+  CssxCustomVariant,
   CssxTheme,
   CssxUtilityDeclaration,
   CssxUtilityDefinition,

@@ -10,6 +10,8 @@ export interface CssxTheme {
   readonly prefix: string;
   /** Project-defined static utilities parsed from the CSS theme source. */
   readonly utilities?: Readonly<Record<string, CssxUtilityDefinition>>;
+  /** Project-defined selector variants parsed from the CSS theme source. */
+  readonly customVariants?: Readonly<Record<string, CssxCustomVariant>>;
 }
 
 /** A source location used in CSSX utility-definition diagnostics. */
@@ -37,6 +39,16 @@ export interface CssxUtilityDefinition {
   /** Flattened root and nested-selector declarations in source order. */
   readonly declarations: readonly CssxUtilityDeclaration[];
   /** Location of the `@utility` directive for duplicate-name diagnostics. */
+  readonly source: CssxUtilitySourceLocation;
+}
+
+/** A static `@custom-variant name (&selector)` definition. */
+export interface CssxCustomVariant {
+  /** Static variant name used before a utility candidate. */
+  readonly name: string;
+  /** One selector template containing exactly one real `&` nesting marker. */
+  readonly selector: string;
+  /** Location of the directive for duplicate-name diagnostics. */
   readonly source: CssxUtilitySourceLocation;
 }
 

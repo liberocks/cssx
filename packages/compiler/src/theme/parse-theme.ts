@@ -1,5 +1,6 @@
 import { cssxUtilityDiagnostic } from './cssx-utility-diagnostic';
 import { extractThemeKeyframes } from './extract-theme-keyframes';
+import { parseCssxCustomVariant } from './parse-cssx-custom-variant';
 import { parseCssxUtility } from './parse-cssx-utility';
 import { parseThemeDeclarations } from './parse-theme-declarations';
 import { readCssxUtilityBlock } from './read-cssx-utility-block';
@@ -8,7 +9,7 @@ import { readThemeModifier } from './read-theme-modifier';
 import { skipThemeWhitespaceAndComments } from './skip-theme-whitespace-and-comments';
 import { DEFAULT_THEME } from './theme-defaults';
 import { DEFAULT_KEYFRAMES } from './theme-keyframes';
-import type { CssxTheme, CssxUtilityDefinition, ThemeOutputMode } from './theme-types';
+import type { CssxCustomVariant, CssxTheme, CssxUtilityDefinition, ThemeOutputMode } from './theme-types';
 
 /** Maximum accepted CSS source length for a theme. */
 const MAX_THEME_LENGTH = 131_072;
@@ -20,14 +21,16 @@ const DEFAULT_CSSX_THEME: CssxTheme = Object.freeze({
   mode: 'inline',
   prefix: '',
   utilities: Object.freeze({}),
+  customVariants: Object.freeze({}),
 });
 
 /**
  * Parses CSSX `@theme` blocks and combines them with the built-in theme.
  *
- * Parsing is deliberately narrow: only top-level theme blocks, declarations,
- * namespace resets, and validated keyframes are accepted. The result is frozen
- * so every later compilation phase reads one stable theme snapshot.
+ * Parsing is deliberately narrow: only top-level theme blocks, utilities,
+ * custom selector variants, declarations, namespace resets, and validated
+ * keyframes are accepted. The result is frozen so every later compilation
+ * phase reads one stable theme snapshot.
  *
  * @param source Optional CSSX theme source.
  * @returns Resolved immutable theme data.
@@ -42,6 +45,7 @@ export function parseTheme(source = ''): CssxTheme {
   const tokens: Record<string, string> = { ...DEFAULT_THEME };
   const keyframes: Record<string, string> = { ...DEFAULT_KEYFRAMES };
   const utilities: Record<string, CssxUtilityDefinition> = Object.create(null) as Record<string, CssxUtilityDefinition>;
+  const customVariants: Record<string, CssxCustomVariant> = Object.create(null) as Record<string, CssxCustomVariant>;
   let mode: ThemeOutputMode = 'inline';
   let prefix = '';
   let configuredOutput: string | undefined;
@@ -81,8 +85,24 @@ export function parseTheme(source = ''): CssxTheme {
       index = block.end;
       continue;
     }
+    const customVariantEnd = index + '@custom-variant'.length;
+    if (
+      source.startsWith('@custom-variant', index) &&
+      (customVariantEnd === source.length || /[\s(]/.test(source[customVariantEnd]!))
+    ) {
+      const parsed = parseCssxCustomVariant(source, index);
+      const existing = customVariants[parsed.definition.name];
+      if (existing) {
+        throw new Error(
+          `CSSX @custom-variant "${parsed.definition.name}" at ${parsed.definition.source.line}:${parsed.definition.source.column}: is defined more than once; the first definition is at ${existing.source.line}:${existing.source.column}.`,
+        );
+      }
+      customVariants[parsed.definition.name] = parsed.definition;
+      index = parsed.end;
+      continue;
+    }
     if (!source.startsWith('@theme', index)) {
-      throw new Error('CSSX theme input only accepts @theme and @utility blocks.');
+      throw new Error('CSSX theme input only accepts @theme and @utility blocks and @custom-variant declarations.');
     }
     index += '@theme'.length;
     index = skipThemeWhitespaceAndComments(source, index);
@@ -111,5 +131,6 @@ export function parseTheme(source = ''): CssxTheme {
     mode,
     prefix,
     utilities: Object.freeze(utilities),
+    customVariants: Object.freeze(customVariants),
   });
 }
