@@ -107,10 +107,10 @@ const second = compileStyleRecords({ card: 'bg-white' }, { classNameAllocator })
 - `UtilityRecipe` describes one candidate's declaration `atoms`, shared `resources`, and semantic `writes`.
 - `UtilityRecipeResources` lists required `keyframes` and registered custom `properties`.
 - `UtilityWriteSet` names one atom's semantic `group` and `conflicts`.
-- `CssxTheme` is resolved theme data: `tokens`, `keyframes`, output `mode`, and variable `prefix`.
+- `CssxTheme` is resolved theme data: `tokens`, `keyframes`, project-defined `utilities` and `customVariants`, output `mode`, and variable `prefix`.
 - `ThemeOutputMode` is `inline`, `reference`, or `static`. Inline output writes resolved values in rules; reference output emits used variables; static output emits all theme variables.
 
-`theme` is CSSX `@theme` input added to the default theme. CSSX validates it, resolves token references while building, and rejects invalid declarations, unsafe values, missing tokens, and circular references. Custom color and breakpoint tokens can define utility values without adding global CSS.
+`theme` is CSSX `@theme`, `@utility`, and `@custom-variant` input added to the default theme. CSSX validates it, resolves token references while building, and rejects invalid declarations, unsafe values, missing tokens, and circular references. Custom color and breakpoint tokens can define utility values without adding global CSS.
 
 ### Project-defined static utilities
 
@@ -146,11 +146,52 @@ and a built-in rule.
 Functional definitions such as `icon-*`, nested at-rules, deeper selector
 nesting, selector lists, and CSS `@import` are rejected. `themeFile` is the
 extension file CSSX reads and watches; it is not a CSS import processor. Put
-`@theme` and `@utility` blocks directly in that file. CSSX parses these blocks
+`@theme`, `@utility`, and `@custom-variant` declarations directly in that file. CSSX parses these blocks
 as CSS data and does not run JavaScript configuration, Tailwind plugins, or
 other arbitrary code. Custom utility values may reference a simple theme
 variable with `var(--token)`; reference and static output modes apply the
 configured variable prefix, while inline mode resolves known theme tokens.
+
+### Project-defined custom variants
+
+Register a selector template in the same `theme` string or `themeFile`:
+
+```css
+@custom-variant data-open (&:where([data-state="open"]));
+```
+
+Use its exact name before a utility in explicit CSSX authoring, for example
+`data-open:bg-brand`. The selector template must be one static selector with
+exactly one real `&` nesting marker and a trailing semicolon. CSSX replaces that
+marker with the current generated class selector, including any pending
+pseudo-element suffix. Balanced attributes, pseudo-classes and functional
+pseudo-classes such as `:where()` are supported. Selector lists, at-rules,
+declarations, braces, control characters, empty selectors, malformed escapes,
+and zero or multiple nesting markers are rejected with source-located errors.
+
+The template's authored specificity is preserved. Use `:where()` when the
+state condition should add zero specificity; without it, the condition's
+specificity participates normally in the cascade. For `group-<name>` and
+`peer-<name>`, define `<name>` once and CSSX applies that selector to the
+literal `.group` or `.peer` marker inside `:where()`. The group form targets
+descendants; the peer form targets following siblings. These wrappers keep
+structural marker specificity at zero. CSSX does not rewrite or remove the
+marker classes from the input style string.
+
+Custom exact names are resolved before dynamic selector families, so a custom
+`data-open` definition replaces the built-in `[data-open]` meaning for that
+exact candidate. Duplicate custom names fail. Fixed built-in names such as
+`hover`, `focus`, `dark`, `rtl`, `ltr`, and configured responsive names are
+reserved and cannot be redefined. Custom variant order is preserved as written
+when multiple custom or selector variants compose. Existing built-in media,
+support, dark, breakpoint, and direction variants continue to compose around
+the resulting selector. Arbitrary `[@container ...]` conditions are supported;
+put the condition in the candidate rather than inside a custom selector
+definition.
+
+CSSX treats `themeFile` as the watched extension input from CSSX-006. It reads
+`@custom-variant` declarations directly and does not process CSS `@import`.
+Custom definitions do not execute JavaScript or plugin code.
 
 ## Tailwind 4.3.3 conformance
 

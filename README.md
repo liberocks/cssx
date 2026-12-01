@@ -172,7 +172,7 @@ export default {
 };
 ```
 
-The adapter package has an entrypoint for each supported build tool. Use `importSource` for a custom runtime module. Use `cssFileName` for the CSS file name. Use `layer` to wrap the generated CSS in a CSS layer. Use either `theme` or `themeFile` for CSSX `@theme` and project-defined static `@utility` blocks. `themeFile` is read and watched as the CSS extension file; CSSX does not process CSS `@import`. The CSS file name must be a relative `.css` path. It can include `[hash]`.
+The adapter package has an entrypoint for each supported build tool. Use `importSource` for a custom runtime module. Use `cssFileName` for the CSS file name. Use `layer` to wrap the generated CSS in a CSS layer. Use either `theme` or `themeFile` for CSSX `@theme`, project-defined static `@utility` blocks, and `@custom-variant` selector definitions. `themeFile` is read and watched as the CSS extension file; CSSX does not process CSS `@import`. The CSS file name must be a relative `.css` path. It can include `[hash]`.
 
 ### Project-defined static utilities
 
@@ -281,8 +281,9 @@ load fonts or add global font styles. Define utility tokens in a CSSX theme:
 
 Pass the file as `themeFile`, or pass its text as `theme`. CSSX resolves these
 tokens while building. For example, `bg-brand`, `p-4`, and `tablet:grid` use
-the values from the theme. CSSX only accepts `@theme` for custom tokens. It
-does not accept JavaScript theme settings or custom utility plugins.
+the values from the theme. CSSX accepts `@theme` tokens, static `@utility`
+definitions, and selector-only `@custom-variant` definitions. It does not run
+JavaScript theme settings or custom utility plugins.
 
 `@theme` and `@theme inline` put used token values in utility rules.
 `@theme reference` writes only used variables. `@theme static` writes every
@@ -919,11 +920,13 @@ supports custom breakpoints from `--breakpoint-*`; defaults are `sm`, `md`,
 | `first:`, `last:`, `only:`, `odd:`, `even:`, `first-of-type:`, `last-of-type:`, `only-of-type:`                                                                                                                                                                                                    | Structural pseudo-class.                                                      |
 | `before:`, `after:`, `selection:`, `marker:`, `file:`, `first-letter:`, `first-line:`, `placeholder:`                                                                                                                                                                                              | Pseudo-element. `before` and `after` receive default empty content.           |
 | `group-<state>:`, `peer-<state>:`                                                                                                                                                                                                                                                                  | Stateful group or sibling relationship.                                       |
+| `group-<custom-variant>:`, `peer-<custom-variant>:`                                                                                                                                                                                                                                                | Apply a registered state selector to a literal `.group` or `.peer` marker.    |
 | `state-[name]:`, `group-state-[name]:`, `peer-state-[name]:`                                                                                                                                                                                                                                       | Custom-element `:state(name)` condition, directly or through a group or peer. |
 | `has-<state>:`, `has-[selector]:`, `in-<state>:`, `not-<state>:`                                                                                                                                                                                                                                   | Relationship condition.                                                       |
 | `*:`, `**:`                                                                                                                                                                                                                                                                                        | Direct-child or descendant scope.                                             |
 | `data-name:`, `data-[name=value]:`, `aria-name:`, `aria-[name=value]:`                                                                                                                                                                                                                             | Attribute condition.                                                          |
-| `dark:`, `print:`, `supports-[property:value]:`, `not-supports-[property:value]:`                                                                                                                                                                                                                  | Media or support condition.                                                   |
+| `dark:`, `print:`, `rtl:`, `ltr:`, `supports-[property:value]:`, `not-supports-[property:value]:`                                                                                                                                                                                                  | Theme, direction, media, or support condition.                                |
+| `[@media ...]:`, `[@supports ...]:`, `[@container ...]:`                                                                                                                                                                                                                                           | Arbitrary media, support, or container condition.                             |
 | `<breakpoint>:`, `max-<breakpoint>:`, `min-[value]:`, `max-[value]:`                                                                                                                                                                                                                               | Responsive condition.                                                         |
 | `[&p]:`, `[&>svg]:`, `[&.is-active]:`, `[@supports(...)]:`, `[@media ...]:`                                                                                                                                                                                                                        | Safe arbitrary selector or at-rule condition.                                 |
 
@@ -937,6 +940,23 @@ classes, attributes, and pseudo-classes attach to the current element, as in
 `[&_:where(p,li)]` cannot be shortened to `[&:where(p,li)]` without changing
 which elements the selector matches. The underscore form remains supported as
 a space alias, but a literal space makes descendant scope clear.
+
+Project themes can add named state selectors for attributes used by shadcn/ui,
+Base UI, or application components:
+
+```css
+@custom-variant data-open (&:where([data-state="open"]));
+```
+
+Then use `data-open:bg-brand`, `group-data-open:text-white`, or
+`peer-data-open:visible` in an explicit `sx()` or `create()` string. The
+template must contain one `&` and one selector; CSSX preserves its specificity.
+Use `:where()` to keep a condition at zero specificity. Group and peer
+relationships wrap the marker selector in `:where()`, preserving the usual
+generated-class specificity. Custom names are unique, preserve their order when
+variants compose, and cannot replace fixed built-ins such as `hover`, `focus`,
+`dark`, `rtl`, `ltr`, and configured breakpoints. A custom exact name such as
+`data-open` takes precedence over the dynamic `data-*` variant with that name.
 
 Custom state names must be identifiers, for example `state-[open]:block` or
 `group-state-[expanded]:text-white`.
