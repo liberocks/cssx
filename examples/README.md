@@ -18,7 +18,7 @@ Run `pnpm --dir examples/vite build` for a production bundle or
 development and production jobs exercise this starter, and the `hybrid`
 production fixture verifies the deployment guide's CSR, SSR, and SSG examples.
 See the [Vite starter guide](vite/README.md) and the
-[Vite deployment guide](../packages/docs/src/content/docs/integrations/vite-chunk-css.mdx).
+[Vite deployment guide](../packages/docs/src/docs/en/getting-started/vite-chunk-css.astro).
 
 | Example        | Integration                                 | Output                     |
 | -------------- | ------------------------------------------- | -------------------------- |

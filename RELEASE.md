@@ -35,6 +35,15 @@ candidate commit and verify all of the following:
    Only claim real-user INP or another field metric when production telemetry
    with a stated population and collection window supports the claim. This
    repository currently has no RUM collector or e-commerce performance fixture.
+6. Review the release documentation and consumer contract. Update
+   `CHANGELOG.md`, and check that `COMPATIBILITY.md` agrees with the release
+   planner, lockfiles, workflow matrix, and package exports. Run
+   `pnpm test:package-contract`, `pnpm test:migration`, editor/CLI fixtures,
+   and framework/browser checks for every affected surface. For manifest
+   changes, verify `.cssx/classnames.json`, Vite `cssx-chunks.json`, and
+   published package-style manifests with both current and migration fixtures.
+   Keep the shadcn source revision, upstream notices, and any adaptation limits
+   current under `UPSTREAM.md`.
 
 The current CI compatibility matrix uses Node `22.23.4` and pnpm `12.4.1` for
 the main workflow. Web examples cover Astro, Gatsby, Next.js, React, Vite,
@@ -103,10 +112,13 @@ set to its default `auto` value, then choose `patch`, `minor`, or `major`. Auto
 detects every changed public package, adds any dependents whose internal
 dependency range must change, and makes one version-bump PR for the whole
 release. Select one package explicitly only when releasing it alone or retrying
-an interrupted release. The supported npm packages are `@cssxio/compiler`,
-`@cssxio/babel-plugin`, `@cssxio/cssx`, `@cssxio/html`,
-`@cssxio/react-native`, and `@cssxio/unplugin`. `cssx-intellisense` is
-published separately to the VS Code Marketplace and must not be sent to npm.
+an interrupted release. The npm packages are `@cssxio/compiler`,
+`@cssxio/formatter`, `@cssxio/compiler-native`, `@cssxio/babel-plugin`,
+`@cssxio/cssx`, `@cssxio/html`, `@cssxio/react-native`, and `@cssxio/unplugin`.
+`@cssxio/compiler-native` is an optional, platform-specific analyzer package.
+`cssx-intellisense` is published separately to the VS Code Marketplace and
+must not be sent to npm. The docs site and example workspaces are private. See
+[COMPATIBILITY.md](COMPATIBILITY.md) for the complete destination table.
 
 The workflow verifies `main`, opens one deterministic version-bump PR for the
 selected package set, then merges it with the release App's PR-only bypass.

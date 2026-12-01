@@ -35,7 +35,7 @@ pnpm --dir examples/vite preview
 
 The starter is a client rendered React app. For a server rendered or
 statically generated deployment, follow the
-[Vite deployment guide](../../packages/docs/src/content/docs/integrations/vite-chunk-css.mdx).
+[Vite deployment guide](../../packages/docs/src/docs/en/getting-started/vite-chunk-css.astro).
 That guide's production fixture is built in CI with:
 
 ```sh

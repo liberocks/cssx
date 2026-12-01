@@ -1,0 +1,31 @@
+# Changelog
+
+User-visible changes are listed here before their release. This file has no
+backfilled history; use the package tags and GitHub Releases for earlier
+published commits.
+
+## Unreleased
+
+### Added
+
+- Added a React + Vite design-system starter with an independently implemented
+  shadcn-compatible Button and browser coverage in development and production.
+- Added a CI production run for the Vite hybrid rendering fixture that backs
+  the CSR, SSR, and SSG deployment guide.
+- Documented compatibility, package distribution, versioning, and upstream
+  reference policies.
+
+## Changelog policy
+
+- Add an entry in the same change that alters user-visible behavior, public
+  APIs, supported integrations, generated artifacts, or migration workflows.
+- Use `Added`, `Changed`, `Fixed`, `Deprecated`, `Removed`, and `Security`
+  headings only when they have entries. State the affected package and include
+  a migration note for breaking behavior.
+- Keep unreleased entries under `Unreleased`; move them into a version heading
+  when that version is prepared. Do not invent older entries from memory.
+- The release workflow also generates GitHub Release notes from commits. Those
+  generated notes do not replace this curated file.
+
+See [COMPATIBILITY.md](COMPATIBILITY.md) for the pre-1.0 versioning contract
+and [RELEASE.md](RELEASE.md) for release checks and publication steps.

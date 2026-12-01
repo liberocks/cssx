@@ -19,6 +19,15 @@ CSSX turns static utility strings into class names and CSS when you build your a
 | [`cssx-intellisense`](packages/intellisense/README.md)    | Editor completion and hover help for static utilities. |
 | [`@cssxio/docs`](packages/docs)                           | The CSSX documentation site.                           |
 
+## Adoption and compatibility
+
+- Start with the [React + Vite design-system starter](examples/vite/README.md)
+  or browse the [other examples](examples/README.md).
+- Read the [compatibility and support contract](COMPATIBILITY.md) before
+  upgrading packages or deploying a generated manifest.
+- Review the [changelog](CHANGELOG.md) for unreleased behavior and the
+  [upstream reference policy](UPSTREAM.md) before updating compatibility pins.
+
 Install the runtime plus a compiler integration:
 
 ```sh
