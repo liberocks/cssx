@@ -466,7 +466,11 @@ importers:
         specifier: ^0.16.0
         version: link:../compiler
 
-  packages/intellisense: {}
+  packages/intellisense:
+    dependencies:
+      '@cssxio/compiler':
+        specifier: ^0.16.0
+        version: link:../compiler
 
   packages/react-native:
     dependencies:

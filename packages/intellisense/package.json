@@ -90,6 +90,21 @@
           ],
           "markdownDescription": "Additional function names whose quoted arguments should receive CSSX utility completions."
         },
+        "cssxIntelliSense.importSource": {
+          "type": "string",
+          "default": "@cssxio/cssx",
+          "markdownDescription": "CSSX runtime import source used by this project."
+        },
+        "cssxIntelliSense.theme": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "CSSX @theme, @utility, and @custom-variant source used by the compiler."
+        },
+        "cssxIntelliSense.themeFile": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Workspace-relative CSSX theme file. The editor reads this file without executing project JavaScript."
+        },
         "cssxIntelliSense.suggestions": {
           "type": "boolean",
           "default": true,
@@ -102,5 +117,8 @@
         }
       }
     }
+  },
+  "dependencies": {
+    "@cssxio/compiler": "^0.16.0"
   }
 }
