@@ -18,6 +18,22 @@ export const docExamples = {
       lang: 'tsx',
     },
   ],
+  'getting-started/cssx-vs-tailwind': [
+    {
+      code: "// Tailwind CSS: keep complete candidates in source files.\nexport function Button({ tone }) {\n  const classes = {\n    primary: 'rounded-md bg-blue-600 px-4 py-2 text-white',\n    quiet: 'rounded-md bg-slate-100 px-4 py-2 text-slate-900',\n  };\n\n  return <button className={classes[tone]} />;\n}",
+      lang: 'tsx',
+    },
+    {
+      code: "import { sx } from '@cssxio/cssx';\n\nconst buttonStyles = {\n  primary: sx('rounded-md bg-blue-600 px-4 py-2 text-white'),\n  quiet: sx('rounded-md bg-slate-100 px-4 py-2 text-slate-900'),\n};\n\nexport function Button({ tone }) {\n  return <button className={buttonStyles[tone]} />;\n}",
+      lang: 'tsx',
+    },
+  ],
+  'getting-started/troubleshooting': [
+    {
+      code: 'pnpm exec cssx validate --json src',
+      lang: 'sh',
+    },
+  ],
   'utilities/arbitrary-declarations': [],
   'utilities/backgrounds-gradients': [
     {

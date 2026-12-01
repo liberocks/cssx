@@ -23,6 +23,8 @@ CSSX turns static utility strings into class names and CSS when you build your a
 
 - Start with the [React + Vite design-system starter](examples/vite/README.md)
   or browse the [other examples](examples/README.md).
+- Compare [CSSX and Tailwind CSS](packages/docs/src/docs/en/getting-started/cssx-vs-tailwind.astro)
+  and follow the [troubleshooting guide](packages/docs/src/docs/en/getting-started/troubleshooting.astro).
 - Read the [compatibility and support contract](COMPATIBILITY.md) before
   upgrading packages or deploying a generated manifest.
 - Review the [changelog](CHANGELOG.md) for unreleased behavior and the

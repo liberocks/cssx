@@ -1,0 +1,39 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'ja' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : '/' + lang + '/docs';
+const example = docExamples['getting-started/troubleshooting'][0]!;
+---
+
+<p>まず生成された入力、ビルド方式、package のバージョンを確認します。CSSX は明示した静的 API をビルド時にコンパイルします。DOM に class があるだけでは、CSSX がルールを生成した証拠になりません。</p>
+
+<h2 id="check-in-this-order">この順番で確認する</h2>
+<ol>
+  <li>アプリが想定した package から CSSX runtime を読み込み、実際に使う bundler 設定が対応する CSSX adapter を登録していることを確認します。</li>
+  <li>CSSX が生成する utility が import 済みの <code>sx()</code>、<code>create()</code>、<code>variants()</code> に完全な静的文字列として記述されていることを確認します。呼び出し元の class はそのまま渡されますが、CSS は生成しません。</li>
+  <li>ビルド出力とブラウザーの network panel を確認し、CSS file が出力され、HTML または JavaScript chunk から読み込まれることを確認します。</li>
+  <li>Node、package manager、framework、adapter、CSSX package のバージョンを記録します。cache や compiler 設定を変える前に、lockfile から再現します。</li>
+</ol>
+
+<h2 id="common-symptoms">よくある症状</h2>
+<table>
+  <thead><tr><th>症状</th><th>考えられる原因と確認方法</th></tr></thead>
+  <tbody>
+    <tr><td>DOM に class があるが、生成 rule がない</td><td>外部 class の引き継ぎ、または実行時の文字列連結かもしれません。各 CSSX utility を完全な静的分岐に書きます。下記の read-only validator を実行して diagnostic を確認します。</td></tr>
+    <tr><td>未知の utility で build が失敗する</td><td>綴りと対応 utility 一覧を確認します。プロジェクト独自 rule は設定済み theme file に静的 CSSX <code>@utility</code> として定義します。CSSX は Tailwind plugin を実行したり、その出力を推測したりしません。</td></tr>
+    <tr><td>SSR または SSG の HTML で route CSS が遅れて表示される</td><td>Vite の chunk 抽出では同じ build の manifest を使い、route で使った変換済み module ID を収集し、HTML の前に stylesheet link を出します。HTML、manifest、hash 付き asset は同じ build から配布します。<a href={docsPath + '/getting-started/vite-chunk-css'}>CSR/SSR/SSG のデプロイガイド</a>を参照してください。</td></tr>
+    <tr><td>後の class 文字列が前の指定を上書きしない</td><td>HTML の class token 順序は CSS の優先度を決めません。入力順の合成には、コンパイル済み CSSX style と <code>props()</code> を使います。外部文字列の merge は行いません。</td></tr>
+    <tr><td>IntelliSense の theme が違う、または project utility が出ない</td><td>workspace root、<code>themeFile</code>、import source、extension manifest の path を確認します。workspace 設定を変更した後は editor window を reload します。</td></tr>
+    <tr><td>この machine で native analyzer を使えない</td><td>analyzer package は任意で、対応 platform が限定されています。platform matrix を確認します。CSSX は JavaScript compiler に fallback します。<code>CSSX_DISABLE_NATIVE_COMPILER=1</code> で fallback を明示できます。</td></tr>
+    <tr><td>Next.js 開発時に stylesheet が ready にならない</td><td>報告された startup phase、project root、loopback port を確認します。別 process が port を使っていないか、開発 server が loopback bind できるか、recovery watcher が元の scan error を報告しているかを確認します。</td></tr>
+  </tbody>
+</table>
+<p>影響する source の最小範囲に対して、組み込み validator を実行します。</p>
+<Code code={example.code} lang={example.lang} />
+<p>utility の範囲と platform 制限は<a href="https://github.com/liberocks/cssx/blob/main/COMPATIBILITY.md">互換性契約</a>を参照します。Tailwind の安全な変換には<a href={docsPath + '/utilities/migration-assistant'}>移行アシスタント</a>を dry-run で使います。コマンドの option と JSON diagnostic は<a href={docsPath + '/utilities/agent-cli'}>agent / CI CLI リファレンス</a>にあります。</p>
+
+<h2 id="report-a-reproducible-issue">再現できる issue を報告する</h2>
+<p>CSSX と adapter のバージョン、Node と package manager のバージョン、OS、framework と build mode、最小の source/theme/config fixture、実行 command、compiler diagnostic、生成 CSS に期待した selector があるかを含めます。CSS file は存在するが page に読み込まれない場合は、browser console または network error も記録します。共有する前に secret と非公開アプリ情報を削除してください。</p>

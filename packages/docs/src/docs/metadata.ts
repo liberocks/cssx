@@ -42,6 +42,36 @@ export const docsMetadata: Record<string, DocMetadata> = {
     searchText:
       'vite csr ssr ssg deployment. client rendering links entry css; chunk extraction lets vite load lazy css with its javascript chunk. server rendering and static generation record route module ids and use collectCssxChunkStylesheets and collectCssxChunkPreloads with cssx-chunks.json. insert route css links before html. deploy the manifest and matching hashed assets together and retain older assets for cached html, open tabs, service workers, and rollback. hybrid fixture verifies ssr, ssg, csr, no javascript, first paint, hydration, navigation and route css.',
   },
+  'getting-started/cssx-vs-tailwind': {
+    title: 'CSSX and Tailwind CSS',
+    description:
+      'Compare authoring, extraction, customization, and migration boundaries before choosing CSSX, Tailwind, or both.',
+    section: 'Start here',
+    order: 2,
+    keywords: ['Tailwind', 'comparison', 'migration', 'explicit API', 'source detection', 'plugins'],
+    headings: [
+      { depth: 2, slug: 'choose-how-styles-are-discovered', text: 'Choose how styles are discovered' },
+      { depth: 2, slug: 'compare-the-build-contracts', text: 'Compare the build contracts' },
+      { depth: 2, slug: 'choose-or-combine', text: 'Choose or combine' },
+    ],
+    searchText:
+      'cssx vs tailwind css comparison. tailwind v4 detects complete utility candidates in source files and uses css theme and @source controls. cssx compiles static strings in explicit sx create variants calls discovered through imports. both require complete static utility names. sx can join runtime conditions but runtime values do not generate css. cssx caller classes pass through. tailwind plugin and @apply support differs from cssx static css theme and data-only extension manifest. props conflict order applies to compiled cssx styles; tailwind follows generated stylesheet order. choose existing tailwind to retain plugin ecosystem; choose cssx for explicit static api and cssx artifacts; combine by assigning separate stylesheets and source ownership.',
+  },
+  'getting-started/troubleshooting': {
+    title: 'Troubleshooting',
+    description:
+      'Trace missing styles, unsupported utilities, composition surprises, server-rendered CSS, CLI errors, and editor state.',
+    section: 'Start here',
+    order: 3,
+    keywords: ['troubleshooting', 'missing styles', 'unsupported utility', 'SSR', 'HMR', 'CLI', 'IntelliSense'],
+    headings: [
+      { depth: 2, slug: 'check-in-this-order', text: 'Check in this order' },
+      { depth: 2, slug: 'common-symptoms', text: 'Common symptoms' },
+      { depth: 2, slug: 'report-a-reproducible-issue', text: 'Report a reproducible issue' },
+    ],
+    searchText:
+      'troubleshoot missing css generated styles unsupported utility dynamic classname sx imported api plugin themeFile stylesheet link SSR SSG cssx-chunks.json same build manifest stale HMR next development transport port watcher IntelliSense theme editor cli validate json policy migration dry run package versions native analyzer fallback issue minimal reproduction exact command browser runtime lockfile local build command pnpm exec cssx validate --json src.',
+  },
   'utilities/arbitrary-declarations': {
     title: 'Arbitrary declarations',
     description: 'Validated property/value syntax for one-off static declarations.',

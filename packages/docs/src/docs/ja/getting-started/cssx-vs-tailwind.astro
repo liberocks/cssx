@@ -1,0 +1,39 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'ja' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : '/' + lang + '/docs';
+const examples = docExamples['getting-started/cssx-vs-tailwind'];
+---
+
+<p>CSSX と Tailwind CSS はどちらも、ビルド時に静的な utility 名から CSS を生成します。ただし、ビルド入力と実行時の契約は異なります。このページでは選択と併用に必要な違いを説明します。</p>
+<p>このリポジトリの適合性フィクスチャは Tailwind CSS <code>4.3.3</code> に固定されています。上流の参照先と更新手順は <a href="https://github.com/liberocks/cssx/blob/main/UPSTREAM.md">UPSTREAM.md</a> を確認してください。この比較を新しいリリースの動作とみなす前に、固定バージョンを確認します。</p>
+
+<h2 id="choose-how-styles-are-discovered">スタイルの検出方法を選ぶ</h2>
+<p>Tailwind CSS v4 はソースファイルから完全な utility 候補を検出します。CSS の <code>@source</code> で登録パスや除外パスを指定できます。CSSX は import された <code>sx()</code>、<code>create()</code>、<code>variants()</code> などの明示 API と、その静的な文字列を追跡してビルド時にコンパイルします。どちらも完全な静的 utility 名が必要です。実行時の文字列連結だけでは、どちらのビルドにも候補を示せません。Tailwind の<a href="https://tailwindcss.com/docs/detecting-classes-in-source-files">ソース検出</a>と CSSX の<a href={docsPath + '/utilities/syntax-and-values'}>静的 utility 契約</a>を参照してください。</p>
+<Code code={examples[0]!.code} lang={examples[0]!.lang} />
+<Code code={examples[1]!.code} lang={examples[1]!.lang} />
+<p>CSSX の <code>sx()</code> は静的スタイルと実行時条件を結合できます。ただし実行時の値はクラス文字列として結合されるだけで、新しい CSS ルールは作りません。呼び出し元が指定したクラス名はそのまま渡されます。ホスト CSS を維持しながら、明示した CSSX 入力のルールを生成できます。</p>
+
+<h2 id="compare-the-build-contracts">ビルド契約を比較する</h2>
+<table>
+  <thead><tr><th>項目</th><th>Tailwind CSS</th><th>CSSX</th></tr></thead>
+  <tbody>
+    <tr><td>ソース検出</td><td>自動検出または設定済みソースから完全な utility 候補を収集します。範囲の調整には CSS <code>@source</code> を使います。</td><td>import された明示 API と静的文字列を追跡します。通常の <code>className</code> は呼び出し元の管理下に残ります。</td></tr>
+    <tr><td>実行時の選択</td><td>すべての候補が検出されるよう、props を完全な候補文字列へ対応付けます。</td><td>静的に宣言した <code>sx()</code> または型付き <code>variants()</code> の分岐を選びます。実行時スキャンで CSS は生成しません。</td></tr>
+    <tr><td>テーマと独自ルール</td><td>CSS theme variables、utility、variant、および対象バージョンで文書化された plugin 互換 API を使います。</td><td>CSSX <code>@theme</code>、静的な <code>@utility</code> と <code>@custom-variant</code>、明示登録するデータ形式の extension manifest を使います。</td></tr>
+    <tr><td>既存 plugin と directive</td><td>対象バージョンの Tailwind が提供する方法で利用します。</td><td>Tailwind plugin、Tailwind 設定、Tailwind <code>@apply</code>、CSS <code>@import</code> は実行・処理しません。これらはホストの stylesheet に残します。</td></tr>
+    <tr><td>競合するクラス</td><td>生成された stylesheet の順序で宣言の優先度が決まります。class token の順序では決まりません。</td><td><code>props()</code> はコンパイル済み CSSX style の入力順で競合を解決します。外部文字列やすべての <code>tailwind-merge</code> 設定は処理しません。</td></tr>
+    <tr><td>生成アーティファクト</td><td>検出した候補と設定機能に基づいて CSS を生成します。</td><td>圧縮 CSS、安定した class-name manifest、package style manifest、任意の Vite chunk CSS manifest を出力できます。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="choose-or-combine">選択または併用する</h2>
+<ul>
+  <li>既存の plugin、設定、directive、class 主体のワークフローに依存しているアプリでは Tailwind を維持します。</li>
+  <li>明示 API、ビルド時の所有境界、型付き component recipe、versioned style artifact が合うプロジェクトでは CSSX を検討します。測定範囲と制限は<a href={docsPath + '/utilities/shadcn-compatibility'}>shadcn 互換性</a>と<a href="https://github.com/liberocks/cssx/blob/main/COMPATIBILITY.md">互換性契約</a>を確認してください。</li>
+  <li>パッケージや stylesheet ごとに責任範囲を分けられる場合は併用できます。Tailwind の CSS はホスト側のビルドで維持し、CSSX 対象ソースを明示登録して、統合後の画面をブラウザーで確認します。CSSX は Tailwind stylesheet を theme 入力として読み込みません。</li>
+</ul>
+<p>段階的に移行する場合は、まず固定した utility と theme の動作を比較し、<a href={docsPath + '/utilities/migration-assistant'}>移行アシスタント</a>を dry-run で実行します。非対応 plugin の出力はホストのビルドに残し、変換した画面をブラウザーで検証してください。</p>

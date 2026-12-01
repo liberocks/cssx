@@ -14,6 +14,8 @@ published commits.
   the CSR, SSR, and SSG deployment guide.
 - Documented compatibility, package distribution, versioning, and upstream
   reference policies.
+- Added direct CSSX/Tailwind comparison and troubleshooting guides, plus a
+  repository AGENTS.md for implementation agents.
 
 ## Changelog policy
 
