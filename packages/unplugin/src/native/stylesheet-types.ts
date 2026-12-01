@@ -14,6 +14,8 @@ export interface CssxSourceModule {
   readonly candidates: Readonly<Record<string, string>>;
   /** Maps composite classes to their winning atomic classes. */
   readonly composites?: Readonly<Record<string, readonly string[]>>;
+  /** Source utility order retained for static `sx()` compositions used by the inspector. */
+  readonly compositionCandidates?: Readonly<Record<string, readonly string[]>>;
   /** Atomic classes required by compiled styles that survive to runtime. */
   readonly atomicClasses?: readonly string[];
   /** Maps utility strings to source locations when they are available. */

@@ -33,8 +33,34 @@ describe('compileCssxStylesheet', () => {
     expect(stylesheet.css).toContain('.color,.composite{');
     expect(stylesheet.css).toContain('.background{');
     expect(stylesheet.css).toMatch(/^@layer app\{/);
-    expect(stylesheet.map?.sources).toEqual(['/a.ts', '/z.ts']);
+    expect(stylesheet.map?.sources).toEqual(['<external>/a.ts', '<external>/z.ts']);
     expect(stylesheet.map?.mappings).not.toBe('');
+  });
+
+  it('keeps every source location when one generated class is shared across modules', async () => {
+    const root = process.cwd();
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: `${root}/src/first.tsx`,
+          candidates: { 'p-4': 'shared' },
+          origins: { 'p-4': { line: 2, column: 7 } },
+        },
+        {
+          id: `${root}/packages/ui/card.tsx`,
+          candidates: { 'p-4': 'shared' },
+          origins: { 'p-4': { line: 8, column: 3 } },
+        },
+      ],
+      undefined,
+      undefined,
+      true,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.map?.sources).toEqual(['packages/ui/card.tsx', 'src/first.tsx']);
+    expect(stylesheet.map?.mappings.split(',')).toHaveLength(2);
   });
 
   it('emits selectors for the same utility when independent modules assign different scoped classes', async () => {

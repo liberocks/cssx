@@ -68,16 +68,23 @@ export function configureCompilationAsset(
           pluginOptions?.packageStyles,
           collectedData,
         );
+        const resolvedTheme = await getTheme();
         const compiled = await compileCssxStylesheet(
           sourceData,
-          await getTheme(),
+          resolvedTheme,
           layer,
           sourceMap,
           darkMode,
           preflight,
+          compiler.context ?? process.cwd(),
         );
         if (pluginOptions?.debug) {
-          const report = createCssxDebugReport(sourceData, compiled.css, pluginOptions);
+          const report = createCssxDebugReport(
+            sourceData,
+            compiled.css,
+            { ...pluginOptions, theme: resolvedTheme },
+            compiler.context ?? process.cwd(),
+          );
           if (pluginOptions.debug === true) {
             console.info(
               `CSSX: ${report.naming.mode} naming; ${report.classes.filter((item) => item.selectorFound).length}/${report.classes.length} generated classes have selectors; compiler mappings ${report.serverClientMappings.status}${report.serverClientMappings.conflicts.length ? ` (${report.serverClientMappings.conflicts.length} utility conflicts)` : ''}.`,

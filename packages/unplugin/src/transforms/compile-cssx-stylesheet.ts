@@ -23,6 +23,7 @@ export async function compileCssxStylesheet(
   sourceMap = true,
   darkMode?: DarkMode,
   preflight = true,
+  sourceRoot = process.cwd(),
 ): Promise<CssxStylesheet> {
   const precompiledCss = collectPrecompiledCss(data);
   const packageThemeTokens = collectPackageThemeTokens(data);
@@ -51,7 +52,7 @@ export async function compileCssxStylesheet(
   const composites: Record<string, readonly string[]> = Object.create(null) as Record<string, readonly string[]>;
   const atomicClasses = new Set<string>();
   let hasAtomicClassMetadata = true;
-  const origins = new Map<string, CssxSourceOrigin>();
+  const origins = new Map<string, CssxSourceOrigin[]>();
   for (const module of [...data].sort((left, right) => left.id.localeCompare(right.id))) {
     for (const [candidate, className] of Object.entries(module.candidates)) {
       if (!(candidate in candidates)) {
@@ -83,9 +84,19 @@ export async function compileCssxStylesheet(
           }
         }
       }
-      if (module.id && !origins.has(candidate)) {
+      if (module.id) {
         const origin = module.origins?.[candidate];
-        origins.set(candidate, { id: module.id, line: origin?.line ?? 0, column: origin?.column ?? 0 });
+        const candidateOrigins = origins.get(candidate) ?? [];
+        const sourceOrigin = { id: module.id, line: origin?.line ?? 0, column: origin?.column ?? 0 };
+        if (
+          !candidateOrigins.some(
+            (item) =>
+              item.id === sourceOrigin.id && item.line === sourceOrigin.line && item.column === sourceOrigin.column,
+          )
+        ) {
+          candidateOrigins.push(sourceOrigin);
+        }
+        origins.set(candidate, candidateOrigins);
       }
     }
     for (const [className, atomicClasses] of Object.entries(module.composites ?? {})) {
@@ -150,7 +161,12 @@ export async function compileCssxStylesheet(
   const layerPrefix = layer ? `@layer ${layer}{` : '';
   const css = `${layerPrefix}${preflightCss}${precompiledCss}${utilityCss}${layerPrefix ? '}' : ''}`;
   const map = sourceMap
-    ? createCssSourceMap(`${layerPrefix}${preflightCss}${precompiledCss}${prefixCss}`, compiled.entries, origins)
+    ? createCssSourceMap(
+        `${layerPrefix}${preflightCss}${precompiledCss}${prefixCss}`,
+        compiled.entries,
+        origins,
+        sourceRoot,
+      )
     : undefined;
   return { css, ...(map ? { map } : {}) };
 }

@@ -250,9 +250,10 @@ async function writeNextStylesheet(
     options.sourceMap,
     options.darkMode,
     options.preflight,
+    root,
   );
   if (options.debug) {
-    const report = createCssxDebugReport(modules, stylesheet.css, reportOptions);
+    const report = createCssxDebugReport(modules, stylesheet.css, { ...reportOptions, theme }, root);
     if (options.debug === true) {
       console.info(
         `CSSX: ${report.naming.mode} naming; ${report.classes.filter((item) => item.selectorFound).length}/${report.classes.length} generated classes have selectors; compiler mappings ${report.serverClientMappings.status}${report.serverClientMappings.conflicts.length ? ` (${report.serverClientMappings.conflicts.length} utility conflicts)` : ''}.`,
