@@ -10,6 +10,7 @@
     "build": "pnpm --recursive run build",
     "benchmark": "pnpm --dir benchmarks benchmark",
     "benchmark:vite": "pnpm --dir benchmarks benchmark:vite",
+    "profile:compiler": "pnpm --dir benchmarks profile:compiler",
     "benchmark:dev-hmr": "pnpm --dir packages/compiler build && pnpm --dir packages/babel-plugin build && node benchmarks/scripts/assert-compiler-build.mjs && pnpm test:benchmark-parity && node benchmarks/scripts/dev-hmr.mjs",
     "benchmark:cssx-utilities": "pnpm --dir benchmarks benchmark:cssx-utilities",
     "benchmark:tailwind-utilities": "pnpm --dir benchmarks benchmark:tailwind-utilities",
