@@ -11,6 +11,9 @@ export function assertPluginOptions(options: CssxPluginOptions): void {
   if (options.mode !== undefined && options.mode !== 'development' && options.mode !== 'production') {
     throw new Error('CSSX mode must be "development" or "production".');
   }
+  if (options.cssExtraction !== undefined && options.cssExtraction !== 'bundle' && options.cssExtraction !== 'chunks') {
+    throw new Error('CSSX cssExtraction must be "bundle" or "chunks".');
+  }
   if (
     options.stableClassNameStrategy !== undefined &&
     options.stableClassNameStrategy !== 'source-location' &&

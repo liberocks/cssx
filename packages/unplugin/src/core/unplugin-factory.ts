@@ -8,7 +8,7 @@ import type { NextDevelopmentHmrConnection } from '../adapters/next-development-
 import { configureNativeCompiler } from '../native/configure-native-compiler';
 import type { NativeCompiler } from '../native/native';
 import { createClassNameAllocator } from '../transforms/class-name-allocator';
-import type { ModuleCssxData } from '../transforms/module-cssx-data';
+import { hasCssxStyleData, type ModuleCssxData } from '../transforms/module-cssx-data';
 import { createGenerateBundleHandler } from './create-generate-bundle-handler';
 import {
   assertPluginOptions,
@@ -102,6 +102,21 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
   let themeRoot = process.cwd();
   /** Vite distinguishes its watch server from a production build during config resolution. */
   let viteCommand: 'build' | 'serve' | undefined;
+  /** Vite server builds use the client manifest for CSS and should not import virtual CSS modules. */
+  let viteSsrBuild = false;
+  /** Vite chunk CSS hooks load only when chunk extraction is selected. */
+  let viteChunkStylesStartup: Promise<import('../adapters/vite-chunk-styles').ViteChunkStyleHooks> | undefined;
+  const getViteChunkStyles = () => {
+    viteChunkStylesStartup ??= import('../adapters/vite-chunk-styles').then(({ createViteChunkStyleHooks }) =>
+      createViteChunkStyleHooks({
+        dataById: rollupDataById,
+        options,
+        projectRoot: () => themeRoot,
+        getTheme,
+      }),
+    );
+    return viteChunkStylesStartup;
+  };
   /**
    * Loads the current inline or file-based theme before CSS is compiled.
    *
@@ -159,6 +174,9 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
     );
     return transformHandlerStartup;
   };
+  if (options.cssExtraction === 'chunks' && meta.framework !== 'vite') {
+    throw new Error('CSSX cssExtraction: "chunks" is currently supported by the Vite adapter only.');
+  }
   return {
     name: '@cssxio/unplugin',
     enforce: 'pre',
@@ -182,6 +200,23 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
         } else if (meta.framework === 'rollup' && watchMode && rollupRuntimeStartup) {
           const runtime = await rollupRuntimeStartup;
           runtime.onTransformed(id);
+        }
+        if (
+          meta.framework === 'vite' &&
+          options.cssExtraction === 'chunks' &&
+          viteCommand === 'build' &&
+          !viteSsrBuild &&
+          result &&
+          typeof result === 'object'
+        ) {
+          const data = rollupDataById.get(moduleId(id));
+          if (data && hasCssxStyleData(data)) {
+            const styles = await getViteChunkStyles();
+            const cssImports = [styles.globalRequest, styles.requestFor(data.id)]
+              .map((specifier) => `import ${JSON.stringify(specifier)};`)
+              .join('\n');
+            return { ...result, code: `${cssImports}\n${result.code}` };
+          }
         }
         return result;
       },
@@ -255,9 +290,29 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
     },
     vite: {
       generateBundle,
+      ...(options.cssExtraction === 'chunks'
+        ? {
+            resolveId: async (id: string) => (await getViteChunkStyles()).resolveId(id),
+            load: async (id: string) => (await getViteChunkStyles()).load(id),
+          }
+        : {}),
       configResolved(config: { readonly command: 'build' | 'serve'; readonly root?: string }) {
         viteCommand = config.command;
         themeRoot = config.root ?? themeRoot;
+        const build = (
+          config as typeof config & {
+            readonly build?: { readonly cssCodeSplit?: boolean; readonly ssr?: boolean | string };
+          }
+        ).build;
+        viteSsrBuild = build?.ssr === true || typeof build?.ssr === 'string';
+        if (
+          config.command === 'build' &&
+          !viteSsrBuild &&
+          options.cssExtraction === 'chunks' &&
+          build?.cssCodeSplit === false
+        ) {
+          throw new Error('CSSX cssExtraction: "chunks" requires Vite build.cssCodeSplit to be enabled.');
+        }
       },
       async configureServer(server: ViteServerLike) {
         if (viteCommand === 'build' || options.mode === 'production' || process.env.NODE_ENV === 'production') {

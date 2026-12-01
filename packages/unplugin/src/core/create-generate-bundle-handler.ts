@@ -70,6 +70,9 @@ export function createGenerateBundleHandler(configuration: GenerateBundleHandler
     const outputOptions = isDevelopmentMode(options, { watchMode: this.meta?.watchMode })
       ? developmentPluginOptions(options)
       : options;
+    if (framework === 'vite' && outputOptions.cssExtraction === 'chunks') {
+      return;
+    }
     const liveIds = new Set(
       Object.values(bundle)
         .flatMap((output) => (output.type === 'chunk' ? Object.keys(output.modules ?? {}) : []))

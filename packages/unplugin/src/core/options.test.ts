@@ -25,6 +25,8 @@ describe('unplugin options', () => {
     expect(() => assertPluginOptions({ mode: 'test' as never })).toThrow('mode must be');
     expect(() => assertPluginOptions({ mode: 'development' })).not.toThrow();
     expect(() => assertPluginOptions({ mode: 'production' })).not.toThrow();
+    expect(() => assertPluginOptions({ cssExtraction: 'chunks' })).not.toThrow();
+    expect(() => assertPluginOptions({ cssExtraction: 'unknown' as never })).toThrow('cssExtraction must be');
     expect(() => assertPluginOptions({ stableClassNameStrategy: 'module-order' })).not.toThrow();
     expect(() => assertPluginOptions({ stableClassNameStrategy: 'invalid' as never })).toThrow(
       'stableClassNameStrategy must be',

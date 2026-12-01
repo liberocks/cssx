@@ -78,6 +78,8 @@ export interface CssxPluginOptions {
   readonly importSource?: string;
   /** Relative output path for extracted CSS. The default is `cssx.css`. */
   readonly cssFileName?: string;
+  /** Vite production CSS output: one project stylesheet or CSS attached to JS chunks. */
+  readonly cssExtraction?: 'bundle' | 'chunks';
   /** Whether to generate a CSS source map. The default is `true`. */
   readonly sourceMap?: boolean;
   /** CSSX `@theme` source applied while transforming and compiling CSS. */
