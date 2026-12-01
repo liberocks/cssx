@@ -40,8 +40,26 @@ describe('compileCssxStylesheet', () => {
   it('emits selectors for the same utility when independent modules assign different scoped classes', async () => {
     const stylesheet = await compileCssxStylesheet(
       [
-        { id: '/one.ts', candidates: { 'bg-slate-950': 'scope-one' }, atomicClasses: ['scope-one'] },
-        { id: '/two.ts', candidates: { 'bg-slate-950': 'scope-two' }, atomicClasses: ['scope-two'] },
+        {
+          id: '/one.ts',
+          candidates: { 'border-x-2': 'shared edge-one' },
+          atomicClasses: ['shared', 'edge-one'],
+        },
+        {
+          id: '/two.ts',
+          candidates: { 'border-x-2': 'shared edge-two' },
+          atomicClasses: ['shared', 'edge-two'],
+        },
+        {
+          id: '/three.ts',
+          candidates: { 'border-x-2': 'shared edge-three' },
+          atomicClasses: ['shared', 'edge-three'],
+        },
+        {
+          id: '/four.ts',
+          candidates: { 'border-x-2': 'shared edge-one' },
+          atomicClasses: ['shared', 'edge-one'],
+        },
       ],
       undefined,
       undefined,
@@ -50,7 +68,7 @@ describe('compileCssxStylesheet', () => {
       false,
     );
 
-    expect(stylesheet.css).toMatch(/\.scope-one,\.scope-two\{background-color:/);
+    expect(stylesheet.css).toMatch(/\.edge-one,\.edge-three,\.edge-two\{border-right-width:/);
   });
 
   it('rejects scoped class lists with different atom counts for one utility', async () => {
@@ -105,24 +123,20 @@ describe('compileCssxStylesheet', () => {
   });
 
   it('aggregates proven precompiled modules without invoking the utility compiler', async () => {
-    const stylesheet = await compileCssxStylesheet(
-      [
-        {
-          id: '/page.tsx',
-          candidates: { '[display:flex]': 's0x' },
-          composites: {},
-          precompiledCss: '.s0x{display:flex;}',
-        },
-      ],
-      undefined,
-      'app',
-      false,
-    );
+    const module = {
+      id: '/page.tsx',
+      candidates: { '[display:flex]': 's0x' },
+      composites: {},
+      precompiledCss: '.s0x{display:flex;}',
+    };
+    const stylesheet = await compileCssxStylesheet([module], undefined, 'app', false);
+    const unlayered = await compileCssxStylesheet([module], undefined, undefined, false, undefined, false);
 
     expect(stylesheet.css).toMatch(/^@layer app\{/);
     expect(stylesheet.css).toContain('.s0x{display:flex;}');
     expect(stylesheet.css.match(/@layer app\{/g)).toHaveLength(1);
     expect(stylesheet.map).toBeUndefined();
+    expect(unlayered.css).toBe('.s0x{display:flex;}');
   });
 
   it('rejects conflicting composite aliases', async () => {

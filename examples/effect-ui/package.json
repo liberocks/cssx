@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:ssr": "vite build --config ssr/vite.config.ts && node ssr/build.mjs",
+    "serve:ssr": "node ssr/serve.mjs"
   },
   "dependencies": {
     "@cssxio/cssx": "link:../../packages/cssx",
