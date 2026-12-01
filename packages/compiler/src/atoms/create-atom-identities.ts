@@ -54,11 +54,7 @@ export function createAtomIdentities(
         // from encounter order makes independent compiler processes disagree.
         const base = `a${hashClassNameIdentity(identity)}`;
         symbol = base;
-        for (
-          let attempt = 1;
-          identitiesBySymbol.has(symbol) && identitiesBySymbol.get(symbol) !== identity;
-          attempt++
-        ) {
+        for (let attempt = 1; identitiesBySymbol.has(symbol); attempt++) {
           symbol = `${base}-${hashClassNameIdentity(`${identity}\\u0000${attempt}`)}`;
         }
         symbolsByIdentity.set(identity, symbol);
