@@ -5,6 +5,9 @@ import type { ReusableGroup } from './reusability';
 import { reusableGroup } from './reusable-group';
 import { usageKey } from './usage-key';
 
+/** Maximum group count considered by the quadratic complementary-pair search. */
+const MAX_FACTORING_GROUPS = 256;
+
 /**
  * Combines a repeated bundle with two low-value groups that partition its use.
  * This preserves exact composition semantics while avoiding one alias per atom
@@ -14,13 +17,15 @@ import { usageKey } from './usage-key';
  * @returns The same groups with factored bundles added and superseded groups removed.
  */
 export function factorReusableGroups(groups: readonly ReusableGroup[]): readonly ReusableGroup[] {
+  const orderedGroups = [...groups].sort(compareReusableGroups);
+  const factorableGroups = orderedGroups.slice(0, MAX_FACTORING_GROUPS);
   const omitted = new Set<ReusableGroup>();
   const additions: ReusableGroup[] = [];
-  for (const parent of groups) {
+  for (const parent of factorableGroups) {
     if (parent.atomicClasses.length < 2 || parent.compositionIndexes.length < 4 || omitted.has(parent)) {
       continue;
     }
-    const children = groups.filter(
+    const children = factorableGroups.filter(
       (child) =>
         child !== parent &&
         child.score <= 0 &&
@@ -48,5 +53,5 @@ export function factorReusableGroups(groups: readonly ReusableGroup[]): readonly
       break;
     }
   }
-  return [...groups.filter((group) => !omitted.has(group)), ...additions].sort(compareReusableGroups);
+  return [...orderedGroups.filter((group) => !omitted.has(group)), ...additions].sort(compareReusableGroups);
 }

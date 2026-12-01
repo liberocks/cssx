@@ -45,3 +45,19 @@ it('omits duplicate and empty composition identities from the final map', () => 
   expect([...plan.classNames.keys()]).toEqual(['a']);
   expect(plan.fragments.has('')).toBe(false);
 });
+
+it('keeps a one-atom adaptive residual as its original atom class', () => {
+  const compositions = [
+    ['a', 'b', 'c'],
+    ['a', 'b', 'c'],
+    ['a', 'b', 'd'],
+  ];
+  const identities = compositions.map((atomicClasses) => atomicClasses.join('\u0000'));
+
+  const plan = planPartialReusability(compositions, identities, 'auto', countingAllocator());
+
+  expect(plan.classNames.get('a\u0000b\u0000c')).toBe('c0 c');
+  expect(plan.classNames.get('a\u0000b\u0000d')).toBe('c0 d');
+  expect(plan.fragments.get('a\u0000b\u0000c')).toEqual([{ className: 'c0', atomicClasses: ['a', 'b'] }]);
+  expect(plan.fragments.get('a\u0000b\u0000d')).toEqual([{ className: 'c0', atomicClasses: ['a', 'b'] }]);
+});

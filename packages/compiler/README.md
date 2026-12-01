@@ -19,9 +19,18 @@ The style-map compiler APIs accept `className`. By default CSSX uses compact,
 collision-free serial names: `s0x`, `s1x`, and so on.
 
 Static style maps also default to `reusabilityBudget: 'auto'`. CSSX shares
-positive-value groups of utilities between repeated styles and leaves each
-style with a residual class when needed. Set `0` to keep one complete class per
-style or `100` to emit only winning atomic classes.
+profitable groups of utilities between repeated styles and leaves each style
+with a residual class when that is cheaper. The bounded deterministic planner
+estimates transfer savings across compiled runtime class metadata and rendered
+HTML, then accounts for the CSS selector aliases those fragments add. Its
+selection is Brotli-oriented; the benchmark suite measures raw, gzip, and
+Brotli output because compression results vary by workload. One-atom residuals
+stay as their original atom class, and non-profitable groups are not selected.
+The complementary-group search examines at most 256 ranked candidates.
+
+Use `0` and `100` as reference modes when comparing output: `0` emits one
+complete composite for each unique static composition, while `100` emits only
+the winning atomic classes and disables fragment reuse.
 
 ```ts
 const result = await compileStyleMap(styles, { reusabilityBudget: 0 });

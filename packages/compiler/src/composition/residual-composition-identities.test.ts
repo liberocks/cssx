@@ -10,3 +10,9 @@ it('returns unique namespaced identities for non-empty residual compositions', (
 
   expect(residualCompositionIdentities([[], ['a', 'b'], ['b', 'a'], ['c']])).toEqual([firstIdentity, secondIdentity]);
 });
+
+it('can leave singleton residual atoms out of alias allocation', () => {
+  const compositeIdentityName = compositeNameIdentity(compositeIdentity(['a', 'b']));
+
+  expect(residualCompositionIdentities([['a', 'b'], ['c']], false)).toEqual([compositeIdentityName]);
+});

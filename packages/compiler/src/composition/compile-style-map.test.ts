@@ -143,7 +143,7 @@ describe('compileStyleMap', () => {
     expect(result.composites).toEqual({});
   });
 
-  it('automatically extracts repeated utility groups and retains residual aliases', async () => {
+  it('automatically shares repeated groups and leaves singleton residual atoms direct', async () => {
     const result = await compileStyleMap({
       first: 'flex items-center justify-center font-semibold text-white w-[100px]',
       second: 'flex items-center justify-center font-semibold text-white w-[200px]',
@@ -156,6 +156,6 @@ describe('compileStyleMap', () => {
     expect(first).toHaveLength(2);
     expect(second).toHaveLength(2);
     expect(first[0]).toBe(second[0]);
-    expect(Object.keys(result.composites)).toHaveLength(5);
+    expect(Object.keys(result.composites)).toHaveLength(1);
   });
 });

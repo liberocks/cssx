@@ -29,7 +29,7 @@ it('emits atoms directly with no fragments at a one hundred budget', () => {
   expect(plan.fragments.size).toBe(0);
 });
 
-it('reuses fragment aliases and skips duplicate identities at the auto budget', () => {
+it('reuses profitable fragments and keeps singleton atoms direct at the auto budget', () => {
   const plan = planReusability(
     [['a', 'b'], ['a', 'b'], ['a', 'b'], ['c'], ['c'], ['c'], []],
     'auto',
@@ -37,16 +37,16 @@ it('reuses fragment aliases and skips duplicate identities at the auto budget', 
   );
 
   expect(plan.classNames.get('a\u0000b')).toBe('c0');
-  expect(plan.classNames.get('c')).toBe('c1');
+  expect(plan.classNames.get('c')).toBe('c');
   expect(plan.fragments.get('a\u0000b')).toEqual([{ className: 'c0', atomicClasses: ['a', 'b'] }]);
-  expect(plan.fragments.get('c')).toEqual([{ className: 'c1', atomicClasses: ['c'] }]);
+  expect(plan.fragments.get('c')).toEqual([]);
 });
 
 it('leaves atoms outside every selected group as a residual alias', () => {
   const plan = planReusability([['a', 'b'], ['a', 'b'], ['a', 'b'], ['c']], 'auto', countingAllocator());
 
   expect(plan.classNames.get('a\u0000b')).toBe('c0');
-  expect(plan.classNames.get('c')).toBe('c1');
+  expect(plan.classNames.get('c')).toBe('c');
   expect(plan.fragments.get('a\u0000b')).toEqual([{ className: 'c0', atomicClasses: ['a', 'b'] }]);
-  expect(plan.fragments.get('c')).toEqual([{ className: 'c1', atomicClasses: ['c'] }]);
+  expect(plan.fragments.get('c')).toEqual([]);
 });
