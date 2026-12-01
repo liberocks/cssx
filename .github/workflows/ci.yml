@@ -319,6 +319,8 @@ jobs:
       - run: pnpm test:release
       - run: pnpm --dir tests exec playwright install --with-deps chromium
       - run: pnpm --dir tests test:conformance
+      - run: pnpm --dir examples/vite install --frozen-lockfile
+      - run: node tests/scripts/run-framework-test.mjs hybrid production
       - run: pnpm benchmark:dev-hmr
       - run: rustup toolchain install 1.99.1 --profile minimal
       - run: cargo +1.99.1 build --locked --manifest-path packages/compiler/native/Cargo.toml --release --jobs 2 -p cssx-compiler-node
