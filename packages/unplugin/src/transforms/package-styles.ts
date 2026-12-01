@@ -2,27 +2,8 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 import type { CssxSourceModule } from '../native/stylesheet-types';
-
-/** Version of the published CSSX package style manifest contract. */
-export const CSSX_PACKAGE_STYLE_FORMAT_VERSION = 1;
-
-/** Data-only description of CSSX styles published by one package. */
-export interface CssxPackageStyleManifest {
-  readonly formatVersion: number;
-  readonly package: { readonly name: string; readonly version: string };
-  /** CSS class prefix used when compiling this package's artifacts. Must end in `-`. */
-  readonly namespace: string;
-  /** Package-owned default token values. The application theme may override these. */
-  readonly tokens: Readonly<Record<string, string>>;
-  /** Other packages whose styles must load before this package's styles. */
-  readonly styleDependencies: readonly string[];
-  /** Generated class names mapped to SHA-256 hashes of their normalized declarations. */
-  readonly classes: Readonly<Record<string, string>>;
-  /** Exported recipe names mapped to the generated classes they can return. */
-  readonly recipes: Readonly<Record<string, readonly string[]>>;
-  /** CSS files, relative to the package root, in package-local cascade order. */
-  readonly styles: readonly string[];
-}
+import { CSSX_PACKAGE_STYLE_FORMAT_VERSION } from './package-style-contract';
+import type { CssxPackageStyleManifest } from './package-style-contract';
 
 /** Custom package.json pointer to the CSSX style manifest. */
 interface CssxPackageDeclaration {
@@ -186,6 +167,19 @@ export async function loadCssxPackageStyleModules(
     });
   }
   return modules;
+}
+
+/** Replaces previously scanned package modules with current configured artifacts. */
+export async function includeCssxPackageStyleModules(
+  projectRoot: string,
+  packageNames: readonly string[] | undefined,
+  modules: readonly CssxSourceModule[],
+): Promise<readonly CssxSourceModule[]> {
+  if (!packageNames?.length) {
+    return modules;
+  }
+  const sourceModules = modules.filter((module) => !module.id.startsWith('package:'));
+  return [...sourceModules, ...(await loadCssxPackageStyleModules(projectRoot, packageNames))];
 }
 
 /** Resolves one package manifest and checks its declared package identity. */

@@ -111,6 +111,12 @@ export const publicExports = [
     exportPath: './internal/transform-runtime',
     exports: ['createTransformHandler'],
   },
+  {
+    specifier: '@cssxio/unplugin/internal/package-styles-runtime',
+    packageDirectory: 'packages/unplugin',
+    exportPath: './internal/package-styles-runtime',
+    exports: ['includeCssxPackageStyleModules', 'loadCssxPackageStyleModules'],
+  },
 ] as const;
 
 /** Unique package directories represented by the public export table. */

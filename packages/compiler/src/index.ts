@@ -42,6 +42,7 @@ export type {
   ThemeOutputMode,
 } from './theme/theme';
 export { parseTheme } from './theme/theme';
+export { serializeThemeTokens } from './theme/serialize-theme-tokens';
 export {
   compileSourceUtilities,
   compileUtilities,

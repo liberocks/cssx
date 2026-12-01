@@ -9,6 +9,7 @@ import { assertPluginOptions } from '../core/assert-plugin-options';
 import { canonicalPath } from '../core/canonical-path';
 import { loadTheme, resolveCssFileName, resolveEsbuildAssetPath } from '../core/options';
 import { developmentPluginOptions, productionClassNameOptions } from '../core/options';
+import { includePackageStyleModulesIfConfigured } from '../core/package-style-integration';
 import { sourceSignature } from '../core/source-signature';
 import { stableModuleFileName } from '../core/stable-module-file-name';
 import type { CssxSourceModule } from '../native/stylesheet';
@@ -161,8 +162,13 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
               do {
                 publishedRevision = stylesheetRevision;
                 const theme = await loadTheme(options, workingDirectory);
-                const stylesheet = await compileCssxStylesheet(
+                const sourceData = await includePackageStyleModulesIfConfigured(
+                  workingDirectory,
+                  options.packageStyles,
                   [...dataById.values()],
+                );
+                const stylesheet = await compileCssxStylesheet(
+                  sourceData,
                   theme,
                   developmentCompilationOptions.layer,
                   developmentCompilationOptions.sourceMap,
@@ -328,6 +334,11 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
         if (development) {
           await stylesheetPending;
           const theme = await loadTheme(options, workingDirectory);
+          const stylesheetModules = await includePackageStyleModulesIfConfigured(
+            workingDirectory,
+            options.packageStyles,
+            [...dataById.values()],
+          );
           const canReuse =
             !removedSource &&
             latestDevelopmentStylesheet !== undefined &&
@@ -336,7 +347,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           compiled = canReuse
             ? latestDevelopmentStylesheet!
             : await compileCssxStylesheet(
-                [...dataById.values()],
+                stylesheetModules,
                 theme,
                 developmentCompilationOptions.layer,
                 developmentCompilationOptions.sourceMap,
@@ -354,13 +365,19 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
             );
           }
         } else {
-          const sourceData =
+          const collectedData =
             options.coordination === 'manifest'
-              ? (await scanProjectCssxSourceModules(workingDirectory, options)).map(
-                  (module) => [module.id, module] as const,
-                )
-              : [...dataById];
-          compiled = await compileEsbuildStylesheet(sourceData, options);
+              ? await scanProjectCssxSourceModules(workingDirectory, options)
+              : [...dataById.values()];
+          const sourceData = await includePackageStyleModulesIfConfigured(
+            workingDirectory,
+            options.packageStyles,
+            collectedData,
+          );
+          compiled = await compileEsbuildStylesheet(
+            sourceData.map((module) => [module.id, module] as const),
+            options,
+          );
         }
         const assetPath = resolveEsbuildAssetPath(
           workingDirectory,

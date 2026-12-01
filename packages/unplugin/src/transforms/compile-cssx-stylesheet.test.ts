@@ -194,6 +194,63 @@ describe('compileCssxStylesheet', () => {
     expect(stylesheet.css).toBe('');
   });
 
+  it('applies the consumer theme to package CSS variables in inline and reference modes', async () => {
+    const packageModule = {
+      id: 'package:000000:@fixture/ui@1.0.0',
+      candidates: {},
+      packageThemeTokens: { '--color-brand': 'blue' },
+      precompiledCss: '.ui-button{color:var(--color-brand);}',
+    };
+    const inlineTheme = await compileCssxStylesheet(
+      [packageModule],
+      '@theme { --color-brand: tomato; }',
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+    const referenceTheme = await compileCssxStylesheet(
+      [packageModule, { id: 'app.tsx', candidates: { 'p-4': 'padding' } }],
+      '@theme reference { --color-brand: tomato; }',
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(inlineTheme.css).toContain(':root{--color-brand:tomato}');
+    expect(inlineTheme.css).toContain('.ui-button{color:var(--color-brand);}');
+    expect(referenceTheme.css).toContain('--color-brand:tomato');
+    expect(referenceTheme.css).toContain('.ui-button{color:var(--color-brand);}');
+  });
+
+  it('diagnoses package theme tokens missing from the consumer theme', async () => {
+    await expect(
+      compileCssxStylesheet([
+        {
+          id: 'package:000000:@fixture/ui@1.0.0',
+          candidates: {},
+          packageThemeTokens: { '--color-brand': 'blue' },
+          precompiledCss: '.ui-button{color:var(--color-brand);}',
+        },
+      ]),
+    ).rejects.toThrow('consumer theme is missing required token "--color-brand"');
+  });
+
+  it('diagnoses a source-generated class that collides with a package selector', async () => {
+    await expect(
+      compileCssxStylesheet([
+        {
+          id: 'package:000000:@fixture/ui@1.0.0',
+          candidates: {},
+          packageClassSignatures: { 'ui-shared': 'a'.repeat(64) },
+          precompiledCss: '.ui-shared{color:red;}',
+        },
+        { id: 'app.tsx', candidates: { 'p-4': 'ui-shared' } },
+      ]),
+    ).rejects.toThrow('source module "app.tsx" collides with package class ".ui-shared"');
+  });
+
   it('uses the precompiled path for a single empty source module', async () => {
     const stylesheet = await compileCssxStylesheet(
       [{ id: '/empty.ts', candidates: {} }],

@@ -5,4 +5,4 @@ export {
   type IncomingSourceMap,
   type TransformResult,
 } from '@cssxio/unplugin/internal/transform-runtime';
-export { default as esbuild } from './adapters/esbuild';
+export { default as esbuild } from '@cssxio/unplugin/esbuild';

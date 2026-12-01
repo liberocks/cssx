@@ -1,4 +1,4 @@
-import type { DarkMode } from '@cssxio/compiler';
+import { parseTheme, serializeThemeTokens, type DarkMode } from '@cssxio/compiler';
 
 import { CSSX_PREFLIGHT } from '../core/preflight';
 import type { CssxSourceModule, CssxSourceOrigin, CssxStylesheet } from '../native/stylesheet-types';
@@ -24,11 +24,21 @@ export async function compileCssxStylesheet(
   darkMode?: DarkMode,
   preflight = true,
 ): Promise<CssxStylesheet> {
-  const precompiled = !sourceMap && data.filter(hasStyleData).length <= 1 && data.every(isPrecompiledOrEmpty);
+  const precompiledCss = collectPrecompiledCss(data);
+  const packageThemeTokens = collectPackageThemeTokens(data);
+  validatePackageClassCollisions(data);
+  const parsedTheme = parseTheme(theme);
+  validatePackageTheme(packageThemeTokens, parsedTheme);
+  const inlinePackageTokens =
+    parsedTheme.mode === 'inline' ? serializePackageThemeTokens(packageThemeTokens, parsedTheme.tokens) : '';
+  const precompiled =
+    !sourceMap &&
+    packageThemeTokens.size === 0 &&
+    data.filter(hasStyleData).length <= 1 &&
+    data.every(isPrecompiledOrEmpty);
   if (precompiled) {
-    const rules = [...new Set(data.map((module) => module.precompiledCss).filter(isString))].sort().join('');
     const preflightCss = preflight ? CSSX_PREFLIGHT : '';
-    const content = `${preflightCss}${rules}`;
+    const content = [preflightCss, precompiledCss].filter(Boolean).join('');
     if (!content) {
       return { css: '' };
     }
@@ -81,7 +91,9 @@ export async function compileCssxStylesheet(
   const names = Object.keys(candidates).sort();
   const preflightCss = preflight ? CSSX_PREFLIGHT : '';
   if (names.length === 0) {
-    const css = preflightCss && layer ? `@layer ${layer}{${preflightCss}}` : preflightCss;
+    const themeTokens = serializeThemeTokens(parsedTheme, precompiledCss);
+    const content = [preflightCss, precompiledCss, themeTokens, inlinePackageTokens].filter(Boolean).join('');
+    const css = content && layer ? `@layer ${layer}{${content}}` : content;
     return { css };
   }
   const { compileUtilities, createSelectorAliases, serializeCss } = await import('@cssxio/compiler');
@@ -97,12 +109,22 @@ export async function compileCssxStylesheet(
     hasAtomicClassMetadata ? atomicClasses : undefined,
     { darkMode },
   );
+  const compilerTokens = serializeThemeTokens(parsedTheme, compiled.css);
+  const allReferencedTokens = serializeThemeTokens(parsedTheme, `${compiled.css}${precompiledCss}`);
+  const compilerResources = compiled.prefixCss.startsWith(compilerTokens)
+    ? compiled.prefixCss.slice(compilerTokens.length)
+    : compiled.prefixCss;
+  const prefixCss = `${allReferencedTokens}${inlinePackageTokens}${compilerResources}`;
+  const compiledUtilityCss = compiled.css.slice(compiled.prefixCss.length);
+  const completeUtilityCss = `${prefixCss}${compiledUtilityCss}`;
   const utilityCss =
-    !sourceMap && loadNativeAnalyzer() ? serializeCss([{ className: '', css: compiled.css }]) : compiled.css;
+    !sourceMap && loadNativeAnalyzer()
+      ? serializeCss([{ className: '', css: completeUtilityCss }])
+      : completeUtilityCss;
   const layerPrefix = layer ? `@layer ${layer}{` : '';
-  const css = `${layerPrefix}${preflightCss}${utilityCss}${layerPrefix ? '}' : ''}`;
+  const css = `${layerPrefix}${preflightCss}${precompiledCss}${utilityCss}${layerPrefix ? '}' : ''}`;
   const map = sourceMap
-    ? createCssSourceMap(`${layerPrefix}${preflightCss}${compiled.prefixCss}`, compiled.entries, origins)
+    ? createCssSourceMap(`${layerPrefix}${preflightCss}${precompiledCss}${prefixCss}`, compiled.entries, origins)
     : undefined;
   return { css, ...(map ? { map } : {}) };
 }
@@ -118,6 +140,101 @@ function isPrecompiledOrEmpty(module: CssxSourceModule): boolean {
 /** Checks whether a source module contributes candidates or composites. */
 function hasStyleData(module: CssxSourceModule): boolean {
   return Object.keys(module.candidates).length > 0 || Object.keys(module.composites ?? {}).length > 0;
+}
+
+/** Joins package and native-precompiled CSS in stable module order without duplicate artifacts. */
+function collectPrecompiledCss(data: readonly CssxSourceModule[]): string {
+  const seen = new Set<string>();
+  return [...data]
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((module) => module.precompiledCss)
+    .filter(isString)
+    .filter((css) => {
+      if (seen.has(css)) {
+        return false;
+      }
+      seen.add(css);
+      return true;
+    })
+    .join('\n');
+}
+
+/** Combines package token requirements and rejects incompatible package defaults. */
+function collectPackageThemeTokens(data: readonly CssxSourceModule[]): Map<string, string> {
+  const tokens = new Map<string, { readonly value: string; readonly moduleId: string }>();
+  for (const module of data) {
+    for (const [name, value] of Object.entries(module.packageThemeTokens ?? {})) {
+      const previous = tokens.get(name);
+      if (previous && previous.value !== value) {
+        throw new Error(
+          `CSSX packageStyles: conflicting token "${name}" is declared by "${previous.moduleId}" and "${module.id}".`,
+        );
+      }
+      tokens.set(name, { value, moduleId: module.id });
+    }
+  }
+  return new Map([...tokens].map(([name, token]) => [name, token.value]));
+}
+
+/** Rejects generated selectors that overlap classes provided by published packages. */
+function validatePackageClassCollisions(data: readonly CssxSourceModule[]): void {
+  const packageClasses = new Map<string, { readonly signature: string; readonly moduleId: string }>();
+  for (const module of data) {
+    for (const [className, signature] of Object.entries(module.packageClassSignatures ?? {})) {
+      const previous = packageClasses.get(className);
+      if (previous && previous.signature !== signature) {
+        throw new Error(
+          `CSSX packageStyles: generated class collision for ".${className}" between "${previous.moduleId}" and "${module.id}".`,
+        );
+      }
+      packageClasses.set(className, { signature, moduleId: module.id });
+    }
+  }
+  if (packageClasses.size === 0) {
+    return;
+  }
+  for (const module of data) {
+    const sourceClasses = [
+      ...Object.values(module.candidates).flatMap((classNames) => classNames.split(/\s+/).filter(Boolean)),
+      ...Object.keys(module.composites ?? {}),
+      ...(module.atomicClasses ?? []),
+    ];
+    for (const className of sourceClasses) {
+      const packageClass = packageClasses.get(className);
+      if (packageClass && packageClass.moduleId !== module.id) {
+        throw new Error(
+          `CSSX packageStyles: source module "${module.id}" collides with package class ".${className}" from "${packageClass.moduleId}".`,
+        );
+      }
+    }
+  }
+}
+
+/** Ensures the consumer theme declares every token required by package CSS artifacts. */
+function validatePackageTheme(tokens: ReadonlyMap<string, string>, theme: ReturnType<typeof parseTheme>): void {
+  if (tokens.size === 0) {
+    return;
+  }
+  if (theme.prefix) {
+    throw new Error('CSSX packageStyles: prefixed consumer themes are not supported by package artifacts.');
+  }
+  for (const tokenName of tokens.keys()) {
+    if (!(tokenName in theme.tokens)) {
+      throw new Error(`CSSX packageStyles: consumer theme is missing required token "${tokenName}".`);
+    }
+  }
+}
+
+/** Emits inline-mode package variables from the resolved consumer theme. */
+function serializePackageThemeTokens(
+  tokens: ReadonlyMap<string, string>,
+  themeTokens: Readonly<Record<string, string>>,
+): string {
+  if (tokens.size === 0) {
+    return '';
+  }
+  const declarations = [...tokens.keys()].sort().map((name) => `${name}:${themeTokens[name]!}`);
+  return `:root{${declarations.join(';')}}`;
 }
 
 /** Narrows optional CSS strings for joining. */

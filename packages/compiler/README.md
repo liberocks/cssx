@@ -109,6 +109,7 @@ const second = compileStyleRecords({ card: 'bg-white' }, { classNameAllocator })
 - `UtilityWriteSet` names one atom's semantic `group` and `conflicts`.
 - `CssxTheme` is resolved theme data: `tokens`, `keyframes`, project-defined `utilities` and `customVariants`, output `mode`, and variable `prefix`.
 - `ThemeOutputMode` is `inline`, `reference`, or `static`. Inline output writes resolved values in rules; reference output emits used variables; static output emits all theme variables.
+- `serializeThemeTokens(theme, css)` emits the theme variable declarations required by CSS that references the theme. It is used by integrations that combine compiler output with precompiled package CSS.
 
 `theme` is CSSX `@theme`, `@utility`, and `@custom-variant` input added to the default theme. CSSX validates it, resolves token references while building, and rejects invalid declarations, unsafe values, missing tokens, and circular references. Custom color and breakpoint tokens can define utility values without adding global CSS.
 

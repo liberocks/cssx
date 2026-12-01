@@ -1,13 +1,102 @@
 import { build, context } from 'esbuild';
 import type { Plugin } from 'esbuild';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import cssxEsbuild from './esbuild';
 
 describe('CSSX esbuild fixture', () => {
+  it('keeps explicitly selected package CSS with dynamically imported components', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-package-styles-'));
+    const packageSource = join(root, 'package-source');
+    const packageRoot = join(root, 'node_modules', '@fixture', 'ui');
+    const packDirectory = join(root, 'pack');
+    try {
+      await Promise.all([
+        mkdir(join(packageSource, 'dist'), { recursive: true }),
+        mkdir(join(root, 'node_modules'), { recursive: true }),
+        mkdir(packDirectory, { recursive: true }),
+      ]);
+      await writeFile(
+        join(root, 'main.ts'),
+        `export const loadButton = () => import('@fixture/ui').then(({ default: Button }) => Button);`,
+      );
+      await writeFile(
+        join(packageSource, 'package.json'),
+        JSON.stringify({
+          name: '@fixture/ui',
+          version: '1.0.0',
+          type: 'module',
+          exports: { '.': './dist/index.js' },
+          files: ['dist'],
+          sideEffects: ['./dist/cssx.css'],
+          cssx: { manifest: './dist/cssx.styles.json' },
+        }),
+      );
+      await writeFile(join(packageSource, 'dist', 'index.js'), 'export default function Button() {}');
+      await writeFile(join(packageSource, 'dist', 'cssx.css'), '.ui-button{background-color:var(--color-brand);}');
+      await writeFile(
+        join(packageSource, 'dist', 'cssx.styles.json'),
+        JSON.stringify({
+          formatVersion: 1,
+          package: { name: '@fixture/ui', version: '1.0.0' },
+          namespace: 'ui-',
+          tokens: { '--color-brand': '#234567' },
+          styleDependencies: [],
+          classes: { 'ui-button': 'a'.repeat(64) },
+          recipes: { button: ['ui-button'] },
+          styles: ['./dist/cssx.css'],
+        }),
+      );
+      const tarballName = execFileSync('npm', ['pack', '--silent', '--pack-destination', packDirectory], {
+        cwd: packageSource,
+        encoding: 'utf8',
+        env: { ...process.env, npm_config_cache: join(root, 'npm-cache'), npm_config_offline: 'true' },
+      }).trim();
+      await mkdir(packageRoot, { recursive: true });
+      execFileSync('tar', [
+        '-xzf',
+        join(packDirectory, basename(tarballName)),
+        '-C',
+        packageRoot,
+        '--strip-components=1',
+      ]);
+
+      const result = await build({
+        absWorkingDir: root,
+        bundle: true,
+        entryPoints: ['main.ts'],
+        format: 'esm',
+        metafile: true,
+        outdir: 'dist',
+        splitting: true,
+        plugins: [
+          cssxEsbuild({
+            mode: 'production',
+            packageStyles: ['@fixture/ui'],
+            theme: '@theme reference { --color-brand: #789abc; }',
+            preflight: false,
+            sourceMap: false,
+          }),
+        ],
+        treeShaking: true,
+        write: false,
+      });
+      const css = result.outputFiles?.find((file) => file.path.endsWith('cssx.css'))?.text ?? '';
+      const entry = result.outputFiles?.find((file) => file.path.endsWith('/main.js'))?.text ?? '';
+
+      expect(result.outputFiles?.filter((file) => file.path.endsWith('.js'))).toHaveLength(2);
+      expect(entry).toContain('import(');
+      expect(css).toContain('.ui-button{background-color:var(--color-brand);}');
+      expect(css).toContain('--color-brand:#789abc');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('adds CSS to a real in-memory esbuild output', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-'));
     try {

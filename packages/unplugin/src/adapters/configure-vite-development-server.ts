@@ -1,5 +1,6 @@
 import type { CssxPluginOptions } from '../core/options';
 import { moduleId, viteCssPath } from '../core/options';
+import { includePackageStyleModulesIfConfigured } from '../core/package-style-integration';
 import { compileCssxStylesheet, cssSourceMap, cssWithSourceMapComment } from '../native/stylesheet';
 import type { ModuleCssxData } from '../transforms/module-cssx-data';
 import { scanProjectCssxSourceModules } from '../transforms/project-scan';
@@ -98,10 +99,15 @@ export async function compileViteDevelopmentStylesheet(
 ): Promise<Awaited<ReturnType<typeof compileCssxStylesheet>>> {
   const { options, rollupDataById, getTheme } = configuration;
   const theme = await getTheme();
-  const sourceData =
+  const collectedData =
     options.coordination === 'manifest'
       ? await scanProjectCssxSourceModules(configuration.root ?? process.cwd(), options)
       : [...rollupDataById.values()];
+  const sourceData = await includePackageStyleModulesIfConfigured(
+    configuration.root ?? process.cwd(),
+    options.packageStyles,
+    collectedData,
+  );
   return compileCssxStylesheet(
     sourceData,
     theme,

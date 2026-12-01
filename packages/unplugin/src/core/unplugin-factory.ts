@@ -28,7 +28,7 @@ export {
   type CssxSourceMap,
   type CssxStylesheet,
 } from '../native/stylesheet';
-export { CSSX_PACKAGE_STYLE_FORMAT_VERSION, type CssxPackageStyleManifest } from '../transforms/package-styles';
+export { CSSX_PACKAGE_STYLE_FORMAT_VERSION, type CssxPackageStyleManifest } from '../transforms/package-style-contract';
 export type { CssxPluginOptions } from './options';
 
 /** Matches supported source extensions before an optional query without scanning query text. */
@@ -132,6 +132,7 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
     sourceMap,
     rollupDataById,
     getTheme,
+    getProjectRoot: () => themeRoot,
   });
   const notifyViteStyles = () => viteDevelopmentRuntime?.notifyStyles() ?? Promise.resolve();
   const notifyRollupStyles = () => rollupRuntimeStartup?.then((runtime) => runtime.notifyStyles()) ?? Promise.resolve();

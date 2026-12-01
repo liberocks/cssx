@@ -6,6 +6,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { resolveCssFileName, resolveEsbuildAssetPath } from '../core/options';
 import { developmentPluginOptions } from '../core/options';
 import type { CssxPluginOptions } from '../core/options';
+import { includePackageStyleModulesIfConfigured } from '../core/package-style-integration';
 import { compileCssxStylesheet, cssWithSourceMapComment } from '../native/stylesheet';
 import type { ModuleCssxData } from '../transforms/module-cssx-data';
 import type { NextDevelopmentHmrConnection } from './next-development-server';
@@ -104,12 +105,17 @@ export function createUniversalEsbuildHooks(configuration: CreateUniversalEsbuil
           }
         }
 
-        const sourceData =
+        const collectedData =
           !development && options.coordination === 'manifest'
             ? await import('../transforms/project-scan').then(({ scanProjectCssxSourceModules }) =>
                 scanProjectCssxSourceModules(workingDirectory, options),
               )
             : [...dataById.values()];
+        const sourceData = await includePackageStyleModulesIfConfigured(
+          workingDirectory,
+          options.packageStyles,
+          collectedData,
+        );
         const compiled = await compileCssxStylesheet(
           sourceData,
           await getTheme(),

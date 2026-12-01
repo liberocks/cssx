@@ -10,6 +10,7 @@ import { sourceDataFromModule } from '../transforms/source-data-from-module';
 import { createCssxDebugReport } from './create-debug-report';
 import { resolveCssFileName } from './options';
 import type { CssxPluginOptions } from './options';
+import { includePackageStyleModulesIfConfigured } from './package-style-integration';
 
 /**
  * Emits the final stylesheet and source map through a native compiler lifecycle.
@@ -54,7 +55,7 @@ export function configureCompilationAsset(
         stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONS,
       },
       async () => {
-        const sourceData = projectSourceData
+        const collectedData = projectSourceData
           ? await projectSourceData()
           : mergeCssxSourceModules(
               [...compilation.modules]
@@ -62,6 +63,11 @@ export function configureCompilationAsset(
                 .filter((data): data is CssxSourceModule => data !== undefined),
               transformedDataById?.values() ?? [],
             );
+        const sourceData = await includePackageStyleModulesIfConfigured(
+          compiler.context ?? process.cwd(),
+          pluginOptions?.packageStyles,
+          collectedData,
+        );
         const compiled = await compileCssxStylesheet(
           sourceData,
           await getTheme(),

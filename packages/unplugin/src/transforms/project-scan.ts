@@ -17,6 +17,15 @@ import { createProjectScanCacheContext, readProjectScanCache, writeProjectScanCa
 import type { ProjectScanCacheContext, ProjectScanCacheEntry } from './project-scan-cache';
 import { transformCssxModule } from './transform';
 
+/** Loads precompiled package modules only when package styles are explicitly enabled. */
+async function loadPackageStyleModules(root: string, packageStyles: readonly string[] | undefined) {
+  if (!packageStyles?.length) {
+    return [];
+  }
+  const { loadCssxPackageStyleModules } = await import('@cssxio/unplugin/internal/package-styles-runtime');
+  return loadCssxPackageStyleModules(root, packageStyles);
+}
+
 /**
  * Collects CSSX source metadata directly from a project tree.
  *
@@ -96,7 +105,8 @@ export async function scanProjectCssxSourceModules(
     return modules;
   };
   if (options.coordination === 'manifest') {
-    return withClassNameManifest(options.manifestPath!, effectiveClassNameOptions(options), collect);
+    const modules = await withClassNameManifest(options.manifestPath!, effectiveClassNameOptions(options), collect);
+    return [...modules, ...(await loadPackageStyleModules(canonicalRoot, options.packageStyles))];
   }
   const key = projectScanKey(canonicalRoot, options);
   const state = getOrCreateProjectScanState(root, options);
@@ -263,7 +273,8 @@ export async function scanProjectCssxSourceModules(
         console.warn(`CSSX: development cache write failed: ${error instanceof Error ? error.message : String(error)}`);
       });
     }
-    return [...modules.values()].sort((left, right) => left.id.localeCompare(right.id));
+    state.packageModules = await loadPackageStyleModules(canonicalRoot, options.packageStyles);
+    return getCachedProjectScanSourceModules(canonicalRoot, options)!;
   })();
   projectScanInFlight.set(key, scan);
   try {
@@ -355,7 +366,11 @@ export function getCachedProjectScanSourceModules(
   options: CssxPluginOptions,
 ): readonly CssxSourceModule[] | undefined {
   const state = projectScanCache.get(projectScanKey(root, options));
-  return state ? [...state.modules.values()].sort((left, right) => left.id.localeCompare(right.id)) : undefined;
+  return state
+    ? [...state.modules.values(), ...(state.packageModules ?? [])].sort((left, right) =>
+        left.id.localeCompare(right.id),
+      )
+    : undefined;
 }
 
 /** Marks a project metadata snapshot as owned by an active development coordinator. */
@@ -427,6 +442,7 @@ export interface ProjectScanMetrics {
 interface ProjectScanState {
   allocator: import('@cssxio/compiler').ClassNameAllocator;
   modules: Map<string, CssxSourceModule>;
+  packageModules?: readonly CssxSourceModule[];
   signatures: Map<string, string>;
   contentHashes: Map<string, string>;
   allocatorRequested: boolean;

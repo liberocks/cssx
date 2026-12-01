@@ -188,6 +188,14 @@ consumer's theme and class-name allocator. Source packages must import the
 configured CSSX runtime (`@cssxio/cssx` by default). With Next.js, `sourceRoots`
 may be project-relative or absolute.
 
+```ts
+import cssx from '@cssxio/unplugin/vite';
+
+export default {
+  plugins: [cssx({ sourceRoots: ['../packages/tokens/src', '../packages/ui/src'] })],
+};
+```
+
 For published packages, compile the package styles once and ship a small
 data-only manifest beside the CSS. Point the package's `package.json` at the
 manifest and include both files in the published `files` list:
