@@ -2,7 +2,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 /** The compiler parser and resolver shared with builds. */
-const { describeUtilityRecipe, parseTheme, validateUtilityCandidate } = require('@cssxio/compiler');
+const {
+  describeUtilityRecipe,
+  evaluateCssxPolicy,
+  parseTheme,
+  validateCssxPolicy,
+  validateUtilityCandidate,
+} = require('@cssxio/compiler');
 /** Built-in completion catalog and color utility families. */
 const { ALL_ENTRIES, COLOR_FAMILIES } = require('./catalog-entries');
 /** Candidate syntax helpers shared with diagnostics and hover. */
@@ -34,6 +40,11 @@ const THEME_PREFIXES = [
 function createProjectSnapshot(source = '', options = {}) {
   let theme;
   let error = options.error;
+  const policy = options.policy ?? {};
+  const policyIssues = validateCssxPolicy(policy);
+  const policyError =
+    options.policyError ??
+    (policyIssues.length > 0 ? policyIssues.map(({ path, message }) => `${path} ${message}`).join(' ') : undefined);
   if (!error) {
     try {
       theme = parseTheme(source);
@@ -46,7 +57,10 @@ function createProjectSnapshot(source = '', options = {}) {
     source,
     theme,
     error,
+    policy: policyIssues.length === 0 ? policy : {},
+    policyError,
     sourceUri: options.sourceUri,
+    rootPath: options.rootPath,
   };
   if (theme) {
     snapshot.entries = createProjectEntries(theme);
@@ -54,6 +68,14 @@ function createProjectSnapshot(source = '', options = {}) {
     snapshot.entries = ALL_ENTRIES;
   }
   return Object.freeze(snapshot);
+}
+
+/** Evaluates candidates through the compiler's shared design-system policy contract. */
+function evaluateProjectPolicy(candidates, snapshot) {
+  if (!snapshot?.theme || snapshot.error || snapshot.policyError) {
+    return undefined;
+  }
+  return evaluateCssxPolicy({ candidates, policy: snapshot.policy, theme: snapshot.theme });
 }
 
 /** Resolves the complete utility and variant candidate using compiler semantics. */
@@ -296,6 +318,7 @@ module.exports = {
   PROJECT_PROTOCOL_VERSION,
   createProjectSnapshot,
   describeProjectCandidate,
+  evaluateProjectPolicy,
   failureMessage,
   projectEntries,
   resolveProjectCandidate,

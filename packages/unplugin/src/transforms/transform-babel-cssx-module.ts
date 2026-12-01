@@ -9,6 +9,7 @@ import { loadTheme, type CssxPluginOptions } from '../core/options';
 import { wrapCssLayer } from '../core/wrap-css-layer';
 import type { CssxCandidateOrigin } from '../native/stylesheet';
 import type { IncomingSourceMap } from '../source-map/source-map-from-context';
+import { formatCssxPolicyErrors } from './format-cssx-policy-errors';
 import type { TransformResult } from './transform-cssx-module';
 
 /** CSSX metadata written by the Babel transform. */
@@ -26,7 +27,7 @@ interface CssxMetadata {
   /** Source with CSSX utility literals removed. */
   readonly cssOnlySignature: string;
   /** Utilities in sx() strings preserved without emitted CSS. */
-  readonly diagnostics?: readonly { readonly utility: string; readonly line: number; readonly column: number }[];
+  readonly diagnostics: readonly { readonly utility: string; readonly line: number; readonly column: number }[];
 }
 
 /**
@@ -81,32 +82,33 @@ export async function transformBabelCssxModule(
   const policySource = policySourcePath(sourceId, transformOptions.policyRoot ?? process.cwd());
   const policyReport = options.policy
     ? evaluateCssxPolicy({
-        candidates: candidateNames.map((candidate) => {
-          const origin = origins[candidate];
-          return {
-            candidate,
+        candidates: [
+          ...candidateNames.map((candidate) => {
+            const origin = origins[candidate];
+            return {
+              candidate,
+              location: {
+                ...(policySource ? { source: policySource } : {}),
+                ...(origin ? { line: origin.line, column: origin.column } : {}),
+              },
+            };
+          }),
+          ...diagnostics.map(({ utility, line, column }) => ({
+            candidate: utility,
             location: {
               ...(policySource ? { source: policySource } : {}),
-              ...(origin ? { line: origin.line, column: origin.column } : {}),
+              line,
+              column,
             },
-          };
-        }),
+          })),
+        ],
         policy: options.policy,
         theme: parseTheme(theme),
       })
     : undefined;
   const policyErrors = policyReport?.diagnostics.filter(({ severity }) => severity === 'error') ?? [];
   if (policyErrors.length > 0) {
-    const details = policyErrors
-      .map(({ candidate, location, message, ruleId }) => {
-        const source = location?.source ? `${location.source}:` : '';
-        const coordinates = location?.line !== undefined ? `${location.line + 1}:${(location.column ?? 0) + 1}: ` : '';
-        return `  ${source}${coordinates}${ruleId} "${candidate}": ${message}`;
-      })
-      .join('\n');
-    throw new Error(
-      `CSSX policy rejected ${policyErrors.length} candidate${policyErrors.length === 1 ? '' : 's'}:\n${details}`,
-    );
+    throw new Error(formatCssxPolicyErrors(policyErrors));
   }
   const utilityCss =
     transformOptions.compileCss === false || candidateNames.length === 0
@@ -137,6 +139,7 @@ export async function transformBabelCssxModule(
   };
 }
 
+/** Returns a workspace-relative path suitable for exact policy exceptions. */
 function policySourcePath(sourceId: string, root: string): string | undefined {
   if (sourceId.startsWith('\0') || sourceId.startsWith('virtual:')) {
     return undefined;

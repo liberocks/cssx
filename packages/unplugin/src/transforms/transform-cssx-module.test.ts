@@ -76,6 +76,56 @@ it('fails the source transform on configured policy errors and applies only the 
   ]);
 });
 
+it('reports deprecated utilities that the active compiler no longer emits', async () => {
+  const result = await transformCssxModule(
+    `import { sx } from '@cssxio/cssx'; export const className = sx('text-opacity-50');`,
+    '/project/src/Legacy.tsx',
+    {
+      mode: 'production',
+      policy: {
+        rules: {
+          deprecatedUtilities: { severity: 'warn', replacements: { 'text-opacity-50': 'text-black/50' } },
+        },
+      },
+    },
+    undefined,
+    { policyRoot: '/project' },
+  );
+
+  expect(result?.diagnostics).toEqual([{ utility: 'text-opacity-50', line: 0, column: expect.any(Number) }]);
+  expect(result?.policyReport?.diagnostics).toMatchObject([
+    {
+      ruleId: 'cssx/deprecated-utilities',
+      severity: 'warning',
+      candidate: 'text-opacity-50',
+      replacement: 'text-black/50',
+    },
+  ]);
+});
+
+it.each([
+  {
+    candidate: 'text-lg',
+    policy: { rules: { allowedTypography: { severity: 'error' as const, allow: [] } } },
+    ruleId: 'cssx/allowed-typography',
+  },
+  {
+    candidate: 'z-50',
+    policy: { rules: { allowedZIndex: { severity: 'error' as const, allow: [] } } },
+    ruleId: 'cssx/allowed-z-index',
+  },
+])('fails the build for configured $ruleId policy errors', async ({ candidate, policy, ruleId }) => {
+  await expect(
+    transformCssxModule(
+      `import { sx } from '@cssxio/cssx'; export const className = sx('${candidate}');`,
+      '/project/src/Card.tsx',
+      { mode: 'production', policy },
+      undefined,
+      { policyRoot: '/project' },
+    ),
+  ).rejects.toThrow(ruleId);
+});
+
 it('extracts every static recipe branch and preserves dynamic selection for runtime', async () => {
   const result = await transformCssxModule(
     `import { variants, props } from '@cssxio/cssx';
@@ -143,7 +193,12 @@ it('returns a successful native static sx transform before the Babel fallback', 
     const result = await transformWithNative(
       `import { sx } from '@cssxio/cssx'; export const className = sx('p-4');`,
       '/project/styles.ts',
-      { mode: 'development', stableClassNames: true, stableClassNameStrategy: 'module-order' },
+      {
+        mode: 'development',
+        stableClassNames: true,
+        stableClassNameStrategy: 'module-order',
+        policy: { rules: { arbitraryColors: 'off' } },
+      },
       undefined,
       { compileCss: false },
     );

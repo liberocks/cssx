@@ -7,6 +7,7 @@ const {
   PROJECT_PROTOCOL_VERSION,
   createProjectSnapshot,
   describeProjectCandidate,
+  evaluateProjectPolicy,
   failureMessage,
   projectEntries,
   resolveProjectCandidate,
@@ -80,6 +81,48 @@ describe('project resolver protocol', () => {
         throw new Error('recipe description failed');
       }),
     ).toBeUndefined();
+  });
+
+  it('uses the shared policy evaluator and rejects invalid project policy before candidate analysis', () => {
+    const project = createProjectSnapshot(source, {
+      policy: { rules: { arbitraryColors: 'error' } },
+    });
+    const report = evaluateProjectPolicy(
+      [{ candidate: 'bg-[#ffffff]', location: { source: 'src/Card.tsx', line: 2, column: 4 } }],
+      project,
+    );
+
+    expect(report?.diagnostics).toMatchObject([
+      {
+        ruleId: 'cssx/arbitrary-colors',
+        severity: 'error',
+        location: { source: 'src/Card.tsx', line: 2, column: 4 },
+      },
+    ]);
+    const invalid = createProjectSnapshot(source, { policy: { rules: { arbitraryColors: 'fatal' } } });
+    expect(invalid.policyError).toContain('policy.rules.arbitraryColors');
+    expect(evaluateProjectPolicy([{ candidate: 'p-4' }], invalid)).toBeUndefined();
+  });
+
+  it('uses the shared policy evaluator and rejects invalid project policy before candidate analysis', () => {
+    const project = createProjectSnapshot(source, {
+      policy: { rules: { arbitraryColors: 'error' } },
+    });
+    const report = evaluateProjectPolicy(
+      [{ candidate: 'bg-[#ffffff]', location: { source: 'src/Card.tsx', line: 2, column: 4 } }],
+      project,
+    );
+
+    expect(report?.diagnostics).toMatchObject([
+      {
+        ruleId: 'cssx/arbitrary-colors',
+        severity: 'error',
+        location: { source: 'src/Card.tsx', line: 2, column: 4 },
+      },
+    ]);
+    const invalid = createProjectSnapshot(source, { policy: { rules: { arbitraryColors: 'fatal' } } });
+    expect(invalid.policyError).toContain('policy.rules.arbitraryColors');
+    expect(evaluateProjectPolicy([{ candidate: 'p-4' }], invalid)).toBeUndefined();
   });
 
   it('suggests a close project-aware utility while preserving its variant prefix', () => {

@@ -105,6 +105,49 @@ it('isolates theme files and compiler completions for each workspace root', asyn
   expect(setup.watchers.every(({ dispose }) => dispose.mock.calls.length === 1)).toBe(true);
 });
 
+it('loads policy settings per workspace and refreshes the policy snapshot when settings change', async () => {
+  const setup = createEditor();
+  const storeRoot = setup.folders[0]!.uri.toString();
+  setup.configuration.set(storeRoot, {
+    themeFile: 'styles/theme.css',
+    policy: { rules: { arbitraryColors: 'error' } },
+  });
+  const manager = createProjectContextManager(setup.editor);
+  const document = createDocument('/work/store/src/app.ts');
+  const first = await manager.resolve(document);
+
+  expect(first.rootPath).toBe('/work/store');
+  expect(first.policy).toEqual({ rules: { arbitraryColors: 'error' } });
+  setup.configuration.set(storeRoot, { themeFile: 'styles/theme.css', policy: { rules: { arbitraryColors: 'warn' } } });
+  const second = await manager.resolve(document);
+  expect(second).not.toBe(first);
+  expect(second.policy.rules.arbitraryColors).toBe('warn');
+
+  setup.configuration.set(storeRoot, {
+    themeFile: 'styles/theme.css',
+    policy: { rules: { arbitraryColors: 'fatal' } },
+  });
+  const invalid = await manager.resolve(document);
+  expect(invalid.policyError).toContain('policy.rules.arbitraryColors');
+  manager.dispose();
+});
+
+it('keeps resolving snapshots when a policy setting cannot be serialized', async () => {
+  const setup = createEditor();
+  const root = setup.folders[0]!.uri.toString();
+  const policy: { rules: { arbitraryColors: 'warn' }; self?: unknown } = {
+    rules: { arbitraryColors: 'warn' },
+  };
+  policy.self = policy;
+  setup.configuration.set(root, { themeFile: 'styles/theme.css', policy });
+  const manager = createProjectContextManager(setup.editor);
+
+  const snapshot = await manager.resolve(createDocument('/work/store/src/app.ts'));
+
+  expect(snapshot.policyError).toContain('policy.self');
+  manager.dispose();
+});
+
 it('reloads only the changed root after its configured theme file changes', async () => {
   const setup = createEditor();
   const manager = createProjectContextManager(setup.editor);

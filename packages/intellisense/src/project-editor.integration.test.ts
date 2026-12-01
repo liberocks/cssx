@@ -149,7 +149,17 @@ function createEditor() {
       },
     },
   };
-  return { completionProviders, diagnosticCollections, documents, editor, fileContents, hoverProviders, watchers };
+  return {
+    completionProviders,
+    diagnosticCollections,
+    documents,
+    editor,
+    fileContents,
+    hoverProviders,
+    roots,
+    settings,
+    watchers,
+  };
 }
 
 async function flushDiagnostics() {
@@ -202,4 +212,46 @@ it('integrates project completion, declarations, diagnostics, and file refresh a
   );
   expect((storeHover?.contents as { value: string }).value).toContain('`color`: `red`');
   expect((adminHover?.contents as { value: string }).value).toContain('`color`: `blue`');
+});
+
+it('applies identical policy semantics with exceptions scoped to one workspace file', async () => {
+  const setup = createEditor();
+  const storeRoot = setup.roots[0]!.uri.toString();
+  const adminRoot = setup.roots[1]!.uri.toString();
+  const policy = { rules: { arbitraryColors: 'error' } };
+  setup.settings.set(storeRoot, {
+    themeFile: 'styles/theme.css',
+    policy: {
+      ...policy,
+      exceptions: [
+        {
+          ruleId: 'cssx/arbitrary-colors',
+          candidate: 'bg-[#ff0000]',
+          source: 'src/policy.tsx',
+          reason: 'One legacy migration exception.',
+        },
+      ],
+    },
+  });
+  setup.settings.set(adminRoot, { themeFile: 'styles/theme.css', policy });
+  const storePolicyDocument = sourceDocument(
+    '/workspace/store/src/policy.tsx',
+    "import { sx } from '@cssxio/cssx'; sx('bg-[#ff0000]');",
+  );
+  const adminPolicyDocument = sourceDocument(
+    '/workspace/admin/src/policy.tsx',
+    "import { sx } from '@cssxio/cssx'; sx('bg-[#ff0000]');",
+  );
+  setup.documents.push(storePolicyDocument, adminPolicyDocument);
+
+  activate({ subscriptions: [] }, setup.editor);
+  await flushDiagnostics();
+  const collection = setup.diagnosticCollections[0]!;
+  const lastCallFor = (documentUri: unknown) =>
+    collection.set.mock.calls.filter(([candidateUri]) => candidateUri === documentUri).at(-1);
+
+  expect(lastCallFor(storePolicyDocument.uri)?.[1]).toEqual([]);
+  expect(lastCallFor(adminPolicyDocument.uri)?.[1]).toMatchObject([
+    { code: 'cssx/arbitrary-colors', severity: 1, source: 'CSSX' },
+  ]);
 });

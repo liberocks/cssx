@@ -2,6 +2,8 @@ import { parseCandidate } from '../candidates/candidate';
 import type { ParsedCandidate } from '../candidates/candidate-types';
 import { describeUtilityRecipe } from '../utilities/registry/describe-utility-recipe';
 import type { UtilityRecipe } from '../utilities/registry/utility-recipe-types';
+import { assertCssxPolicy } from './assert-cssx-policy';
+import { cssxPolicyRuleId } from './cssx-policy-rule-id';
 import type {
   CssxPolicyDiagnostic,
   CssxPolicyException,
@@ -13,11 +15,13 @@ import type {
   CssxPolicySeverity,
   EvaluateCssxPolicyOptions,
 } from './policy-types';
-import { assertCssxPolicy, cssxPolicyRuleId } from './validate-cssx-policy';
 
+/** CSS declaration properties governed by the arbitrary color rule. */
 const COLOR_PROPERTY = /(?:^|-)color$|^(?:fill|stroke)$/;
+/** CSS declaration properties governed by the arbitrary spacing rule. */
 const SPACING_PROPERTY =
-  /^(?:margin|padding)(?:-|$)|^(?:gap|row-gap|column-gap)$|^(?:inset|inset-block|inset-inline)(?:-|$)|^(?:top|right|bottom|left|start|end|block-start|block-end|inline-start|inline-end)$|^(?:width|height|min-width|max-width|min-height|max-height|inline-size|block-size|min-inline-size|max-inline-size|min-block-size|max-block-size)$|^scroll-(?:margin|padding)(?:-|$)$/;
+  /^(?:margin|padding)(?:-|$)|^(?:gap|row-gap|column-gap|border-spacing(?:-[xy])?)$|^(?:inset|inset-block|inset-inline)(?:-|$)|^(?:top|right|bottom|left|start|end|block-start|block-end|inline-start|inline-end)$|^(?:width|height|min-width|max-width|min-height|max-height|inline-size|block-size|min-inline-size|max-inline-size|min-block-size|max-block-size|flex-basis|grid-auto-columns|grid-auto-rows|grid-template-columns|grid-template-rows)$|^scroll-(?:margin|padding)(?:-|$)$/;
+/** CSS declaration properties governed by the allowed typography rule. */
 const TYPOGRAPHY_PROPERTIES = new Set([
   'font-family',
   'font-size',
@@ -56,23 +60,29 @@ export function evaluateCssxPolicy(options: EvaluateCssxPolicyOptions): CssxPoli
       continue;
     }
     let parsed: ParsedCandidate;
-    let recipe: UtilityRecipe;
+    let recipe: UtilityRecipe | undefined;
     try {
       parsed = parseCandidate(input.candidate);
-      recipe = describeUtilityRecipe(input.candidate, options.theme);
     } catch {
-      // Existing compiler validation owns malformed and unsupported candidates.
+      // Existing compiler validation owns malformed candidate syntax.
       continue;
     }
-    const declarations = recipe.atoms.flatMap((atom) => atom);
-    const isCustomUtility = Object.hasOwn(options.theme.utilities ?? {}, parsed.utility);
+    try {
+      recipe = describeUtilityRecipe(input.candidate, options.theme);
+    } catch {
+      // Deprecated-name policy must still inspect syntactically valid utilities the compiler no longer supports.
+    }
+    const declarations = recipe?.atoms.flatMap((atom) => atom) ?? [];
+    const utilities = options.theme.utilities ?? {};
+    const isCustomUtility = Object.hasOwn(utilities, parsed.utility);
     const arbitrary = parsed.utility.includes('[') || /\([^)]*\)$/.test(parsed.utility);
     const rules = policy.rules;
 
     if (!isCustomUtility && arbitrary && rules?.arbitraryColors && rules.arbitraryColors !== 'off') {
       if (
         declarations.some(
-          ({ property, value }) => COLOR_PROPERTY.test(property) && !isDeclaredTokenReference(value, options.theme.tokens),
+          ({ property, value }) =>
+            COLOR_PROPERTY.test(property) && !isDeclaredTokenReference(value, options.theme.tokens),
         )
       ) {
         addFinding(
@@ -134,6 +144,7 @@ export function evaluateCssxPolicy(options: EvaluateCssxPolicyOptions): CssxPoli
       );
     }
 
+    /** Adds a rule finding or records an exact matching exception. */
     function addFinding(
       key: 'arbitraryColors' | 'arbitrarySpacing' | 'allowedTypography' | 'allowedZIndex' | 'deprecatedUtilities',
       candidate: string,
@@ -141,10 +152,7 @@ export function evaluateCssxPolicy(options: EvaluateCssxPolicyOptions): CssxPoli
       replacement?: string,
     ) {
       const ruleId = cssxPolicyRuleId(key);
-      const severity = ruleSeverity(rules, key);
-      if (severity === 'off' || !severity) {
-        return;
-      }
+      const severity = ruleSeverity(rules, key)!;
       const exception = matchingException(policy.exceptions, ruleId, candidate, input.location);
       if (exception) {
         suppressions.push({
@@ -166,6 +174,44 @@ export function evaluateCssxPolicy(options: EvaluateCssxPolicyOptions): CssxPoli
     }
   }
 
+  /** Returns the configured severity for one rule, if present. */
+  function ruleSeverity(rules: CssxPolicyOptions['rules'], key: CssxPolicyRuleKey): CssxPolicySeverity | undefined {
+    const configured = rules?.[key];
+    return typeof configured === 'string' ? configured : configured?.severity;
+  }
+
+  /** Finds an exception scoped to the same rule, candidate, and source path. */
+  function matchingException(
+    exceptions: readonly CssxPolicyException[] | undefined,
+    ruleId: CssxPolicyRuleId,
+    candidate: string,
+    location: CssxPolicyLocation | undefined,
+  ): CssxPolicyException | undefined {
+    const source = location?.source;
+    if (!source) {
+      return undefined;
+    }
+    const normalizedSource = normalizeSource(source);
+    return exceptions?.find(
+      (exception) =>
+        exception.ruleId === ruleId &&
+        exception.candidate === candidate &&
+        normalizeSource(exception.source) === normalizedSource,
+    );
+  }
+
+  /** Normalizes path separators and a leading dot segment for comparisons. */
+  function normalizeSource(source: string): string {
+    return source.replaceAll('\\', '/').replace(/^\.\//, '');
+  }
+
+  /** Checks whether a declaration is exactly one reference to a declared token. */
+  function isDeclaredTokenReference(value: string, tokens: Readonly<Record<string, string>>): boolean {
+    const normalized = value.replace(/\s*!important\s*$/i, '').trim();
+    const match = /^var\(\s*(--[\w-]+)\s*\)$/.exec(normalized);
+    return match !== null && Object.hasOwn(tokens, match[1]!);
+  }
+
   const errors = diagnostics.filter(({ severity }) => severity === 'error').length;
   const warnings = diagnostics.length - errors;
   return {
@@ -174,41 +220,4 @@ export function evaluateCssxPolicy(options: EvaluateCssxPolicyOptions): CssxPoli
     suppressions,
     summary: { errors, warnings, suppressions: suppressions.length },
   };
-}
-
-function ruleSeverity(
-  rules: CssxPolicyOptions['rules'],
-  key: CssxPolicyRuleKey,
-): CssxPolicySeverity | undefined {
-  const configured = rules?.[key];
-  return typeof configured === 'string' ? configured : configured?.severity;
-}
-
-function matchingException(
-  exceptions: readonly CssxPolicyException[] | undefined,
-  ruleId: CssxPolicyRuleId,
-  candidate: string,
-  location: CssxPolicyLocation | undefined,
-): CssxPolicyException | undefined {
-  const source = location?.source;
-  if (!source) {
-    return undefined;
-  }
-  const normalizedSource = normalizeSource(source);
-  return exceptions?.find(
-    (exception) =>
-      exception.ruleId === ruleId &&
-      exception.candidate === candidate &&
-      normalizeSource(exception.source) === normalizedSource,
-  );
-}
-
-function normalizeSource(source: string): string {
-  return source.replaceAll('\\', '/').replace(/^\.\//, '');
-}
-
-function isDeclaredTokenReference(value: string, tokens: Readonly<Record<string, string>>): boolean {
-  const normalized = value.replace(/\s*!important\s*$/i, '').trim();
-  const match = /^var\(\s*(--[\w-]+)\s*\)$/.exec(normalized);
-  return match !== null && Object.hasOwn(tokens, match[1]!);
 }

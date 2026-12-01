@@ -53,6 +53,8 @@ export interface TransformHandlerOptions {
   readonly cssFileName: string;
   /** Reads the current esbuild working directory. */
   readonly getEsbuildWorkingDirectory: () => string;
+  /** Returns the resolved project root used by file-scoped policy exceptions. */
+  readonly getPolicyRoot?: () => string;
   /** Notifies an active Vite server that its stylesheet changed. */
   readonly notifyViteStyles: () => void | Promise<void>;
   /** Gets the Rollup development stylesheet transport after watch mode is detected. */
@@ -80,6 +82,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
       esbuildDataById,
       cssFileName,
       getEsbuildWorkingDirectory,
+      getPolicyRoot,
       notifyViteStyles,
       getDevelopmentHmrConnection,
       notifyDevelopmentStyles,
@@ -134,7 +137,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
     delete compilerOptions.manifestPath;
     const policyTransformOptions = {
       ...(development ? { compileCss: false } : {}),
-      policyRoot: projectRoot ?? process.cwd(),
+      policyRoot: projectRoot ?? getPolicyRoot?.() ?? process.cwd(),
     };
     const transformed =
       !development && options.coordination === 'manifest'
@@ -149,13 +152,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
               ),
             ),
           )
-        : await transformCssxModule(
-            code,
-            id,
-            transformOptions,
-            sourceMapFromContext(this, id),
-            policyTransformOptions,
-          );
+        : await transformCssxModule(code, id, transformOptions, sourceMapFromContext(this, id), policyTransformOptions);
     if (!development) {
       for (const diagnostic of transformed?.diagnostics ?? []) {
         this.warn?.({

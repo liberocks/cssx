@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { parseTheme } from '../theme/parse-theme';
 import { evaluateCssxPolicy } from './evaluate-cssx-policy';
 import type { CssxPolicyCandidate, CssxPolicyOptions } from './policy-types';
-import { parseTheme } from '../theme/parse-theme';
 import { validateCssxPolicy } from './validate-cssx-policy';
 
 const theme = parseTheme(`
@@ -40,6 +40,7 @@ describe('evaluateCssxPolicy', () => {
       { candidate: 'brand-surface' },
       { candidate: 'hover:bg-[#123456]', location: { source: 'src/Card.tsx', line: 4, column: 9 } },
       { candidate: 'group-hover:p-[17px]', location: { source: 'src/Card.tsx', line: 4, column: 31 } },
+      { candidate: 'grid-cols-[13rem_minmax(0,1fr)]', location: { source: 'src/Grid.tsx', line: 6, column: 18 } },
       { candidate: '[color:#123456]' },
     ];
     const policy: CssxPolicyOptions = {
@@ -60,8 +61,17 @@ describe('evaluateCssxPolicy', () => {
         ruleId: 'cssx/arbitrary-spacing',
         severity: 'warning',
         candidate: 'group-hover:p-[17px]',
-        message: 'Use a named spacing utility backed by a theme token or reference one declared spacing token directly.',
+        message:
+          'Use a named spacing utility backed by a theme token or reference one declared spacing token directly.',
         location: { source: 'src/Card.tsx', line: 4, column: 31 },
+      },
+      {
+        ruleId: 'cssx/arbitrary-spacing',
+        severity: 'warning',
+        candidate: 'grid-cols-[13rem_minmax(0,1fr)]',
+        message:
+          'Use a named spacing utility backed by a theme token or reference one declared spacing token directly.',
+        location: { source: 'src/Grid.tsx', line: 6, column: 18 },
       },
       {
         ruleId: 'cssx/arbitrary-colors',
@@ -70,7 +80,19 @@ describe('evaluateCssxPolicy', () => {
         message: 'Use a named color utility backed by a theme token or reference one declared theme token directly.',
       },
     ]);
-    expect(report.summary).toEqual({ errors: 2, warnings: 1, suppressions: 0 });
+    expect(report.summary).toEqual({ errors: 2, warnings: 2, suppressions: 0 });
+  });
+
+  it('evaluates arbitrary candidates when the theme has no custom utility registry', () => {
+    const themeWithoutUtilityRegistry = { ...theme, utilities: undefined };
+
+    const report = evaluateCssxPolicy({
+      candidates: [{ candidate: 'bg-[#123456]' }],
+      policy: { rules: { arbitraryColors: 'warn' } },
+      theme: themeWithoutUtilityRegistry,
+    });
+
+    expect(report.diagnostics.map(({ candidate }) => candidate)).toEqual(['bg-[#123456]']);
   });
 
   it('enforces typography, z-index, and deprecation rules using resolved declarations', () => {
@@ -81,14 +103,14 @@ describe('evaluateCssxPolicy', () => {
         { candidate: 'text-[15px]' },
         { candidate: 'z-10' },
         { candidate: 'hover:z-50' },
-        { candidate: 'p-2' },
-        { candidate: 'hover:p-2' },
+        { candidate: 'text-opacity-50' },
+        { candidate: 'hover:text-opacity-50' },
       ],
       policy: {
         rules: {
           allowedTypography: { severity: 'error', allow: ['text-sm'] },
           allowedZIndex: { severity: 'warn', allow: ['z-10'] },
-          deprecatedUtilities: { severity: 'warn', replacements: { 'p-2': 'p-4' } },
+          deprecatedUtilities: { severity: 'warn', replacements: { 'text-opacity-50': 'text-black/50' } },
         },
       },
       theme,
@@ -98,8 +120,8 @@ describe('evaluateCssxPolicy', () => {
       ['cssx/allowed-typography', 'text-lg', undefined],
       ['cssx/allowed-typography', 'text-[15px]', undefined],
       ['cssx/allowed-z-index', 'hover:z-50', undefined],
-      ['cssx/deprecated-utilities', 'p-2', 'p-4'],
-      ['cssx/deprecated-utilities', 'hover:p-2', 'p-4'],
+      ['cssx/deprecated-utilities', 'text-opacity-50', 'text-black/50'],
+      ['cssx/deprecated-utilities', 'hover:text-opacity-50', 'text-black/50'],
     ]);
     expect(report.summary).toEqual({ errors: 2, warnings: 3, suppressions: 0 });
     expect(JSON.stringify(report)).not.toContain('sourceText');

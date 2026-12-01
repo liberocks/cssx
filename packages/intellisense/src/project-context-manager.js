@@ -25,13 +25,15 @@ function createProjectContextManager(editor) {
     };
     const theme = configuration.get('theme', '');
     const themeFile = configuration.get('themeFile', '');
-    const signature = `${String(theme)}\u0000${String(themeFile)}\u0000${folder?.uri?.toString?.() ?? ''}`;
+    const policy = configuration.get('policy', {});
+    const policySignature = policyKey(policy);
+    const signature = `${String(theme)}\u0000${String(themeFile)}\u0000${policySignature}\u0000${folder?.uri?.toString?.() ?? ''}`;
     const cached = contexts.get(key);
     if (cached?.signature === signature) {
       return cached.promise;
     }
 
-    const state = { signature, promise: loadSnapshot(folder, theme, themeFile) };
+    const state = { signature, promise: loadSnapshot(folder, theme, themeFile, policy) };
     contexts.set(key, state);
     const snapshot = await state.promise;
     if (contexts.get(key) !== state) {
@@ -156,29 +158,45 @@ function createProjectContextManager(editor) {
   }
 
   /** Loads and parses a configured theme without evaluating project JavaScript. */
-  async function loadSnapshot(folder, theme, themeFile) {
+  async function loadSnapshot(folder, theme, themeFile, policy) {
     if (typeof theme !== 'string' || typeof themeFile !== 'string') {
-      return createProjectSnapshot('', { error: 'CSSX theme settings must be strings.' });
+      return createProjectSnapshot('', {
+        error: 'CSSX theme settings must be strings.',
+        policy,
+        rootPath: folder?.uri?.path,
+      });
     }
     if (theme && themeFile) {
-      return createProjectSnapshot('', { error: 'Set either cssxIntelliSense.theme or themeFile, not both.' });
+      return createProjectSnapshot('', {
+        error: 'Set either cssxIntelliSense.theme or themeFile, not both.',
+        policy,
+        rootPath: folder?.uri?.path,
+      });
     }
     if (!themeFile) {
-      return createProjectSnapshot(theme);
+      return createProjectSnapshot(theme, { policy, rootPath: folder?.uri?.path });
     }
     if (!folder || !isWorkspaceRelative(themeFile)) {
       return createProjectSnapshot('', {
         error: `CSSX themeFile must be a workspace-relative path: ${themeFile}`,
+        policy,
+        rootPath: folder?.uri?.path,
       });
     }
     try {
       const uri = editor.Uri.joinPath(folder.uri, ...themeFile.split(/[\\/]+/).filter(Boolean));
       const content = await editor.workspace.fs.readFile(uri);
-      return createProjectSnapshot(new TextDecoder().decode(content), { sourceUri: uri.toString() });
+      return createProjectSnapshot(new TextDecoder().decode(content), {
+        policy,
+        sourceUri: uri.toString(),
+        rootPath: folder.uri.path,
+      });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : String(failure);
       return createProjectSnapshot('', {
         error: `Could not read CSSX theme file "${themeFile}": ${message}`,
+        policy,
+        rootPath: folder.uri.path,
       });
     }
   }
@@ -200,6 +218,15 @@ function isWorkspaceRelative(filename) {
     !/^[a-z]:[\\/]/i.test(filename) &&
     !filename.split(/[\\/]+/).includes('..')
   );
+}
+
+/** Produces a cache key for the JSON policy without letting invalid settings break resolution. */
+function policyKey(policy) {
+  try {
+    return JSON.stringify(policy);
+  } catch {
+    return '[unserializable policy]';
+  }
 }
 
 module.exports = { createProjectContextManager, folderKey, isWorkspaceRelative };

@@ -94,7 +94,7 @@ export async function transformCssxModule(
     return transformVueSfcModule(code, id, options, transformCssxModule, transformOptions);
   }
   if (
-    options.policy === undefined &&
+    !hasActivePolicy(options.policy) &&
     options.mode === 'development' &&
     options.stableClassNames === true &&
     options.stableClassNameStrategy === 'module-order' &&
@@ -114,7 +114,7 @@ export async function transformCssxModule(
     }
   }
   if (options.mode !== 'development' && transformOptions.compileCss !== false) {
-    if (options.policy !== undefined) {
+    if (hasActivePolicy(options.policy)) {
       const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
       return transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions);
     }
@@ -133,4 +133,18 @@ export async function transformCssxModule(
   }
   const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
   return transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions);
+}
+
+/** Indicates whether policy evaluation requires the non-native transform path. */
+function hasActivePolicy(policy: CssxPluginOptions['policy']): boolean {
+  const rules = policy?.rules;
+  return Boolean(
+    (rules?.arbitraryColors && rules.arbitraryColors !== 'off') ||
+    (rules?.arbitrarySpacing && rules.arbitrarySpacing !== 'off') ||
+    (rules?.allowedTypography && rules.allowedTypography.severity !== 'off') ||
+    (rules?.allowedZIndex && rules.allowedZIndex.severity !== 'off') ||
+    (rules?.deprecatedUtilities &&
+      rules.deprecatedUtilities.severity !== 'off' &&
+      Object.keys(rules.deprecatedUtilities.replacements).length > 0),
+  );
 }

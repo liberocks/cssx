@@ -190,6 +190,7 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
           esbuildDataById,
           cssFileName,
           getEsbuildWorkingDirectory: () => esbuildHooks?.getWorkingDirectory() ?? process.cwd(),
+          getPolicyRoot: () => themeRoot,
           notifyViteStyles,
           notifyDevelopmentStyles: notifyRollupStyles,
           getDevelopmentHmrConnection:

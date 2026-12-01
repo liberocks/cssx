@@ -60,7 +60,9 @@ export type {
 export type { UtilityConflictRecord } from './utilities/registry/utility-conflict-record';
 export type { DarkMode } from './variants/apply-variants';
 export { evaluateCssxPolicy } from './policy/evaluate-cssx-policy';
-export { assertCssxPolicy, validateCssxPolicy } from './policy/validate-cssx-policy';
+export { assertCssxPolicy } from './policy/assert-cssx-policy';
+export { cssxPolicyRuleId } from './policy/cssx-policy-rule-id';
+export { validateCssxPolicy } from './policy/validate-cssx-policy';
 export type {
   CssxPolicyAllowRule,
   CssxPolicyCandidate,

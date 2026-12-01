@@ -13,11 +13,7 @@ export type CssxPolicyRuleId =
 
 /** Rule identifiers available in the serializable policy configuration. */
 export type CssxPolicyRuleKey =
-  | 'arbitraryColors'
-  | 'arbitrarySpacing'
-  | 'allowedTypography'
-  | 'allowedZIndex'
-  | 'deprecatedUtilities';
+  'arbitraryColors' | 'arbitrarySpacing' | 'allowedTypography' | 'allowedZIndex' | 'deprecatedUtilities';
 
 /** Allowlist used by a rule that constrains named utility candidates. */
 export interface CssxPolicyAllowRule {
