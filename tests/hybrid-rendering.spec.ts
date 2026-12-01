@@ -89,6 +89,89 @@ test.describe('Vite hybrid SSR deployment fixture', () => {
     expect([...assetOrigins]).toEqual([staticOrigin]);
   });
 
+  test('hydrates the CSR dashboard shell and handles client navigation without reloading', async ({ page }) => {
+    const serverResponse = await page.request.get('/dashboard');
+    const serverHtml = await serverResponse.text();
+    expect(serverResponse.ok()).toBe(true);
+    expect(serverHtml).toContain('Dashboard data loads in the browser.');
+    expect(serverHtml).not.toContain('ACME position: 24 shares');
+
+    await page.addInitScript(() => {
+      const state = window as typeof window & { __cssxHydrationErrors?: string[]; __cssxDocumentLoads?: number };
+      state.__cssxHydrationErrors = [];
+      state.__cssxDocumentLoads = Number(sessionStorage.getItem('cssx-hybrid-document-loads') ?? '0') + 1;
+      sessionStorage.setItem('cssx-hybrid-document-loads', String(state.__cssxDocumentLoads));
+    });
+    await page.goto('/stocks/ACME');
+    await expect(page.getByRole('heading', { name: 'ACME stock detail' })).toBeVisible();
+    await page.getByRole('link', { name: 'Orbit detail' }).click();
+    await expect(page.getByRole('heading', { name: 'ORBIT stock detail' })).toBeVisible();
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page.getByTestId('csr-dashboard')).toContainText('ACME position: 24 shares');
+    await expect(page.getByTestId('csr-dashboard')).toContainText('ORBIT position: 12 shares');
+    expect(
+      await page.evaluate(() => (window as typeof window & { __cssxDocumentLoads?: number }).__cssxDocumentLoads),
+    ).toBe(1);
+    expect(
+      await page.evaluate(() => (window as typeof window & { __cssxHydrationErrors?: string[] }).__cssxHydrationErrors),
+    ).toEqual([]);
+  });
+
+  test('serves the prerendered Markdown page with JavaScript disabled and supports client navigation', async ({
+    browser,
+  }) => {
+    const staticPage = await browser.newPage({ javaScriptEnabled: false });
+    const stylesheetResponses: number[] = [];
+    staticPage.on('response', (response) => {
+      if (response.url().includes('/assets/cssx.')) stylesheetResponses.push(response.status());
+    });
+    const response = await staticPage.goto(`${staticOrigin}/blog/market-notes/`);
+    expect(response?.ok()).toBe(true);
+    await expect(staticPage.getByRole('heading', { name: 'Market notes' })).toBeVisible();
+    await expect(
+      staticPage.getByText(
+        'Static pages can keep useful content in the HTML response even when JavaScript is disabled.',
+      ),
+    ).toBeVisible();
+    const background = await staticPage
+      .locator('main')
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(background).not.toBe('rgba(0, 0, 0, 0)');
+    expect(stylesheetResponses).toContain(200);
+    await staticPage.close();
+
+    const page = await browser.newPage();
+    await page.goto(`${staticOrigin}/blog/market-notes/`);
+    await expect(page.getByTestId('blog-page')).toBeVisible();
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page.getByTestId('csr-dashboard')).toContainText('ACME position: 24 shares');
+    expect(new URL(page.url()).origin).toBe(staticOrigin);
+    await page.close();
+  });
+
+  test('loads the lazy widget and its split CSS on a cold direct route visit', async ({ page }) => {
+    const serverResponse = await page.request.get('/stocks/ACME/widget');
+    const serverHtml = await serverResponse.text();
+    expect(serverResponse.ok()).toBe(true);
+    expect(serverHtml).toContain('Interactive quote widget loads on demand.');
+    expect(serverHtml).not.toContain('Live quote widget placeholder');
+
+    const lazyStylesheetResponses: number[] = [];
+    const lazyStylesheetUrls: string[] = [];
+    page.on('response', (response) => {
+      if (/\/assets\/widget-entry-[^/]+\.css(?:\?|$)/.test(response.url())) {
+        lazyStylesheetResponses.push(response.status());
+        lazyStylesheetUrls.push(response.url());
+      }
+    });
+    await page.goto('/stocks/ACME/widget');
+    const widget = page.getByTestId('quote-widget-loaded');
+    await expect(widget).toHaveText('Live quote widget placeholder');
+    await expect(widget).toHaveCSS('animation-name', 'widget-ready');
+    expect(lazyStylesheetResponses).toContain(200);
+    expect(lazyStylesheetUrls.every((url) => new URL(url).origin === staticOrigin)).toBe(true);
+  });
+
   test('serving process reports the manifest and runs without the compiler', async ({ request }) => {
     const response = await request.get('/__health');
     expect(response.ok()).toBe(true);

@@ -29,12 +29,37 @@ describe('compileCssxStylesheet', () => {
       'app',
     );
 
-    expect(stylesheet.css).toContain('.ignored{');
+    expect(stylesheet.css).toContain('.ignored,.padding{');
     expect(stylesheet.css).toContain('.color,.composite{');
     expect(stylesheet.css).toContain('.background{');
     expect(stylesheet.css).toMatch(/^@layer app\{/);
     expect(stylesheet.map?.sources).toEqual(['/a.ts', '/z.ts']);
     expect(stylesheet.map?.mappings).not.toBe('');
+  });
+
+  it('emits selectors for the same utility when independent modules assign different scoped classes', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        { id: '/one.ts', candidates: { 'bg-slate-950': 'scope-one' }, atomicClasses: ['scope-one'] },
+        { id: '/two.ts', candidates: { 'bg-slate-950': 'scope-two' }, atomicClasses: ['scope-two'] },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toMatch(/\.scope-one,\.scope-two\{background-color:/);
+  });
+
+  it('rejects scoped class lists with different atom counts for one utility', async () => {
+    await expect(
+      compileCssxStylesheet([
+        { id: '/one.ts', candidates: { 'p-4': 'one two' } },
+        { id: '/two.ts', candidates: { 'p-4': 'three' } },
+      ]),
+    ).rejects.toThrow('CSSX candidate class collision for "p-4".');
   });
 
   it('handles empty output, optional layers, and disabled preflight', async () => {

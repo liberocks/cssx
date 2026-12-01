@@ -77,7 +77,6 @@ export async function scanProjectCssxSourceModules(
           ...(stable ? { stableClassNameFileName: stableFileName } : {}),
         },
         undefined,
-        { compileCss: false },
       );
       if (!transformed) {
         continue;

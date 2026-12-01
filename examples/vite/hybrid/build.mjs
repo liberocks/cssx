@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const project = resolve(here, '..');
@@ -31,6 +31,10 @@ const htmlEntry = Object.entries(clientManifest).find(([, item]) => item.src ===
 if (!htmlEntry) throw new Error('Vite manifest does not contain its index.html entry.');
 const clientEntry = Object.entries(clientManifest).find(([, item]) => item.file === htmlEntry[1].file);
 if (!clientEntry) throw new Error('Vite manifest does not contain the JavaScript entry imported by index.html.');
+const lazyEntry = Object.entries(clientManifest).find(([key]) => key.endsWith('widget-entry.ts'));
+if (!lazyEntry || !(lazyEntry[1].css?.length > 0)) {
+  throw new Error('The lazy widget must have a separately emitted CSS file in the Vite manifest.');
+}
 
 const importedChunks = new Set();
 const stylesheets = new Set();
@@ -52,7 +56,20 @@ if (!cssxFileName) throw new Error('The client build did not emit its content-ad
 const cssxCss = await readFile(join(clientAssetsDir, cssxFileName), 'utf8');
 
 const serverEntryPath = join(serverDir, 'entry-server.js');
-const serverBundle = await readFile(serverEntryPath, 'utf8');
+async function readJavaScriptFiles(directory) {
+  const files = await readdir(directory, { withFileTypes: true });
+  const sources = await Promise.all(
+    files.map(async (file) => {
+      const path = join(directory, file.name);
+      if (file.isDirectory()) return readJavaScriptFiles(path);
+      if (file.isFile() && file.name.endsWith('.js')) return [await readFile(path, 'utf8')];
+      return [];
+    }),
+  );
+  return sources.flat();
+}
+const serverBundles = await readJavaScriptFiles(serverDir);
+const serverBundle = serverBundles.join('\n');
 const forbiddenCompilerImports = ['@cssxio/compiler', '@cssxio/unplugin', 'libcssx_compiler'];
 const serverImportsCompiler = forbiddenCompilerImports.some((specifier) => serverBundle.includes(specifier));
 if (serverImportsCompiler)
@@ -73,6 +90,11 @@ const manifest = {
   stylesheets: [...stylesheets],
   entry: htmlEntry[1].file,
   modulePreloads: [...importedChunks].map((key) => clientManifest[key].file),
+  lazyWidget: {
+    chunk: lazyEntry[1].file,
+    stylesheets: lazyEntry[1].css,
+  },
+  prerenderedPages: ['/blog/market-notes/'],
   serverEntry: 'server/entry-server.js',
   serverImportsCompiler,
   viteManifest: clientManifest,
@@ -80,5 +102,17 @@ const manifest = {
 };
 
 await writeFile(resolve(project, 'dist/hybrid/hybrid-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+const { renderPage } = await import(`${pathToFileURL(serverEntryPath).href}?build=${Date.now()}`);
+const blogPath = resolve(clientDir, 'blog/market-notes');
+await mkdir(blogPath, { recursive: true });
+const staticBlogHtml = renderPage('/blog/market-notes/', {
+  base: manifest.base,
+  cssxStylesheet: manifest.cssxStylesheet,
+  stylesheets: manifest.stylesheets,
+  entry: manifest.entry,
+  modulePreloads: manifest.modulePreloads,
+});
+await writeFile(join(blogPath, 'index.html'), `${staticBlogHtml}\n`);
 console.info(`Hybrid assets: ${manifest.cssxStylesheet} (${cssxSha256.slice(0, 12)})`);
 console.info(`SSR server bundle: ${manifest.serverEntry}; CSSX compiler imports: ${manifest.serverImportsCompiler}`);
+console.info(`Prerendered pages: ${manifest.prerenderedPages.join(', ')}`);

@@ -25,7 +25,7 @@ const server = createServer(async (request, response) => {
     response.end();
     return;
   }
-  if (!/^\/(?:stocks\/[^/]+|)$/.test(url.pathname)) {
+  if (!/^\/(?:stocks\/[^/]+(?:\/widget)?|dashboard|)$/.test(url.pathname)) {
     response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     response.end('Not found');
     return;

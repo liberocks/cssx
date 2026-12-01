@@ -37,6 +37,7 @@ export async function compileCssxStylesheet(
   }
 
   const candidates: Record<string, string> = Object.create(null) as Record<string, string>;
+  const candidateAliases: Record<string, Set<string>> = Object.create(null) as Record<string, Set<string>>;
   const composites: Record<string, readonly string[]> = Object.create(null) as Record<string, readonly string[]>;
   const atomicClasses = new Set<string>();
   let hasAtomicClassMetadata = true;
@@ -45,6 +46,19 @@ export async function compileCssxStylesheet(
     for (const [candidate, className] of Object.entries(module.candidates)) {
       if (!(candidate in candidates)) {
         candidates[candidate] = className;
+      } else if (candidates[candidate] !== className) {
+        const primaryClasses = candidates[candidate]!.split(/\s+/).filter(Boolean);
+        const moduleClasses = className.split(/\s+/).filter(Boolean);
+        if (primaryClasses.length !== moduleClasses.length) {
+          throw new Error(`CSSX candidate class collision for "${candidate}".`);
+        }
+        for (let index = 0; index < primaryClasses.length; index++) {
+          const primaryClass = primaryClasses[index]!;
+          const moduleClass = moduleClasses[index]!;
+          if (primaryClass !== moduleClass) {
+            (candidateAliases[primaryClass] ??= new Set()).add(moduleClass);
+          }
+        }
       }
       if (module.id && !origins.has(candidate)) {
         const origin = module.origins?.[candidate];
@@ -72,11 +86,15 @@ export async function compileCssxStylesheet(
     return { css };
   }
   const { compileUtilities, createSelectorAliases, serializeCss } = await import('@cssxio/compiler');
+  const selectorAliases: Record<string, readonly string[]> = { ...createSelectorAliases(composites) };
+  for (const [className, aliases] of Object.entries(candidateAliases)) {
+    selectorAliases[className] = [...new Set([...(selectorAliases[className] ?? []), ...aliases])].sort();
+  }
   const compiled = await compileUtilities(
     names,
     (candidate) => candidates[candidate]!,
     theme,
-    createSelectorAliases(composites),
+    selectorAliases,
     hasAtomicClassMetadata ? atomicClasses : undefined,
     { darkMode },
   );

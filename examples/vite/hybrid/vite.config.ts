@@ -1,5 +1,6 @@
 import cssx from '@cssxio/unplugin/vite';
 import react from '@vitejs/plugin-react';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 const isServerBuild = process.env.CSSX_HYBRID_BUILD === 'server';
@@ -18,6 +19,8 @@ export default defineConfig({
     cssx({
       cssFileName: 'assets/cssx.[hash].css',
       naming: 'hash',
+      coordination: 'manifest',
+      manifestPath: resolve(import.meta.dirname, '../dist/hybrid/classnames.json'),
       mode: 'production',
       sourceMap: false,
       theme,

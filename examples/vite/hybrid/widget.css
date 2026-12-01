@@ -1,0 +1,15 @@
+[data-testid='quote-widget-loaded'] {
+  animation: widget-ready 180ms ease-out both;
+}
+
+@keyframes widget-ready {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
