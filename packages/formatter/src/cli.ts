@@ -8,7 +8,7 @@ import { glob } from 'tinyglobby';
 import { formatSource } from './format-source';
 
 const sourcePatterns = '**/*.{js,jsx,ts,tsx,mjs,mjsx,mts,mtsx,cjs,cjsx,cts,ctsx}';
-const defaultIgnored = [
+export const defaultIgnored = [
   '**/.git/**',
   '**/node_modules/**',
   '**/dist/**',
@@ -152,7 +152,7 @@ function parseArguments(arguments_: readonly string[]): CliOptions {
   return { paths, mode, ignorePath, help };
 }
 
-async function readIgnorePatterns(filename: string): Promise<string[]> {
+export async function readIgnorePatterns(filename: string): Promise<string[]> {
   try {
     return (await readFile(filename, 'utf8'))
       .split(/\r?\n/)
@@ -166,7 +166,7 @@ async function readIgnorePatterns(filename: string): Promise<string[]> {
   }
 }
 
-async function resolveFiles(
+export async function resolveFiles(
   inputs: readonly string[],
   cwd: string,
   ignored: readonly string[],

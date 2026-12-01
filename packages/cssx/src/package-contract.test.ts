@@ -127,6 +127,7 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
   it('publishes the formatter CLI and its public API', async () => {
     const manifest = await readManifest('packages/formatter');
     expect(manifest.bin).toEqual({
+      cssx: './dist/agent-cli.js',
       'cssx-format': './dist/cli.js',
       'cssx-migrate': './dist/migrate-cli.js',
     });
@@ -135,6 +136,15 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
     expect(typeof formatter.formatUtilityList).toBe('function');
     const migration = await import('@cssxio/formatter/migrate');
     expect(typeof migration.migrateSource).toBe('function');
+    const cli = await import('@cssxio/formatter/cli');
+    expect(typeof cli.runCssxCli).toBe('function');
+    expect(typeof cli.launchCssxCli).toBe('function');
+    const schema = JSON.parse(
+      await readFile(join(workspaceRoot, 'packages/formatter/schemas/cli-report-v1.schema.json'), 'utf8'),
+    ) as { $id: string; oneOf: readonly { $ref: string }[]; $defs: Record<string, unknown> };
+    expect(schema.$id).toContain('cli-report-v1.schema.json');
+    expect(schema.oneOf.map(({ $ref }) => $ref)).toContain('#/$defs/validateReport');
+    expect(schema.$defs.diagnostic).toBeDefined();
   });
 
   it('type-checks keyed styles and props through the published CSSX declaration', async () => {

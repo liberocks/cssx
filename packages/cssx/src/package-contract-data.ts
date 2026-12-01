@@ -42,6 +42,12 @@ export const publicExports = [
     exports: ['migrateSource'],
   },
   {
+    specifier: '@cssxio/formatter/cli',
+    packageDirectory: 'packages/formatter',
+    exportPath: './cli',
+    exports: ['launchCssxCli', 'runCssxCli'],
+  },
+  {
     specifier: '@cssxio/html',
     packageDirectory: 'packages/html',
     exportPath: '.',

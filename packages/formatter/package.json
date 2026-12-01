@@ -22,14 +22,21 @@
       "types": "./dist/migrate.d.ts",
       "import": "./dist/migrate.js",
       "require": "./dist/migrate.cjs"
+    },
+    "./cli": {
+      "types": "./dist/agent-cli.d.ts",
+      "import": "./dist/agent-cli.js",
+      "require": "./dist/agent-cli.cjs"
     }
   },
   "bin": {
+    "cssx": "./dist/agent-cli.js",
     "cssx-format": "./dist/cli.js",
     "cssx-migrate": "./dist/migrate-cli.js"
   },
   "files": [
     "dist",
+    "schemas",
     "README.md",
     "LICENSE"
   ],

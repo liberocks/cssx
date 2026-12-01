@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/liberocks/cssx/blob/main/packages/formatter/schemas/cli-report-v1.schema.json",
+  "title": "CSSX agent CLI report schema",
+  "description": "Stable JSON reports emitted by the read-only cssx validate, explain, tokens, inspect, and analyze commands.",
+  "oneOf": [
+    { "$ref": "#/$defs/validateReport" },
+    { "$ref": "#/$defs/explainReport" },
+    { "$ref": "#/$defs/tokensReport" },
+    { "$ref": "#/$defs/inspectReport" },
+    { "$ref": "#/$defs/analyzeReport" },
+    { "$ref": "#/$defs/failureReport" }
+  ],
+  "$defs": {
+    "position": {
+      "type": "object",
+      "required": ["line", "column"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 0 },
+        "column": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "range": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/position" },
+        "end": { "$ref": "#/$defs/position" }
+      },
+      "additionalProperties": false
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["code", "severity", "message"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning"] },
+        "message": { "type": "string" },
+        "file": { "type": "string" },
+        "range": { "$ref": "#/$defs/range" },
+        "candidate": { "type": "string" },
+        "suggestion": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "required": ["filesChecked", "candidatesChecked", "errors", "warnings"],
+      "properties": {
+        "filesChecked": { "type": "integer", "minimum": 0 },
+        "candidatesChecked": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "reportBase": {
+      "type": "object",
+      "required": ["schemaVersion", "command"],
+      "properties": { "schemaVersion": { "const": 1 } }
+    },
+    "validateReport": {
+      "allOf": [
+        { "$ref": "#/$defs/reportBase" },
+        {
+          "type": "object",
+          "required": ["command", "files", "diagnostics", "summary"],
+          "properties": {
+            "command": { "const": "validate" },
+            "files": { "type": "array", "items": { "type": "object", "required": ["file", "candidates"], "properties": { "file": { "type": "string" }, "candidates": { "type": "integer", "minimum": 0 } }, "additionalProperties": false } },
+            "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+            "policy": { "type": "object" },
+            "summary": { "$ref": "#/$defs/summary" }
+          }
+        }
+      ]
+    },
+    "explainReport": {
+      "allOf": [
+        { "$ref": "#/$defs/reportBase" },
+        {
+          "type": "object",
+          "required": ["command", "candidate", "declarations", "diagnostics"],
+          "properties": {
+            "command": { "const": "explain" },
+            "candidate": { "type": "string" },
+            "declarations": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
+            "resources": { "type": "object", "required": ["keyframes", "properties"], "properties": { "keyframes": { "type": "array", "items": { "type": "string" } }, "properties": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false },
+            "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+          }
+        }
+      ]
+    },
+    "tokensReport": {
+      "allOf": [
+        { "$ref": "#/$defs/reportBase" },
+        {
+          "type": "object",
+          "required": ["command", "theme", "tokens"],
+          "properties": {
+            "command": { "const": "tokens" },
+            "theme": { "type": "object", "required": ["mode", "prefix"], "properties": { "mode": { "type": "string" }, "prefix": { "type": "string" } }, "additionalProperties": false },
+            "tokens": { "type": "array", "items": { "type": "object", "required": ["name", "value"], "properties": { "name": { "type": "string" }, "value": { "type": "string" } }, "additionalProperties": false } }
+          }
+        }
+      ]
+    },
+    "inspectReport": {
+      "allOf": [
+        { "$ref": "#/$defs/reportBase" },
+        {
+          "type": "object",
+          "required": ["command", "files", "diagnostics", "summary"],
+          "properties": {
+            "command": { "const": "inspect" },
+            "files": { "type": "array", "items": { "type": "object", "required": ["file", "candidates"], "properties": { "file": { "type": "string" }, "candidates": { "type": "array", "items": { "type": "object", "required": ["candidate", "range", "valid"], "properties": { "candidate": { "type": "string" }, "range": { "$ref": "#/$defs/range" }, "valid": { "type": "boolean" }, "declarations": { "type": "array", "items": { "$ref": "#/$defs/declaration" } }, "reason": { "type": "string" } }, "additionalProperties": false } } }, "additionalProperties": false } },
+            "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+            "summary": { "$ref": "#/$defs/summary" }
+          }
+        }
+      ]
+    },
+    "analyzeReport": {
+      "allOf": [
+        { "$ref": "#/$defs/reportBase" },
+        {
+          "type": "object",
+          "required": ["command", "analysis", "diagnostics", "summary"],
+          "properties": {
+            "command": { "const": "analyze" },
+            "analysis": { "type": "object", "required": ["staticCandidates", "uniqueCandidates", "repeatedCandidates", "unsupportedCandidates", "method"], "properties": { "staticCandidates": { "type": "integer", "minimum": 0 }, "uniqueCandidates": { "type": "integer", "minimum": 0 }, "repeatedCandidates": { "type": "array", "items": { "type": "object", "required": ["candidate", "occurrences"], "properties": { "candidate": { "type": "string" }, "occurrences": { "type": "integer", "minimum": 2 } }, "additionalProperties": false } }, "unsupportedCandidates": { "type": "array", "items": { "type": "string" } }, "method": { "type": "string" } }, "additionalProperties": false },
+            "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+            "summary": { "$ref": "#/$defs/summary" }
+          }
+        }
+      ]
+    },
+    "failureReport": {
+      "type": "object",
+      "required": ["schemaVersion", "diagnostics", "summary"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "command": { "enum": ["validate", "explain", "tokens", "inspect", "analyze"] },
+        "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" }, "minItems": 1 },
+        "summary": { "type": "object", "required": ["errors", "warnings"], "properties": { "errors": { "type": "integer", "minimum": 0 }, "warnings": { "type": "integer", "minimum": 0 } }, "additionalProperties": false }
+      },
+      "additionalProperties": false
+    },
+    "declaration": {
+      "type": "object",
+      "required": ["property", "value"],
+      "properties": { "property": { "type": "string" }, "value": { "type": "string" } },
+      "additionalProperties": false
+    }
+  }
+}
