@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
 import { migrateSource } from '../../src/migrate';
@@ -13,7 +14,7 @@ export function Card() {
     expect(result.changed).toBe(true);
     expect(result.transformed).toBe(1);
     expect(result.diagnostics).toEqual([]);
-    expect(result.code).toContain("import * as cssxMigrate from '@cssxio/cssx';");
+    expect(result.code).toContain('import * as cssxMigrate from "@cssxio/cssx";');
     expect(result.code).toContain('className={cssxMigrate.sx("rounded-lg bg-white p-4")}');
     expect(result.code).toContain('data-testid="card" title="unrelated"');
     expect(result.code).toContain("import React from 'react';");
@@ -120,5 +121,21 @@ export const Button = () => <button className={buttonVariants({ intent: 'primary
     const exportedResult = migrateSource(exported, { filename: 'Button.tsx' });
     expect(exportedResult.code).toBe(exported);
     expect(exportedResult.diagnostics[0]?.code).toBe('CSSX_MIGRATE_CVA');
+  });
+
+  it('migrates the pinned shadcn Button fixture while preserving component props and caller classes', async () => {
+    const source = await readFile(new URL('../fixtures/shadcn-button.before.tsx', import.meta.url), 'utf8');
+    const result = migrateSource(source, { filename: 'shadcn-button.tsx' });
+    const typecheckedOutput = await readFile(new URL('../fixtures/shadcn-button.after.tsx', import.meta.url), 'utf8');
+    expect(result.changed).toBe(true);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.code).toContain('cssxMigrate.variants({ base:');
+    expect(result.code).toContain('cssxMigrate.props(buttonVariants({');
+    expect(result.code).toContain('className: props.className');
+    expect(result.code).toContain("data-testid={props['data-testid']}");
+    expect(result.code).toContain('disabled={props.disabled}');
+    expect(result.code).not.toContain('class-variance-authority');
+    expect(typecheckedOutput).toContain("import * as cssxMigrate from '@cssxio/cssx';");
+    expect(typecheckedOutput).toContain('className: props.className');
   });
 });

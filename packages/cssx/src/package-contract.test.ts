@@ -126,10 +126,15 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
 
   it('publishes the formatter CLI and its public API', async () => {
     const manifest = await readManifest('packages/formatter');
-    expect(manifest.bin).toEqual({ 'cssx-format': './dist/cli.js' });
+    expect(manifest.bin).toEqual({
+      'cssx-format': './dist/cli.js',
+      'cssx-migrate': './dist/migrate-cli.js',
+    });
     const formatter = await import('@cssxio/formatter');
     expect(typeof formatter.formatSource).toBe('function');
     expect(typeof formatter.formatUtilityList).toBe('function');
+    const migration = await import('@cssxio/formatter/migrate');
+    expect(typeof migration.migrateSource).toBe('function');
   });
 
   it('type-checks keyed styles and props through the published CSSX declaration', async () => {

@@ -36,6 +36,12 @@ export const publicExports = [
     exports: ['formatSource', 'formatUtilityList'],
   },
   {
+    specifier: '@cssxio/formatter/migrate',
+    packageDirectory: 'packages/formatter',
+    exportPath: './migrate',
+    exports: ['migrateSource'],
+  },
+  {
     specifier: '@cssxio/html',
     packageDirectory: 'packages/html',
     exportPath: '.',

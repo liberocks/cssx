@@ -78,6 +78,45 @@ The formatter uses the same class registry as the compiler. See the main
 [CSSX Utility Support reference](https://github.com/liberocks/cssx#utility-support)
 for the complete list of supported utility families and exact classes.
 
+## Tailwind migration assistant
+
+The same package includes an optional AST-aware migrator for explicit source
+paths. It defaults to a read-only diff; only `--write` changes files. It does
+not scan a project unless you explicitly name that directory.
+
+```sh
+pnpm exec cssx-migrate --from tailwind --dry-run src/components
+pnpm exec cssx-migrate --from tailwind --write src/components/Button.tsx
+pnpm exec cssx-migrate --from tailwind --report json src/components
+```
+
+The migrator supports static JSX `className` strings, literal branches in
+conditionals and arrays, static arguments and object maps from imported
+`clsx`/`classnames`, and local CVA recipes with a static base/config that are
+used only as JSX `className` values. It converts those values to `sx()` or
+`variants()` plus `props()`. CVA recipe definitions are converted only when
+their `variants`, `defaultVariants`, and `compoundVariants` data is a static
+object; exported recipes and other uses are reported for a manual port.
+
+`data-*`, `aria-*`, test selectors, component props, comments, unrelated
+strings, and caller classes remain source text. A literal external class stays
+in the string passed to `sx()` and remains a pass-through class. Runtime
+templates, unknown helpers (including `cn` wrappers), spread arguments, and
+ambiguous values are left unchanged and reported with a line, column, and
+follow-up suggestion. The tool does not execute Tailwind plugins, merge
+arbitrary classes like `tailwind-merge`, inspect a project globally, or rewrite
+component behavior.
+
+The library API is available from `@cssxio/formatter/migrate`:
+
+```ts
+import { migrateSource } from '@cssxio/formatter/migrate';
+
+const result = migrateSource(source, { filename: 'src/Button.tsx' });
+// result.code is a proposed edit; write it only after an explicit user choice.
+// result.diagnostics contains source ranges and manual follow-up guidance.
+```
+
 ## Performance
 
 Run a cold full-project check with:

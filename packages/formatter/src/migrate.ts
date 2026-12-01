@@ -37,6 +37,10 @@ const ignoredKeys = new Set(['type', 'start', 'end', 'loc', 'raw', 'comments', '
  * Unknown helpers and computed class values remain byte-for-byte unchanged with a location diagnostic.
  */
 export function migrateSource(source: string, options: MigrationOptions = {}): MigrationResult {
+  return migrateSourceWithParser(source, options, parseSync);
+}
+
+function migrateSourceWithParser(source: string, options: MigrationOptions, parser: typeof parseSync): MigrationResult {
   const filename = options.filename ?? 'input.tsx';
   const extension = filename.slice(filename.lastIndexOf('.')).toLowerCase();
   if (!supportedExtensions.has(extension)) {
@@ -45,7 +49,7 @@ export function migrateSource(source: string, options: MigrationOptions = {}): M
 
   let program: Node;
   try {
-    const parsed = parseSync(filename, source, { sourceType: 'module' });
+    const parsed = parser(filename, source, { sourceType: 'module' });
     if (parsed.errors.length > 0) {
       return {
         code: source,
@@ -186,16 +190,10 @@ export function migrateSource(source: string, options: MigrationOptions = {}): M
     ),
   );
 
+  let code = applyEdits(source, edits);
   if (needsCssx) {
-    const insertion = source.length;
-    edits.push({
-      start: insertion,
-      end: insertion,
-      text: `${insertion > 0 && source[insertion - 1] !== '\n' ? '\n' : ''}import * as ${localName} from '${importSource}';\n`,
-    });
+    code = insertCssxImport(code, filename, importSource, localName);
   }
-
-  const code = applyEdits(source, edits);
   return { code, changed: code !== source, transformed, diagnostics };
 }
 
@@ -228,7 +226,7 @@ function analyzeCvaRecipes(
     const validBase = !base || isStaticString(base);
     const validConfig =
       !config || (config.type === 'ObjectExpression' && arrayNodes(config.properties).every(isSupportedCvaProperty));
-    const uses = recipeUses(program, name, node);
+    const uses = recipeUses(program, name);
     const exported =
       ancestors.at(-1)?.type === 'VariableDeclaration' &&
       (ancestors.at(-2)?.type === 'ExportNamedDeclaration' || ancestors.at(-2)?.type === 'ExportDefaultDeclaration');
@@ -276,7 +274,7 @@ interface RecipeUse {
   readonly supported: boolean;
 }
 
-function recipeUses(program: Node, name: string, declaration: Node): RecipeUse[] {
+function recipeUses(program: Node, name: string): RecipeUse[] {
   const uses: RecipeUse[] = [];
   walk(program, [], (node, ancestors) => {
     if (node.type !== 'Identifier' || identifier(node) !== name || ancestors.at(-1)?.type === 'VariableDeclarator') {
@@ -292,9 +290,6 @@ function recipeUses(program: Node, name: string, declaration: Node): RecipeUse[]
           attribute?.type === 'JSXAttribute' &&
           identifier(attribute.name) === 'className',
       });
-      return;
-    }
-    if (parent?.type === 'VariableDeclarator' && parent.id === node && parent === declaration) {
       return;
     }
     uses.push({ supported: false });
@@ -537,6 +532,50 @@ function importedNamespaceBindings(program: Node, importSource: string): Readonl
   return names;
 }
 
+function insertCssxImport(source: string, filename: string, importSource: string, localName: string): string {
+  const parsed = parseSync(filename, source, { sourceType: 'module' });
+  if (parsed.errors.length > 0) {
+    throw new Error('The migration output could not be reparsed before adding its CSSX import.');
+  }
+  const program = parsed.program as unknown as Node;
+  const insertion = importInsertion(program, source);
+  const prefix = insertion > 0 && source[insertion - 1] !== '\n' ? '\n' : '';
+  return applyEdits(source, [
+    {
+      start: insertion,
+      end: insertion,
+      text: `${prefix}import * as ${localName} from ${JSON.stringify(importSource)};\n`,
+    },
+  ]);
+}
+
+function importInsertion(program: Node, source: string): number {
+  const body = arrayNodes(program.body);
+  const imports = body.filter((node) => node.type === 'ImportDeclaration');
+  if (imports.length > 0) {
+    return imports.at(-1)!.end ?? 0;
+  }
+  let insertion = 0;
+  for (const statement of body) {
+    if (
+      statement.type !== 'ExpressionStatement' ||
+      !isNode(statement.expression) ||
+      !isStaticString(statement.expression)
+    ) {
+      break;
+    }
+    insertion = statement.end ?? insertion;
+  }
+  if (insertion === 0 && source.startsWith('#!')) {
+    const newline = source.indexOf('\n');
+    return newline < 0 ? source.length : newline + 1;
+  }
+  if (insertion === 0 && body.length > 0) {
+    return body[0]!.start ?? 0;
+  }
+  return insertion;
+}
+
 function isAlreadyMigrated(node: Node, namespaces: ReadonlySet<string>): boolean {
   if (node.type === 'CallExpression' && isNode(node.callee) && isCssxMember(node.callee, 'sx', namespaces)) {
     return true;
@@ -689,3 +728,34 @@ function arrayNodes(value: unknown): Node[] {
 function isNode(value: unknown): value is Node {
   return typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
 }
+
+/** Internal parser helpers exposed from source for exhaustive unit coverage. */
+export const migrateInternals = {
+  migrateSourceWithParser,
+  analyzeCvaRecipes,
+  recipeUses,
+  isSupportedCvaProperty,
+  rewriteClassExpression,
+  importedBindings,
+  removeSafeHelperImports,
+  locallyDeclaredNames,
+  collectPatternNames,
+  importedNamespaceBindings,
+  insertCssxImport,
+  importInsertion,
+  isAlreadyMigrated,
+  isCssxMember,
+  uniqueIdentifier,
+  isRecipeCall,
+  isStaticString,
+  isStaticFalse,
+  isStaticNull,
+  propertyName,
+  callName,
+  identifier,
+  diagnostic,
+  applyEdits,
+  walk,
+  arrayNodes,
+  isNode,
+};
