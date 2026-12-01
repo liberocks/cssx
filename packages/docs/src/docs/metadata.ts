@@ -170,6 +170,22 @@ export const docsMetadata: Record<string, DocMetadata> = {
     searchText:
       'cssx-migrate AST codemod from tailwind dry-run default --write explicit paths no project scan diff json report jsx ts tsx static className strings conditional arrays clsx classnames object flags simple cva recipes variants defaultVariants compoundVariants cssx.variants sx props preserve aria data test ids caller classes external styles unknown helpers dynamic templates runtime values report line column follow-up unchanged TypeScript check browser parity CSSX formatter migration assistant.',
   },
+  'utilities/agent-cli': {
+    title: 'Agent and CI CLI',
+    description: 'Run read-only CSSX validation, utility explanations, theme queries, inspection, and deterministic analysis.',
+    section: 'Advanced',
+    order: 26,
+    keywords: ['CLI', 'agent', 'CI', 'JSON diagnostics', 'validate', 'inspect', 'tokens', 'explain', 'policy'],
+    headings: [
+      { depth: 2, slug: 'install-and-run', text: 'Install and run' },
+      { depth: 2, slug: 'project-inputs', text: 'Project inputs' },
+      { depth: 2, slug: 'json-contract', text: 'JSON contract' },
+      { depth: 2, slug: 'command-guarantees', text: 'Command guarantees and limits' },
+      { depth: 2, slug: 'existing-tools', text: 'Existing tools' },
+    ],
+    searchText:
+      'cssx CLI read only agent CI noninteractive validate --json explain candidate tokens theme css inspect source file analyze static candidate frequency. CSSX-018 shared policy evaluator JSON policy theme file importSource. schemaVersion 1 public cli-report-v1.schema.json. one JSON stdout, stable diagnostic code severity file candidate suggestion zero-based range deterministic order. exit 0 pass or policy warning, 1 unsupported utility or source parse error or policy error, 2 usage path config error. only imported sx static strings; aliases namespace shadowing; no ordinary className, dynamic string, execution of bundler JavaScript config. no source edits, CSS generation, repair patch. formatter --check default, write explicit. migration dry run default.',
+  },
   'utilities/containment-rendering': {
     title: 'Containment and rendering',
     description: 'Content visibility, containment, intrinsic sizes, and image rendering.',

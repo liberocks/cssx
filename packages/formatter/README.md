@@ -18,6 +18,68 @@ pnpm exec cssx-format --write .
 pnpm exec oxfmt --write .
 ```
 
+## Agent and CI CLI
+
+The same package also installs a `cssx` command. Its validation and inspection
+commands are read-only and run without prompts, so they can be used from CI or
+by an agent. No bundler configuration is executed.
+
+```sh
+pnpm exec cssx validate --json
+pnpm exec cssx explain 'hover:bg-primary/90' --json
+pnpm exec cssx tokens --json --theme src/theme.css
+pnpm exec cssx inspect src/components/Button.tsx --json --theme src/theme.css
+pnpm exec cssx analyze --json src
+```
+
+`validate` and `analyze` scan the current project when no path is given. They
+scan JavaScript and TypeScript source files and only inspect static strings in
+`sx()` calls imported from `@cssxio/cssx`. Named aliases and namespace imports
+are followed; locally shadowed functions, ordinary `className` values, dynamic
+expressions, and runtime strings are not interpreted as CSSX styles. Use
+`--import-source <specifier>` for a project configured with a different runtime
+specifier. Pass `--theme <file>` with one standalone CSSX theme file and
+`--policy <file>` with a JSON policy document when those project inputs are
+needed. By default, commands use the compiler's built-in theme and no policy.
+The CLI never reads or evaluates JavaScript bundler configuration.
+
+Every `--json` command writes exactly one JSON value to stdout and sends no
+progress or diagnostic text there. Reports use `schemaVersion: 1`; the
+published JSON Schema is
+[`schemas/cli-report-v1.schema.json`](schemas/cli-report-v1.schema.json).
+Files, tokens, candidates, and diagnostics have deterministic ordering.
+Diagnostic ranges use zero-based line and column positions, matching the
+compiler's policy report. Diagnostics include a stable code, severity, message,
+file and source range when available, candidate, and replacement suggestion
+when the shared policy provides one.
+
+Exit codes are stable: `0` means no blocking findings (`warn` policy findings
+are allowed), `1` means a source parse error, unsupported utility, or policy
+error was found, and `2` means usage, file, theme, or policy configuration
+failed. An unsupported utility is a warning because CSSX passes its runtime
+class through without generating CSS; it still makes validation exit `1` so an
+agent or CI job can choose to correct it.
+
+`explain` reports the compiler-resolved declarations and required shared
+resources for one candidate. `tokens` lists the resolved theme variables.
+`inspect` reports candidates and declarations in one file. `analyze` counts
+repeated static candidates and lists unsupported candidates; it is a frequency
+heuristic only and does not claim CSS byte or runtime savings. None of these
+commands edits source or creates a repair patch. An agent repair loop should
+read the diagnostic's file, range, and code; make its separately reviewed
+source change; and rerun validation to confirm the corrected source.
+
+```sh
+pnpm exec cssx validate --json src/components
+# Have the agent review and fix the reported candidate in the named file.
+pnpm exec cssx validate --json src/components
+```
+
+`cssx format` reuses the formatter and defaults to `--check`; pass `--write` to
+explicitly edit source. `cssx migrate` reuses the migrator and defaults to a
+dry-run; pass its explicit `--write` flag to apply a migration. The standalone
+`cssx-format` and `cssx-migrate` commands remain available.
+
 Use `--check` in CI. The command accepts file paths, directories, and glob
 patterns, and defaults to the current directory. It writes by default. Add
 `.cssxformatignore` at the project root to list ignored glob patterns, one per
