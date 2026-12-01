@@ -108,6 +108,14 @@
           "default": "",
           "markdownDescription": "Workspace-relative CSSX theme file. The editor reads this file without executing project JavaScript."
         },
+        "cssxIntelliSense.extensionFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Workspace-relative JSON files containing versioned, data-only CSSX extension manifests. CSSX reads these files without importing or executing JavaScript."
+        },
         "cssxIntelliSense.policy": {
           "type": "object",
           "default": {},

@@ -1,7 +1,13 @@
 import { expect, it, vi } from 'vitest';
 
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
-import { createProjectContextManager, folderKey, isWorkspaceRelative } from './project-context-manager.js';
+import {
+  createProjectContextManager,
+  extensionFilesKey,
+  failureMessage,
+  folderKey,
+  isWorkspaceRelative,
+} from './project-context-manager.js';
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
 import { projectEntries } from './project-resolver.js';
 
@@ -113,6 +119,7 @@ it('loads policy settings per workspace and refreshes the policy snapshot when s
     policy: { rules: { arbitraryColors: 'error' } },
   });
   const manager = createProjectContextManager(setup.editor);
+  manager.start();
   const document = createDocument('/work/store/src/app.ts');
   const first = await manager.resolve(document);
 
@@ -165,6 +172,93 @@ it('reloads only the changed root after its configured theme file changes', asyn
   expect(projectEntries('store-only', after)).toHaveLength(0);
   expect(projectEntries('store-updated', after)).toHaveLength(1);
   expect(projectEntries('store-only', before)).toHaveLength(1);
+  manager.dispose();
+});
+
+it('loads data-only extension manifests, completes their utilities and variants, and watches manifest edits', async () => {
+  const setup = createEditor();
+  const storeRoot = setup.folders[0]!.uri.toString();
+  const manifestPath = '/work/store/cssx-extension.json';
+  setup.configuration.set(storeRoot, { themeFile: 'styles/theme.css', extensionFiles: ['cssx-extension.json'] });
+  setup.files.set(
+    manifestPath,
+    JSON.stringify({
+      schemaVersion: 1,
+      name: '@acme/editor-extension',
+      version: '1.0.0',
+      cssxApi: '^1.0.0',
+      utilities: [{ name: 'editor-only', declarations: [{ property: 'text-transform', value: 'uppercase' }] }],
+      variants: [{ name: 'editor-state', selector: '&[data-state="open"]' }],
+    }),
+  );
+  const manager = createProjectContextManager(setup.editor);
+  manager.start();
+
+  const document = createDocument('/work/store/src/app.ts');
+  const before = await manager.resolve(document);
+  expect(projectEntries('editor-only', before)).toHaveLength(1);
+  expect(projectEntries('editor-state:', before)).toHaveLength(1);
+  expect(setup.watchers.some(({ pattern }) => pattern.pattern === 'cssx-extension.json')).toBe(true);
+
+  setup.files.set(
+    manifestPath,
+    JSON.stringify({
+      schemaVersion: 1,
+      name: '@acme/editor-extension',
+      version: '1.1.0',
+      cssxApi: '^1.0.0',
+      utilities: [{ name: 'editor-updated', declarations: [{ property: 'text-transform', value: 'lowercase' }] }],
+    }),
+  );
+  const extensionWatcher = setup.watchers.find(({ pattern }) => pattern.pattern === 'cssx-extension.json');
+  extensionWatcher?.onChange[1]?.();
+  const after = await manager.resolve(document);
+  expect(projectEntries('editor-only', after)).toHaveLength(0);
+  expect(projectEntries('editor-updated', after)).toHaveLength(1);
+  expect(before.source).toContain('@custom-variant editor-state');
+  manager.dispose();
+});
+
+it('reports malformed extension settings and JSON without evaluating JavaScript', async () => {
+  const setup = createEditor();
+  const root = setup.folders[0]!.uri.toString();
+  const manager = createProjectContextManager(setup.editor);
+  const document = createDocument('/work/store/src/app.ts');
+
+  setup.configuration.set(root, { extensionFiles: 'extension.json' });
+  manager.start();
+  expect((await manager.resolve(document)).error).toContain('extensionFiles must be an array');
+
+  setup.configuration.set(root, { extensionFiles: [42] });
+  expect((await manager.resolve(document)).error).toContain('extensionFiles must be an array');
+  setup.configuration.set(root, { extensionFiles: ['  '] });
+  expect((await manager.resolve(document)).error).toContain('extensionFiles must be an array');
+
+  setup.configuration.set(root, { extensionFiles: ['../outside.json'] });
+  expect((await manager.resolve(document)).error).toContain('workspace-relative paths');
+
+  setup.configuration.set(root, { extensionFiles: ['extension.json'] });
+  setup.files.set('/work/store/extension.json', 'module.exports = { register() {} };');
+  expect((await manager.resolve(document)).error).toContain('not valid JSON');
+
+  setup.configuration.set(root, { extensionFiles: ['throws-extension.json'] });
+  setup.files.set('/work/store/throws-extension.json', '__THROW_STRING__');
+  expect((await manager.resolve(document)).error).toContain('simulated file system failure');
+
+  setup.files.set('/work/store/extension.json', JSON.stringify({ schemaVersion: 1, name: '@acme/missing-fields' }));
+  setup.configuration.set(root, { extensionFiles: ['extension.json'] });
+  manager.invalidate(root);
+  expect((await manager.resolve(document)).error).toContain('must be a non-empty string');
+
+  setup.configuration.set('file:///outside/app.ts', { extensionFiles: ['extension.json'] });
+  const outside = await manager.resolve(createDocument('/outside/app.ts'));
+  expect(outside.error).toContain('require a workspace folder');
+  expect(extensionFilesKey({ self: null })).toBe('{"self":null}');
+  const cycle: Record<string, unknown> = {};
+  cycle.self = cycle;
+  expect(extensionFilesKey(cycle)).toBe('[unserializable extensionFiles]');
+  expect(failureMessage(new Error('compiler failure'))).toBe('compiler failure');
+  expect(failureMessage('host failure')).toBe('host failure');
   manager.dispose();
 });
 
