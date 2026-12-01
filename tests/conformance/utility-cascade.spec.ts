@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 import { createUtilityParityFixture } from '../../benchmarks/scripts/parity-fixture.mjs';
-import { compileStyleRecords, compileUtilities, createSelectorAliases } from '../../packages/compiler/src/index';
+import {
+  compileStyleMaps,
+  compileStyleRecords,
+  compileUtilities,
+  createSelectorAliases,
+  serializeCss,
+} from '../../packages/compiler/src/index';
 import { props } from '../../packages/cssx/src/props';
 
 const candidates = [
@@ -216,4 +222,113 @@ test('preserves CSSX input-order composition where a Tailwind class string follo
   expect(cssxRuntimeSelectedPadding).toEqual(cssxForwardPadding);
   expect(await readPadding('#cssx-reverse')).toEqual(['16px', '16px', '16px', '16px']);
   expect(await readPadding('#tailwind-reverse')).toEqual(tailwindForwardPadding);
+});
+
+test('adaptive shared fragments match atomic and complete-composite references in Chromium', async ({ page }) => {
+  const shared =
+    'flex items-center justify-center bg-red-500 text-slate-700 hover:bg-blue-500 focus:bg-green-500 dark:text-white sm:text-lg group-hover:underline';
+  const styleMaps = {
+    routeA: {
+      first: `${shared} p-4 px-2`,
+      repeated: `${shared} p-4 px-2`,
+      reverse: `${shared} px-2 p-4`,
+      override: `${shared} p-4 px-2 p-6`,
+    },
+    routeB: {
+      crossRoute: `${shared} p-4 px-2`,
+    },
+  };
+  const modes = [
+    { name: 'adaptive', budget: 'auto' as const, prefix: 'opt-adaptive-' },
+    { name: 'composite', budget: 0, prefix: 'opt-composite-' },
+    { name: 'atomic', budget: 100, prefix: 'opt-atomic-' },
+  ];
+  const outputs = await Promise.all(
+    modes.map(async (mode) => ({
+      ...mode,
+      result: await compileStyleMaps(styleMaps, {
+        className: { variant: 'serial', prefix: mode.prefix, suffix: '-x' },
+        reusabilityBudget: mode.budget,
+      }),
+    })),
+  );
+  const readStyles = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return Object.fromEntries(
+        [
+          'display',
+          'padding-top',
+          'padding-right',
+          'padding-bottom',
+          'padding-left',
+          'background-color',
+          'color',
+          'font-size',
+          'text-decoration-line',
+        ].map((property) => [property, styles.getPropertyValue(property)]),
+      );
+    });
+  const modeSnapshots = [];
+  for (const { result } of outputs) {
+    const styles = result.styleMaps.routeA!.classNames;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setContent(`
+      <style>html,body{margin:0}</style>
+      <style>${serializeCss(result.rules)}</style>
+      <div class="group">
+        <div id="first" tabindex="0" class="${styles.first}"></div>
+        <div id="reverse" tabindex="0" class="${styles.reverse}"></div>
+        <div id="override" tabindex="0" class="${styles.override}"></div>
+      </div>
+    `);
+
+    const initial = {
+      first: await readStyles('#first'),
+      reverse: await readStyles('#reverse'),
+      override: await readStyles('#override'),
+    };
+    expect(initial.first).toMatchObject({
+      'padding-top': '16px',
+      'padding-right': '8px',
+      'padding-bottom': '16px',
+      'padding-left': '8px',
+    });
+    expect(initial.reverse).toMatchObject({
+      'padding-top': '16px',
+      'padding-right': '16px',
+      'padding-bottom': '16px',
+      'padding-left': '16px',
+    });
+    expect(initial.override).toMatchObject({
+      'padding-top': '24px',
+      'padding-right': '24px',
+      'padding-bottom': '24px',
+      'padding-left': '24px',
+    });
+
+    await page.locator('#first').hover();
+    const hovered = await readStyles('#first');
+    expect(hovered['background-color']).not.toBe(initial.first['background-color']);
+    await page.mouse.move(1000, 900);
+    await page.locator('#first').focus();
+    const focused = await readStyles('#first');
+    expect(focused['background-color']).not.toBe(hovered['background-color']);
+    await page.mouse.move(1000, 900);
+    await page.locator('.group').hover();
+    const groupHovered = await readStyles('#first');
+    expect(groupHovered['text-decoration-line']).toContain('underline');
+    await page.mouse.move(1000, 900);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const dark = await readStyles('#first');
+    expect(dark.color).toBe('rgb(255, 255, 255)');
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const responsive = await readStyles('#first');
+    expect(responsive['font-size']).toBe('18px');
+    modeSnapshots.push({ initial, hovered, focused, groupHovered, dark, responsive });
+  }
+
+  expect(modeSnapshots[1]).toEqual(modeSnapshots[0]);
+  expect(modeSnapshots[2]).toEqual(modeSnapshots[0]);
 });

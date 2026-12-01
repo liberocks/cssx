@@ -36,6 +36,13 @@ the winning atomic classes and disables fragment reuse.
 const result = await compileStyleMap(styles, { reusabilityBudget: 0 });
 ```
 
+The transfer comparison benchmark includes four shared routes and reports CSS,
+HTML, and compiled runtime JavaScript separately, plus initial-route and
+cached all-route totals. Run it with `pnpm benchmark:optimizer small` (or
+`medium` / `large`); its browser parity preflight runs before measurement and
+the machine-readable report and raw assets are saved under ignored
+`/docs/roadmap/`.
+
 ```ts
 const result = await compileStyleMap(
   { card: 'p-5 bg-white' },

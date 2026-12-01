@@ -13,6 +13,7 @@
     "profile:compiler": "pnpm --dir benchmarks profile:compiler",
     "benchmark:dev-hmr": "pnpm --dir packages/compiler build && pnpm --dir packages/babel-plugin build && node benchmarks/scripts/assert-compiler-build.mjs && pnpm test:benchmark-parity && node benchmarks/scripts/dev-hmr.mjs",
     "benchmark:cssx-utilities": "pnpm --dir benchmarks benchmark:cssx-utilities",
+    "benchmark:optimizer": "pnpm --dir benchmarks benchmark:optimizer",
     "benchmark:tailwind-utilities": "pnpm --dir benchmarks benchmark:tailwind-utilities",
     "build:packages": "node scripts/build-packages.mjs",
     "format": "pnpm --config.verify-deps-before-run=false --filter @cssxio/compiler build && pnpm --config.verify-deps-before-run=false --filter @cssxio/formatter build && cssx-format --write . && prettier . --write",
