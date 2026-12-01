@@ -25,8 +25,11 @@ function report(samples, overrides = {}) {
   };
 }
 
+const baselineSamples = [10, 11, 12, 12, 12, 12, 12, 12, 14, 14, 14, 14, 16, 16, 16, 16, 16, 16, 16, 16];
+const lowVarianceSamples = [10, 12, 15, 18, 21, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22];
+
 test('accepts candidate p95 inside three measured baseline MADs', () => {
-  const result = compareBenchmarkReports(report([10, 11, 12, 13, 14, 15, 16]), report([10, 12, 15, 18, 21, 22, 22]));
+  const result = compareBenchmarkReports(report(baselineSamples), report(lowVarianceSamples));
   assert.equal(result.compatible, true);
   assert.equal(result.comparisons[0].baselineP95Ms, 16);
   assert.equal(result.comparisons[0].baselineMadMs, 2);
@@ -35,25 +38,25 @@ test('accepts candidate p95 inside three measured baseline MADs', () => {
 });
 
 test('fails a candidate p95 outside the measured baseline variance envelope', () => {
-  const result = compareBenchmarkReports(report([10, 11, 12, 13, 14, 15, 16]), report([10, 11, 12, 13, 14, 15, 23]));
+  const result = compareBenchmarkReports(report(baselineSamples), report([...Array(18).fill(10), 23, 24]));
   assert.equal(result.compatible, true);
   assert.equal(result.comparisons[0].passed, false);
 });
 
 test('rejects comparisons across lockfiles or machine profiles', () => {
-  const candidate = report([10, 11, 12, 13, 14, 15, 16], {
+  const candidate = report(baselineSamples, {
     source: { pnpmLockSha256: 'different-lock' },
     environment: { ...report([]).environment, cpuModel: 'different CPU' },
   });
-  const result = compareBenchmarkReports(report([10, 11, 12, 13, 14, 15, 16]), candidate);
+  const result = compareBenchmarkReports(report(baselineSamples), candidate);
   assert.equal(result.compatible, false);
   assert.ok(result.issues.some((issue) => issue.includes('lockfile hash')));
   assert.ok(result.issues.some((issue) => issue.includes('machine profile')));
 });
 
 test('rejects reports without parity, matching workloads, or enough samples', () => {
-  const baseline = report([10, 11, 12, 13, 14]);
-  const candidate = report([10, 11, 12, 13, 14], {
+  const baseline = report(baselineSamples);
+  const candidate = report(baselineSamples, {
     parity: { status: 'failed' },
     workload: { sourceModules: 800, warmEdits: 30 },
   });
@@ -61,41 +64,58 @@ test('rejects reports without parity, matching workloads, or enough samples', ()
   assert.equal(result.compatible, false);
   assert.ok(result.issues.some((issue) => issue.includes('same workload')));
   assert.ok(result.issues.some((issue) => issue.includes('parity')));
-  const shortSamples = compareBenchmarkReports(report([10, 11, 12, 13]), report([10, 11, 12, 13]));
-  assert.ok(shortSamples.issues.some((issue) => issue.includes('five raw timing samples')));
+  const shortSamples = compareBenchmarkReports(
+    report(baselineSamples.slice(0, 19)),
+    report(baselineSamples.slice(0, 19)),
+  );
+  assert.ok(shortSamples.issues.some((issue) => issue.includes('20 raw timing samples')));
 });
 
 test('rejects reports with missing provenance or duplicate results', () => {
-  const missingProfile = report([10, 11, 12, 13, 14], {
+  const missingProfile = report(baselineSamples, {
     environment: { node: 'v22.23.4' },
   });
-  const missingProvenance = compareBenchmarkReports(report([10, 11, 12, 13, 14]), missingProfile);
+  const missingProvenance = compareBenchmarkReports(report(baselineSamples), missingProfile);
   assert.equal(missingProvenance.compatible, false);
   assert.ok(missingProvenance.issues.some((issue) => issue.includes('machine profile field')));
 
-  const duplicateResults = report([10, 11, 12, 13, 14], {
-    results: [{ name: 'CSSX scan', samplesMs: [10, 11, 12, 13, 14] }],
+  const duplicateResults = report(baselineSamples, {
+    results: [{ name: 'CSSX scan', samplesMs: baselineSamples }],
   });
-  const duplicate = compareBenchmarkReports(report([10, 11, 12, 13, 14]), duplicateResults);
+  const duplicate = compareBenchmarkReports(report(baselineSamples), duplicateResults);
   assert.equal(duplicate.compatible, true);
   assert.equal(duplicate.comparisons[0].passed, true);
-  const duplicatedBaseline = report([10, 11, 12, 13, 14], {
+  const duplicatedBaseline = report(baselineSamples, {
     results: [
-      { name: 'CSSX scan', samplesMs: [10, 11, 12, 13, 14] },
-      { name: 'CSSX scan', samplesMs: [10, 11, 12, 13, 14] },
+      { name: 'CSSX scan', samplesMs: baselineSamples },
+      { name: 'CSSX scan', samplesMs: baselineSamples },
     ],
   });
-  const duplicateKey = compareBenchmarkReports(duplicatedBaseline, report([10, 11, 12, 13, 14]));
+  const duplicateKey = compareBenchmarkReports(duplicatedBaseline, report(baselineSamples));
   assert.equal(duplicateKey.compatible, false);
   assert.ok(duplicateKey.issues.some((issue) => issue.includes('duplicate result')));
 });
 
 test('rejects missing or malformed reports without throwing', () => {
-  assert.equal(compareBenchmarkReports(null, report([10, 11, 12, 13, 14])).compatible, false);
-  const malformed = report([10, 11, 12, 13, 14], {
+  assert.equal(compareBenchmarkReports(null, report(baselineSamples)).compatible, false);
+  const malformed = report(baselineSamples, {
     results: [{ name: 'CSSX scan', samplesMs: ['not-a-number'] }],
   });
-  const result = compareBenchmarkReports(report([10, 11, 12, 13, 14]), malformed);
+  const result = compareBenchmarkReports(report(baselineSamples), malformed);
   assert.equal(result.compatible, false);
-  assert.ok(result.issues.some((issue) => issue.includes('five raw timing samples')));
+  assert.ok(result.issues.some((issue) => issue.includes('20 raw timing samples')));
+});
+
+test('compares one-row aggregate reports without an explicit result name', () => {
+  const baseline = report(baselineSamples, {
+    suite: 'development-hmr-cached-project-scan',
+    results: [{ workload: report([]).workload, samplesMs: baselineSamples }],
+  });
+  const candidate = report(lowVarianceSamples, {
+    suite: 'development-hmr-cached-project-scan',
+    results: [{ workload: report([]).workload, samplesMs: lowVarianceSamples }],
+  });
+  const result = compareBenchmarkReports(baseline, candidate);
+  assert.equal(result.compatible, true);
+  assert.equal(result.comparisons[0].key.endsWith('/ development-hmr-cached-project-scan'), true);
 });

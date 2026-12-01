@@ -413,7 +413,11 @@ importers:
         specifier: ^0.16.0
         version: link:../compiler
 
-  packages/compiler: {}
+  packages/compiler:
+    dependencies:
+      semver:
+        specifier: 7.8.5
+        version: 7.8.5
 
   packages/compiler-native: {}
 

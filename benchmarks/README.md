@@ -134,17 +134,20 @@ pnpm --dir benchmarks benchmark:tailwind
 
 `benchmark:vite` builds six projects from the same 2,000-style, 200,000-element
 corpus: native CSSX, CSSX's Babel fallback, Tailwind, styled-components, StyleX,
-and Effect UI. The Effect UI project uses CSSX in its HTML host and includes the
-host runtime in its build output. To make the CSSX native row use Rust, build the
-addon and set `CSSX_NATIVE_COMPILER_PATH` to its platform binary before running
-the suite.
+and Effect UI. It performs one untimed warm build followed by 20 measured builds
+per project; p95 is computed from all 20 raw samples. The measurement count is
+stored in the workload metadata, so the report comparator rejects reports that
+use a different sampling protocol. The Effect UI project uses CSSX in its HTML
+host and includes the host runtime in its build output. To make the CSSX native
+row use Rust, build the addon and set `CSSX_NATIVE_COMPILER_PATH` to its platform
+binary before running the suite.
 
-On the reference macOS arm64 machine, the warmed build medians were 231 ms for
-native CSSX, 800 ms for the Babel fallback, and 247 ms for Tailwind. Native
-CSSX was about 3.5 times faster than its fallback and 6.5% faster than Tailwind
-in this corpus. Native CSSX delivered 98,652 B gzip across initial-route assets;
-Tailwind delivered 107,334 B. These are local fixture results, not a general
-framework ranking.
+An earlier five-sample report from the reference macOS arm64 machine measured
+231 ms for native CSSX, 800 ms for the Babel fallback, and 247 ms for Tailwind.
+Native CSSX was about 3.5 times faster than its fallback and 6.5% faster than
+Tailwind in that run. Native CSSX delivered 98,652 B gzip across initial-route
+assets; Tailwind delivered 107,334 B. These are historical local fixture
+results, not a general framework ranking or the current 20-sample protocol.
 
 ```sh
 pnpm --dir benchmarks benchmark:vite
@@ -201,7 +204,7 @@ pnpm benchmark:compare \
 For valid comparison, both reports must have the same suite, workload, lockfile
 hash, package/browser versions, operating system, architecture, CPU model and
 count, Node version, and pnpm version. The reports must include successful
-browser parity evidence and have at least five finite, non-negative raw timing
+browser parity evidence and have at least 20 finite, non-negative raw timing
 samples for every corresponding result. A mismatch is an invalid comparison,
 not a pass. In particular, do not compare CI timings with a laptop report or
 compare different Node, pnpm, browser, dependency-lock, or workload versions.

@@ -11,6 +11,7 @@ const COMPARED_ENVIRONMENT_FIELDS = [
   'node',
   'pnpm',
 ];
+const MINIMUM_TIMING_SAMPLES = 20;
 
 /** Compares same-suite benchmark reports using the baseline's measured timing spread. */
 export function compareBenchmarkReports(baseline, candidate) {
@@ -29,8 +30,8 @@ export function compareBenchmarkReports(baseline, candidate) {
     }
     const baselineSamples = timingSamples(baselineResult);
     const candidateSamples = timingSamples(candidateResult);
-    if (baselineSamples.length < 5 || candidateSamples.length < 5) {
-      issues.push(`Result "${key}" needs at least five raw timing samples in both reports.`);
+    if (baselineSamples.length < MINIMUM_TIMING_SAMPLES || candidateSamples.length < MINIMUM_TIMING_SAMPLES) {
+      issues.push(`Result "${key}" needs at least ${MINIMUM_TIMING_SAMPLES} raw timing samples in both reports.`);
       continue;
     }
 
@@ -141,7 +142,8 @@ function indexResults(report, issues, label) {
 function resultKey(report, result) {
   const workload = result.workload ?? report.workload;
   const workloadName = typeof workload === 'string' ? workload : (workload?.variant ?? stableJson(workload));
-  const name = result.framework ?? result.name ?? result.strategy;
+  const name =
+    result.framework ?? result.name ?? result.strategy ?? (report.results.length === 1 ? report.suite : null);
   if (!name) throw new Error('Each benchmark result must have a framework, name, or strategy field.');
   return `${workloadName} / ${name}`;
 }

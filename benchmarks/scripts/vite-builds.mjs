@@ -19,7 +19,7 @@ const projects = [
   { name: 'styled-components', directory: 'styled-components' },
   { name: 'StyleX', directory: 'stylex' },
 ];
-const measuredBuilds = 5;
+const measuredBuilds = 20;
 const runId = process.env.CSSX_BENCHMARK_RUN_ID ?? createBenchmarkRunId();
 process.env.CSSX_BENCHMARK_RUN_ID = runId;
 
@@ -72,7 +72,7 @@ console.log(
 const reportPath = await writeBenchmarkReport({
   runId,
   suite: 'vite-initial-route-build',
-  workload: { componentCount: 2_000, componentCopies: 100 },
+  workload: { componentCount: 2_000, componentCopies: 100, measuredBuilds },
   results,
 });
 console.log(`Machine-readable Vite benchmark report: ${reportPath}`);
