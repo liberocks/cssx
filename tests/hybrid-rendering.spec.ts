@@ -19,6 +19,14 @@ test.describe('Vite hybrid SSR deployment fixture', () => {
     const cssResponse = await page.request.get(cssxHref!);
     expect(cssResponse.ok()).toBe(true);
     const cssText = await cssResponse.text();
+    const scrollAreaMatch = serverHtml.match(/<div\b[^>]*data-testid="custom-utility-scroll-area"[^>]*class="([^"]+)"/);
+    expect(scrollAreaMatch).toBeTruthy();
+    const scrollAreaClasses = scrollAreaMatch![1]!.split(/\s+/);
+    expect(
+      scrollAreaClasses.some((className) => cssText.includes(`.${className}::-webkit-scrollbar{display:none}`)),
+    ).toBe(true);
+    expect(scrollAreaClasses.some((className) => cssText.includes(`.${className}{scrollbar-width:none;`))).toBe(true);
+    expect(cssText).toContain('scrollbar-color:var(--color-brand) transparent');
     const serverClassMatch = serverHtml.match(/<main\b[^>]*\bclass="([^"]+)"/);
     expect(serverClassMatch).toBeTruthy();
     for (const className of serverClassMatch![1].split(/\s+/)) expect(cssText).toContain(`.${className}`);
@@ -33,6 +41,7 @@ test.describe('Vite hybrid SSR deployment fixture', () => {
       await noScriptPage.goto('/stocks/ACME');
       await expect(noScriptPage.getByRole('heading', { name: 'ACME stock detail' })).toBeVisible();
       await expect(noScriptPage.locator('dl dd').first()).toHaveText('$184.20');
+      await expect(noScriptPage.getByTestId('custom-utility-scroll-area')).toHaveCSS('scrollbar-width', 'none');
       const background = await noScriptPage
         .locator('main')
         .evaluate((element) => getComputedStyle(element).backgroundColor);

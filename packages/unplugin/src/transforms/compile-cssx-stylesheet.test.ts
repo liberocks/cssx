@@ -71,6 +71,22 @@ describe('compileCssxStylesheet', () => {
     expect(stylesheet.css).toMatch(/\.edge-one,\.edge-three,\.edge-two\{border-right-width:/);
   });
 
+  it('orders project-defined utilities after built-ins inside the configured CSS layer', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [{ id: '/app.tsx', candidates: { 'p-4': 'spacing', 'scrollbar-hidden': 'scrollbar' } }],
+      '@utility scrollbar-hidden { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }',
+      'app',
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toMatch(/^@layer app\{/);
+    expect(stylesheet.css.indexOf('.spacing{')).toBeLessThan(stylesheet.css.indexOf('.scrollbar{'));
+    expect(stylesheet.css).toContain('.scrollbar{scrollbar-width:none;}');
+    expect(stylesheet.css).toContain('.scrollbar::-webkit-scrollbar{display:none;}');
+  });
+
   it('uses composite metadata when scoped class lists have different atom counts for one utility', async () => {
     const stylesheet = await compileCssxStylesheet(
       [

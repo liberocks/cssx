@@ -172,7 +172,29 @@ export default {
 };
 ```
 
-The adapter package has an entrypoint for each supported build tool. Use `importSource` for a custom runtime module. Use `cssFileName` for the CSS file name. Use `layer` to wrap the generated CSS in a CSS layer. Use either `theme` or `themeFile` for CSSX `@theme` input. The CSS file name must be a relative `.css` path. It can include `[hash]`.
+The adapter package has an entrypoint for each supported build tool. Use `importSource` for a custom runtime module. Use `cssFileName` for the CSS file name. Use `layer` to wrap the generated CSS in a CSS layer. Use either `theme` or `themeFile` for CSSX `@theme` and project-defined static `@utility` blocks. `themeFile` is read and watched as the CSS extension file; CSSX does not process CSS `@import`. The CSS file name must be a relative `.css` path. It can include `[hash]`.
+
+### Project-defined static utilities
+
+Define a named CSS utility in the configured theme source and use it from an
+explicit CSSX expression such as `sx('scrollbar-hidden')`:
+
+```css
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+```
+
+CSSX supports lowercase static names, declarations, one level of nested `&`
+selectors, and the existing variants. Functional names such as `icon-*`,
+selector lists, nested at-rules, deeper nesting, and CSS `@import` are not
+supported. The parser treats CSS as data and never executes JavaScript
+configuration. See the [compiler README](packages/compiler/README.md#project-defined-static-utilities)
+for the full contract, precedence, theme token behavior, and limitations.
 
 Keep the stylesheet link required by your adapter. Do not add generated CSSX stylesheets to source control.
 

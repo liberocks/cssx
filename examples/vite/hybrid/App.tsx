@@ -149,6 +149,13 @@ export function App({ pathname }: AppProps) {
             Public market data is rendered on the server, styled from a prebuilt CSSX asset, and hydrated in the
             browser.
           </p>
+          <div
+            data-testid="custom-utility-scroll-area"
+            className={sx('scrollbar-hidden overflow-auto max-h-24')}
+            aria-label="Scrollable custom utility fixture"
+          >
+            <div className={sx('h-48')}>This area uses a project-defined scrollbar-hidden utility.</div>
+          </div>
           <dl aria-label={`${symbol} market data`} {...props(styles.panel)}>
             <div {...props(styles.metric)}>
               <dt {...props(styles.label)}>Last price</dt>

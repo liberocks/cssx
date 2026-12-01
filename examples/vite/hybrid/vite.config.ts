@@ -5,12 +5,6 @@ import { defineConfig } from 'vite';
 
 const isServerBuild = process.env.CSSX_HYBRID_BUILD === 'server';
 
-const theme = `
-@theme reference {
-  --color-brand: #67e8f9;
-}
-`;
-
 export default defineConfig({
   base: 'http://127.0.0.1:4320/',
   configFile: false,
@@ -23,7 +17,7 @@ export default defineConfig({
       manifestPath: resolve(import.meta.dirname, '../dist/hybrid/classnames.json'),
       mode: 'production',
       sourceMap: false,
-      theme,
+      themeFile: resolve(import.meta.dirname, 'utility-theme.css'),
     }),
     react(),
   ],

@@ -1,0 +1,12 @@
+@theme reference {
+  --color-brand: #67e8f9;
+}
+
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+  scrollbar-color: var(--color-brand) transparent;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
