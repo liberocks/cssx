@@ -197,17 +197,22 @@ files under `/docs/roadmap`:
 ```sh
 pnpm benchmark:vite
 pnpm benchmark:compare \
-  docs/roadmap/benchmark-results-<baseline-run-id>.json \
-  docs/roadmap/benchmark-results-<candidate-run-id>.json
+  docs/roadmap/benchmark-results-<baseline-run-1>.json,docs/roadmap/benchmark-results-<baseline-run-2>.json \
+  docs/roadmap/benchmark-results-<candidate-run-1>.json,docs/roadmap/benchmark-results-<candidate-run-2>.json
 ```
 
 For valid comparison, both reports must have the same suite, workload, lockfile
 hash, package/browser versions, operating system, architecture, CPU model and
 count, Node version, and pnpm version. The reports must include successful
 browser parity evidence and have at least 20 finite, non-negative raw timing
-samples for every corresponding result. A mismatch is an invalid comparison,
-not a pass. In particular, do not compare CI timings with a laptop report or
-compare different Node, pnpm, browser, dependency-lock, or workload versions.
+samples for every corresponding result. Within each comma-separated group, all
+reports must come from the same source commit and have distinct run IDs. The
+comparator pools each result's raw samples across the reports in that group.
+Use at least two independent runs per revision for a release decision; a single
+run remains useful for an exploratory check. A mismatch is an invalid
+comparison, not a pass. In particular, do not compare CI timings with a laptop
+report or compare different Node, pnpm, browser, dependency-lock, or workload
+versions.
 
 For each matching result, the comparator calculates the baseline median, the
 nearest-rank p95, and median absolute deviation (MAD) from the raw baseline
@@ -220,6 +225,7 @@ raw assets when explaining a change. A timing pass is evidence for that one
 workload/profile only, never a general CSSX-versus-framework ranking.
 
 For release evidence, run and retain the task-specific parity/conformance
-checks, `pnpm test:hmr`, and both benchmark commands. Record the report paths,
+checks, `pnpm test:hmr`, and both benchmark commands. Compare at least two
+reports per revision for each suite. Record the report paths,
 revision SHAs, machine profile, exact package/browser versions, and comparator
 output in the local task handoff. Keep lab measurements explicitly labeled.

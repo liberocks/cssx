@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { compareBenchmarkReports } from './compare-reports.mjs';
+import { compareBenchmarkReportGroups, compareBenchmarkReports } from './compare-reports.mjs';
 
 function report(samples, overrides = {}) {
   return {
     schemaVersion: 1,
     suite: 'development-hmr-cached-project-scan',
-    source: { pnpmLockSha256: 'same-lock' },
+    runId: 'test-run',
+    source: { gitCommit: 'test-commit', pnpmLockSha256: 'same-lock' },
     environment: {
       platform: 'darwin',
       architecture: 'arm64',
@@ -118,4 +119,31 @@ test('compares one-row aggregate reports without an explicit result name', () =>
   const result = compareBenchmarkReports(baseline, candidate);
   assert.equal(result.compatible, true);
   assert.equal(result.comparisons[0].key.endsWith('/ development-hmr-cached-project-scan'), true);
+});
+
+test('pools repeated reports only when each group has one commit and unique run IDs', () => {
+  const before = [
+    report(baselineSamples, { runId: 'before-1', source: { gitCommit: 'before-sha', pnpmLockSha256: 'same-lock' } }),
+    report(baselineSamples, { runId: 'before-2', source: { gitCommit: 'before-sha', pnpmLockSha256: 'same-lock' } }),
+  ];
+  const after = [
+    report(lowVarianceSamples, { runId: 'after-1', source: { gitCommit: 'after-sha', pnpmLockSha256: 'same-lock' } }),
+    report(lowVarianceSamples, { runId: 'after-2', source: { gitCommit: 'after-sha', pnpmLockSha256: 'same-lock' } }),
+  ];
+  const result = compareBenchmarkReportGroups(before, after);
+  assert.equal(result.compatible, true);
+  assert.equal(result.comparisons[0].baselineSampleCount, 40);
+  assert.equal(result.comparisons[0].candidateSampleCount, 40);
+  assert.equal(result.comparisons[0].passed, true);
+
+  const mixedCommit = compareBenchmarkReportGroups(
+    [before[0], { ...before[1], source: { ...before[1].source, gitCommit: 'unexpected-sha' } }],
+    after,
+  );
+  assert.equal(mixedCommit.compatible, false);
+  assert.ok(mixedCommit.issues.some((issue) => issue.includes('same source commit')));
+
+  const duplicateRun = compareBenchmarkReportGroups([before[0], before[0]], after);
+  assert.equal(duplicateRun.compatible, false);
+  assert.ok(duplicateRun.issues.some((issue) => issue.includes('runId') && issue.includes('duplicated')));
 });

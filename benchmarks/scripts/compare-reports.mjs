@@ -51,6 +51,8 @@ export function compareBenchmarkReports(baseline, candidate) {
       baselineP95Ms: baselineP95,
       candidateP95Ms: candidateP95,
       baselineMadMs: medianAbsoluteDeviation,
+      baselineSampleCount: baselineSamples.length,
+      candidateSampleCount: candidateSamples.length,
       allowedP95Ms: allowedP95,
       passed: candidateP95 <= allowedP95,
     });
@@ -61,13 +63,20 @@ export function compareBenchmarkReports(baseline, candidate) {
   return { compatible: issues.length === 0, issues, comparisons };
 }
 
-/** Reads JSON reports and compares their suite, lockfile, versions, machine, and workload. */
+/** Combines repeated same-revision reports, then compares their pooled timing samples. */
+export function compareBenchmarkReportGroups(baselineReports, candidateReports) {
+  const baseline = combineReportGroup(baselineReports, 'baseline');
+  const candidate = combineReportGroup(candidateReports, 'candidate');
+  const issues = [...baseline.issues, ...candidate.issues];
+  if (issues.length > 0) return { compatible: false, issues, comparisons: [] };
+  return compareBenchmarkReports(baseline.report, candidate.report);
+}
+
+/** Reads one or more JSON reports per revision and compares their suite, lockfile, versions, machine, and workload. */
 export async function compareBenchmarkReportFiles(baselinePath, candidatePath) {
-  const [baselineText, candidateText] = await Promise.all([
-    readFile(baselinePath, 'utf8'),
-    readFile(candidatePath, 'utf8'),
-  ]);
-  return compareBenchmarkReports(JSON.parse(baselineText), JSON.parse(candidateText));
+  const baselineReports = await readReportGroup(reportPaths(baselinePath));
+  const candidateReports = await readReportGroup(reportPaths(candidatePath));
+  return compareBenchmarkReportGroups(baselineReports, candidateReports);
 }
 
 function validateComparableReports(baseline, candidate) {
@@ -98,6 +107,7 @@ function validateComparableReports(baseline, candidate) {
       issues.push(`Reports must use the same machine profile (${field} differs).`);
     }
   }
+  if (!baseline.runId || !candidate.runId) issues.push('Both reports must include a runId.');
   if (
     baseline.parity?.status !== 'passed' ||
     candidate.parity?.status !== 'passed' ||
@@ -139,6 +149,82 @@ function indexResults(report, issues, label) {
   return results;
 }
 
+function combineReportGroup(reports, label) {
+  if (!Array.isArray(reports) || reports.length === 0) {
+    return { issues: [`Provide at least one ${label} report.`] };
+  }
+
+  const first = reports[0];
+  if (!first || typeof first !== 'object') return { issues: [`The ${label} report must be a report object.`] };
+  const issues = validateComparableReports(first, first);
+  const firstResults = indexResults(first, issues, label);
+  const pooledSamples = new Map([...firstResults.keys()].map((key) => [key, []]));
+  const runIds = new Set();
+
+  for (const [index, report] of reports.entries()) {
+    if (!report || typeof report !== 'object') {
+      issues.push(`${label} report ${index + 1} must be a report object.`);
+      continue;
+    }
+    if (index > 0) {
+      issues.push(...validateComparableReports(first, report).map((issue) => `${label} reports: ${issue}`));
+    }
+    if (!report.runId) {
+      issues.push(`${label} report ${index + 1} must include a runId.`);
+    } else if (runIds.has(report.runId)) {
+      issues.push(`${label} report runId "${report.runId}" is duplicated.`);
+    } else {
+      runIds.add(report.runId);
+    }
+    if (!report.source?.gitCommit || report.source.gitCommit !== first.source?.gitCommit) {
+      issues.push(`${label} reports must come from the same source commit.`);
+    }
+
+    const results = index === 0 ? firstResults : indexResults(report, issues, label);
+    for (const key of firstResults.keys()) {
+      const result = results.get(key);
+      if (!result) {
+        issues.push(`${label} report ${index + 1} is missing result "${key}".`);
+        continue;
+      }
+      const samples = timingSamples(result);
+      if (samples.length < MINIMUM_TIMING_SAMPLES) {
+        issues.push(
+          `${label} report ${index + 1} result "${key}" needs at least ${MINIMUM_TIMING_SAMPLES} finite raw timing samples.`,
+        );
+        continue;
+      }
+      pooledSamples.get(key).push(...samples);
+    }
+    for (const key of results.keys()) {
+      if (!firstResults.has(key)) issues.push(`${label} report ${index + 1} has unexpected result "${key}".`);
+    }
+  }
+
+  if (issues.length > 0) return { issues };
+  return {
+    issues,
+    report: {
+      ...first,
+      results: [...firstResults].map(([key, result]) => ({ ...result, samplesMs: pooledSamples.get(key) })),
+    },
+  };
+}
+
+function reportPaths(paths) {
+  const values = Array.isArray(paths) ? paths : [paths];
+  return values.flatMap((value) =>
+    String(value)
+      .split(',')
+      .map((path) => path.trim())
+      .filter(Boolean),
+  );
+}
+
+async function readReportGroup(paths) {
+  return Promise.all(paths.map(async (path) => JSON.parse(await readFile(path, 'utf8'))));
+}
+
 function resultKey(report, result) {
   const workload = result.workload ?? report.workload;
   const workloadName = typeof workload === 'string' ? workload : (workload?.variant ?? stableJson(workload));
@@ -173,7 +259,9 @@ function stableJson(value) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const [baselinePath, candidatePath] = process.argv.slice(2);
   if (!baselinePath || !candidatePath) {
-    throw new Error('Usage: node scripts/compare-reports.mjs <baseline-report.json> <candidate-report.json>');
+    throw new Error(
+      'Usage: node scripts/compare-reports.mjs <baseline.json[,baseline-2.json,...]> <candidate.json[,candidate-2.json,...]>',
+    );
   }
   const result = await compareBenchmarkReportFiles(baselinePath, candidatePath);
   for (const issue of result.issues) console.error(`Cannot compare: ${issue}`);
@@ -181,7 +269,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     console.log(
       `${comparison.passed ? 'PASS' : 'FAIL'} ${comparison.key}: baseline p95 ${comparison.baselineP95Ms.toFixed(3)} ms; ` +
         `candidate p95 ${comparison.candidateP95Ms.toFixed(3)} ms; allowed ${comparison.allowedP95Ms.toFixed(3)} ms ` +
-        `(baseline MAD ${comparison.baselineMadMs.toFixed(3)} ms).`,
+        `(baseline MAD ${comparison.baselineMadMs.toFixed(3)} ms; ${comparison.baselineSampleCount} baseline and ` +
+        `${comparison.candidateSampleCount} candidate samples).`,
     );
   }
   if (!result.compatible || result.comparisons.some((comparison) => !comparison.passed)) process.exitCode = 1;

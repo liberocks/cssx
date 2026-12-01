@@ -20,10 +20,13 @@ candidate commit and verify all of the following:
    hydration, navigation, and route CSS links.
 3. Performance reports identify their source revision, lockfile hash, package
    and browser versions, operating system, CPU model/count, Node, pnpm, and
-   workload. Compare a report only with the same suite and workload on the same
-   profile. The benchmark report comparator uses the baseline p95 plus three
-   measured median absolute deviations as its timing budget. Keep the candidate
-   report, baseline report, and comparator output with the local task evidence.
+   workload. Compare reports only within the same suite and workload on the
+   same profile. For a release decision, collect at least two independent
+   reports at the baseline revision and two at the candidate revision; each
+   group must contain unique run IDs from one source commit. The comparator
+   pools raw samples and uses the pooled baseline p95 plus three measured
+   median absolute deviations as its timing budget. Keep all candidate and
+   baseline reports and comparator output with the local task evidence.
 4. Review route payload, raw/gzip/Brotli assets, memory, browser behavior, and
    known limitations along with timing. A synthetic 400-module project scan,
    component corpus, or initial-route build does not establish application
