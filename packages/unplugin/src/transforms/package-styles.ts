@@ -235,13 +235,11 @@ async function readJson(fileName: string, label: string): Promise<unknown> {
   if (size > MAX_PACKAGE_STYLE_MANIFEST_BYTES) {
     throw new Error(`CSSX packageStyles: ${label} exceeds the 1 MiB manifest limit.`);
   }
+  const source = await readFile(fileName, 'utf8');
   try {
-    return JSON.parse(await readFile(fileName, 'utf8')) as unknown;
+    return JSON.parse(source) as unknown;
   } catch (error) {
-    if (error instanceof SyntaxError) {
-      throw new Error(`CSSX packageStyles: ${label} is not valid JSON.`, { cause: error });
-    }
-    throw error;
+    throw new Error(`CSSX packageStyles: ${label} is not valid JSON.`, { cause: error });
   }
 }
 

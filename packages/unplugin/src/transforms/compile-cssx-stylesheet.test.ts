@@ -224,6 +224,87 @@ describe('compileCssxStylesheet', () => {
     expect(referenceTheme.css).toContain('.ui-button{color:var(--color-brand);}');
   });
 
+  it('deduplicates byte-identical precompiled artifacts before emitting the stylesheet', async () => {
+    const css = '.ui-button{color:red;}';
+    const stylesheet = await compileCssxStylesheet(
+      [
+        { id: 'package:000000:@fixture/ui@1.0.0', candidates: {}, precompiledCss: css },
+        { id: 'package:000001:@fixture/ui-copy@1.0.0', candidates: {}, precompiledCss: css },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css.match(/\.ui-button\{/g)).toHaveLength(1);
+  });
+
+  it('rejects conflicting package token defaults and generated class signatures', async () => {
+    await expect(
+      compileCssxStylesheet([
+        { id: 'package:000000:@fixture/one@1.0.0', candidates: {}, packageThemeTokens: { '--color-brand': 'blue' } },
+        { id: 'package:000001:@fixture/two@1.0.0', candidates: {}, packageThemeTokens: { '--color-brand': 'red' } },
+      ]),
+    ).rejects.toThrow('conflicting token "--color-brand"');
+
+    await expect(
+      compileCssxStylesheet([
+        {
+          id: 'package:000000:@fixture/one@1.0.0',
+          candidates: {},
+          packageClassSignatures: { 'ui-button': 'a'.repeat(64) },
+        },
+        {
+          id: 'package:000001:@fixture/two@1.0.0',
+          candidates: {},
+          packageClassSignatures: { 'ui-button': 'b'.repeat(64) },
+        },
+      ]),
+    ).rejects.toThrow('generated class collision for ".ui-button"');
+  });
+
+  it('allows package module metadata to reference a class generated in that same module', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: 'package:000000:@fixture/ui@1.0.0',
+          candidates: { 'p-4': 'ui-button' },
+          packageClassSignatures: { 'ui-button': 'a'.repeat(64) },
+          precompiledCss: '.ui-button{padding:1rem;}',
+        },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain('.ui-button{padding:1rem;}');
+  });
+
+  it('rejects package CSS when the consumer uses a prefixed theme', async () => {
+    await expect(
+      compileCssxStylesheet(
+        [
+          {
+            id: 'package:000000:@fixture/ui@1.0.0',
+            candidates: {},
+            packageThemeTokens: { '--color-brand': 'blue' },
+            precompiledCss: '.ui-button{color:var(--color-brand);}',
+          },
+        ],
+        '@theme prefix(app) { --color-brand: tomato; }',
+        undefined,
+        false,
+        undefined,
+        false,
+      ),
+    ).rejects.toThrow('prefixed consumer themes are not supported');
+  });
+
   it('diagnoses package theme tokens missing from the consumer theme', async () => {
     await expect(
       compileCssxStylesheet([

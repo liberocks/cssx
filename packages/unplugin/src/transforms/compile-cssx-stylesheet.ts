@@ -111,9 +111,7 @@ export async function compileCssxStylesheet(
   );
   const compilerTokens = serializeThemeTokens(parsedTheme, compiled.css);
   const allReferencedTokens = serializeThemeTokens(parsedTheme, `${compiled.css}${precompiledCss}`);
-  const compilerResources = compiled.prefixCss.startsWith(compilerTokens)
-    ? compiled.prefixCss.slice(compilerTokens.length)
-    : compiled.prefixCss;
+  const compilerResources = compiled.prefixCss.slice(compilerTokens.length);
   const prefixCss = `${allReferencedTokens}${inlinePackageTokens}${compilerResources}`;
   const compiledUtilityCss = compiled.css.slice(compiled.prefixCss.length);
   const completeUtilityCss = `${prefixCss}${compiledUtilityCss}`;
