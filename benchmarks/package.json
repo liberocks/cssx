@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prebenchmark": "pnpm --dir ../packages/compiler build && pnpm --dir ../packages/babel-plugin build && pnpm --dir ../packages/cssx build && pnpm --dir ../packages/unplugin build && node scripts/assert-compiler-build.mjs && pnpm --dir ../tests test:benchmark-parity",
+    "prebenchmark": "pnpm test:comparison && pnpm --dir ../packages/compiler build && pnpm --dir ../packages/babel-plugin build && pnpm --dir ../packages/cssx build && pnpm --dir ../packages/unplugin build && node scripts/assert-compiler-build.mjs && pnpm --dir ../tests test:benchmark-parity",
     "benchmark": "node benchmark.mjs && node scripts/vite-builds.mjs",
     "prebenchmark:small": "pnpm --dir ../packages/compiler build && pnpm --dir ../packages/babel-plugin build && node scripts/assert-compiler-build.mjs && pnpm --dir ../tests test:benchmark-parity",
     "benchmark:small": "node benchmark.mjs small",
@@ -23,6 +23,8 @@
     "benchmark:tailwind": "node scripts/tailwind.mjs",
     "prebenchmark:tailwind-utilities": "pnpm --dir ../packages/compiler build && node scripts/assert-compiler-build.mjs && pnpm --dir ../tests test:benchmark-parity",
     "benchmark:tailwind-utilities": "node scripts/tailwind.mjs --utilities",
+    "benchmark:compare": "node scripts/compare-reports.mjs",
+    "test:comparison": "node --test scripts/compare-reports.test.mjs",
     "prebenchmark:stylex": "pnpm --dir ../packages/compiler build && pnpm --dir ../packages/babel-plugin build && node scripts/assert-compiler-build.mjs && pnpm --dir ../tests test:benchmark-parity",
     "prebenchmark:styled-components": "pnpm --dir ../packages/compiler build && pnpm --dir ../packages/babel-plugin build && node scripts/assert-compiler-build.mjs && pnpm --dir ../tests test:benchmark-parity",
     "benchmark:stylex": "node scripts/stylex.mjs",

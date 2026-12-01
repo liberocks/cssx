@@ -9,6 +9,7 @@
   "scripts": {
     "build": "pnpm --recursive run build",
     "benchmark": "pnpm --dir benchmarks benchmark",
+    "benchmark:compare": "node benchmarks/scripts/compare-reports.mjs",
     "benchmark:vite": "pnpm --dir benchmarks benchmark:vite",
     "profile:compiler": "pnpm --dir benchmarks profile:compiler",
     "benchmark:dev-hmr": "pnpm --dir packages/compiler build && pnpm --dir packages/babel-plugin build && node benchmarks/scripts/assert-compiler-build.mjs && pnpm test:benchmark-parity && node benchmarks/scripts/dev-hmr.mjs",
