@@ -59,3 +59,21 @@ export type {
 } from './compiler/utilities';
 export type { UtilityConflictRecord } from './utilities/registry/utility-conflict-record';
 export type { DarkMode } from './variants/apply-variants';
+export { evaluateCssxPolicy } from './policy/evaluate-cssx-policy';
+export { assertCssxPolicy, validateCssxPolicy } from './policy/validate-cssx-policy';
+export type {
+  CssxPolicyAllowRule,
+  CssxPolicyCandidate,
+  CssxPolicyDeprecatedRule,
+  CssxPolicyDiagnostic,
+  CssxPolicyException,
+  CssxPolicyLocation,
+  CssxPolicyOptions,
+  CssxPolicyReport,
+  CssxPolicyRuleId,
+  CssxPolicyRuleKey,
+  CssxPolicySeverity,
+  CssxPolicySuppression,
+  EvaluateCssxPolicyOptions,
+} from './policy/policy-types';
+export type { CssxPolicyConfigIssue } from './policy/validate-cssx-policy';
