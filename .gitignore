@@ -22,8 +22,6 @@ benchmarks/*/dist/
 benchmarks/*/src/corpus.tsx
 coverage/
 tests/.tmp/
-.worktrees/
-tasks/
 design/
 /docs/
 .opencode/
