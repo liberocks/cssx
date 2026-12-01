@@ -71,27 +71,32 @@ export async function createParityFixture() {
 }
 
 /** Creates a browser fixture with CSSX and Tailwind rules scoped to separate class names. */
-export async function createUtilityParityFixture(candidates) {
+export async function createUtilityParityFixture(candidates, themeCss = '') {
   const cssxClassNames = new Map(candidates.map((candidate, index) => [candidate, `cssx-parity-${index}`]));
-  const compiledCssx = await compileUtilities(candidates, (candidate) => cssxClassNames.get(candidate) ?? candidate);
+  const compiledCssx = await compileUtilities(
+    candidates,
+    (candidate) => cssxClassNames.get(candidate) ?? candidate,
+    themeCss,
+  );
 
   return {
     cssx: {
       className: candidates.map((candidate) => cssxClassNames.get(candidate) ?? candidate).join(' '),
+      classNames: Object.fromEntries(cssxClassNames),
       css: await bundleCss(compiledCssx.css, benchmarksRoot),
     },
     tailwind: {
       className: candidates.join(' '),
-      css: await bundleCss(await compileTailwindUtilities(candidates), benchmarksRoot),
+      css: await bundleCss(await compileTailwindUtilities(candidates, themeCss), benchmarksRoot),
     },
   };
 }
 
-async function compileTailwindUtilities(candidates) {
+async function compileTailwindUtilities(candidates, themeCss = '') {
   const tailwindTheme = await readFile(tailwindThemePath, 'utf8');
   const tailwindStylesheet = await readFile(tailwindCssPath, 'utf8');
   const tailwindCompiler = await compileTailwind(
-    '@import "tailwindcss/theme.css";\n@import "tailwindcss/utilities.css" source(none);',
+    `@import "tailwindcss/theme.css";\n${themeCss}\n@import "tailwindcss/utilities.css" source(none);`,
     {
       base: dirname(tailwindCssPath),
       loadStylesheet: async (id) => {
