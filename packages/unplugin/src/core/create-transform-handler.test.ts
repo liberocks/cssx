@@ -96,6 +96,34 @@ it('warns during production builds when sx() preserves an unknown utility', asyn
   );
 });
 
+it('sends policy warnings through the build tool diagnostic hook with source coordinates', async () => {
+  const warn = vi.fn();
+  const handler = createTransformHandler({
+    framework: 'rollup',
+    options: { mode: 'production', policy: { rules: { arbitrarySpacing: 'warn' } } },
+    classNameAllocator: createClassNameAllocator(),
+    rollupDataById: new Map(),
+    esbuildDataById: new Map(),
+    cssFileName: 'cssx.css',
+    getEsbuildWorkingDirectory: () => '/project',
+    notifyViteStyles: vi.fn(),
+  });
+
+  await handler.call(
+    { warn },
+    `import { sx } from '@cssxio/cssx';\nexport const className = sx('p-[17px]');`,
+    '/project/src/Card.tsx',
+  );
+
+  expect(warn).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining('CSSX policy cssx/arbitrary-spacing'),
+      id: '/project/src/Card.tsx',
+      loc: { line: 2, column: expect.any(Number) },
+    }),
+  );
+});
+
 it('retains arbitrary CSS in module metadata', async () => {
   const handler = createTransformHandler({
     framework: 'webpack',

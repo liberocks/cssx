@@ -1,3 +1,5 @@
+import { assertCssxPolicy } from '@cssxio/compiler';
+
 import type { CssxPluginOptions } from './options';
 import { validateCssFileName } from './validate-css-file-name';
 
@@ -8,6 +10,7 @@ import { validateCssFileName } from './validate-css-file-name';
  * @returns Nothing.
  */
 export function assertPluginOptions(options: CssxPluginOptions): void {
+  assertCssxPolicy(options.policy);
   if (options.mode !== undefined && options.mode !== 'development' && options.mode !== 'production') {
     throw new Error('CSSX mode must be "development" or "production".');
   }

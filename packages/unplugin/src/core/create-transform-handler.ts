@@ -132,6 +132,10 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
     const compilerOptions = { ...transformOptions };
     delete compilerOptions.coordination;
     delete compilerOptions.manifestPath;
+    const policyTransformOptions = {
+      ...(development ? { compileCss: false } : {}),
+      policyRoot: projectRoot ?? process.cwd(),
+    };
     const transformed =
       !development && options.coordination === 'manifest'
         ? await import('../native/with-class-name-manifest').then(({ withClassNameManifest }) =>
@@ -141,6 +145,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
                 id,
                 { ...compilerOptions, classNameAllocator: allocator },
                 sourceMapFromContext(this, id),
+                policyTransformOptions,
               ),
             ),
           )
@@ -149,7 +154,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
             id,
             transformOptions,
             sourceMapFromContext(this, id),
-            development ? { compileCss: false } : {},
+            policyTransformOptions,
           );
     if (!development) {
       for (const diagnostic of transformed?.diagnostics ?? []) {
@@ -159,6 +164,18 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
           loc: { line: diagnostic.line + 1, column: diagnostic.column },
         });
       }
+    }
+    for (const diagnostic of transformed?.policyReport?.diagnostics ?? []) {
+      if (diagnostic.severity !== 'warning') {
+        continue;
+      }
+      this.warn?.({
+        message: `CSSX policy ${diagnostic.ruleId}: ${diagnostic.message}`,
+        id,
+        ...(diagnostic.location?.line !== undefined
+          ? { loc: { line: diagnostic.location.line + 1, column: diagnostic.location.column ?? 0 } }
+          : {}),
+      });
     }
     const data: ModuleCssxData = {
       id: moduleId(id),

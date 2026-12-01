@@ -1,4 +1,4 @@
-import type { ClassNameOptions, DarkMode, ReusabilityBudget } from '@cssxio/compiler';
+import type { ClassNameOptions, CssxPolicyOptions, DarkMode, ReusabilityBudget } from '@cssxio/compiler';
 
 import type { CssxNextMdxOptions } from '../adapters/next-mdx';
 
@@ -120,4 +120,6 @@ export interface CssxPluginOptions {
   readonly darkMode?: DarkMode;
   /** Adds browser baseline rules before generated utilities. Defaults to `true`. */
   readonly preflight?: boolean;
+  /** Enforces the shared compiler policy during each source transform. Omit to preserve prior behavior. */
+  readonly policy?: CssxPolicyOptions;
 }

@@ -7,6 +7,10 @@ it('rejects incompatible theme options', () => {
 });
 
 it('validates compiler coordination and diagnostic options', () => {
+  expect(() => assertPluginOptions({ policy: { rules: { arbitraryColors: 'error' } } })).not.toThrow();
+  expect(() => assertPluginOptions({ policy: { rules: { arbitraryColors: 'fatal' } } as never })).toThrow(
+    'Invalid CSSX policy',
+  );
   for (const sourceRoots of [[null], ['  ']] as never[]) {
     expect(() => assertPluginOptions({ sourceRoots })).toThrow('sourceRoots');
   }

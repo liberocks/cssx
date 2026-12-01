@@ -1,7 +1,8 @@
 import { transformAsync } from '@babel/core';
 import cssxBabelPlugin from '@cssxio/babel-plugin';
-import { compileUtilities, createSelectorAliases } from '@cssxio/compiler';
+import { compileUtilities, createSelectorAliases, evaluateCssxPolicy, parseTheme } from '@cssxio/compiler';
 import type { ClassNameAllocator } from '@cssxio/compiler';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { compiledCssRule } from '../core/compiled-css-rule';
 import { loadTheme, type CssxPluginOptions } from '../core/options';
@@ -46,7 +47,7 @@ export async function transformBabelCssxModule(
     readonly stableClassNameFileName?: string;
   },
   inputSourceMap?: IncomingSourceMap,
-  transformOptions: { readonly compileCss?: boolean } = {},
+  transformOptions: { readonly compileCss?: boolean; readonly policyRoot?: string } = {},
 ): Promise<TransformResult> {
   const importSource = options.importSource ?? '@cssxio/cssx';
   const theme = await loadTheme(options);
@@ -77,6 +78,36 @@ export async function transformBabelCssxModule(
   const { candidates, origins, composites, compositionCandidates, atomicClasses, cssOnlySignature, diagnostics } =
     metadata.cssx;
   const candidateNames = Object.keys(candidates);
+  const policySource = policySourcePath(sourceId, transformOptions.policyRoot ?? process.cwd());
+  const policyReport = options.policy
+    ? evaluateCssxPolicy({
+        candidates: candidateNames.map((candidate) => {
+          const origin = origins[candidate];
+          return {
+            candidate,
+            location: {
+              ...(policySource ? { source: policySource } : {}),
+              ...(origin ? { line: origin.line, column: origin.column } : {}),
+            },
+          };
+        }),
+        policy: options.policy,
+        theme: parseTheme(theme),
+      })
+    : undefined;
+  const policyErrors = policyReport?.diagnostics.filter(({ severity }) => severity === 'error') ?? [];
+  if (policyErrors.length > 0) {
+    const details = policyErrors
+      .map(({ candidate, location, message, ruleId }) => {
+        const source = location?.source ? `${location.source}:` : '';
+        const coordinates = location?.line !== undefined ? `${location.line + 1}:${(location.column ?? 0) + 1}: ` : '';
+        return `  ${source}${coordinates}${ruleId} "${candidate}": ${message}`;
+      })
+      .join('\n');
+    throw new Error(
+      `CSSX policy rejected ${policyErrors.length} candidate${policyErrors.length === 1 ? '' : 's'}:\n${details}`,
+    );
+  }
   const utilityCss =
     transformOptions.compileCss === false || candidateNames.length === 0
       ? ''
@@ -101,6 +132,19 @@ export async function transformBabelCssxModule(
     origins,
     cssOnlySignature,
     diagnostics,
+    ...(policyReport ? { policyReport } : {}),
     map: transformed.map!,
   };
+}
+
+function policySourcePath(sourceId: string, root: string): string | undefined {
+  if (sourceId.startsWith('\0') || sourceId.startsWith('virtual:')) {
+    return undefined;
+  }
+  const sourcePath = resolve(sourceId);
+  const relativePath = relative(resolve(root), sourcePath);
+  if (!relativePath || relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
+    return undefined;
+  }
+  return relativePath.split(sep).join('/');
 }

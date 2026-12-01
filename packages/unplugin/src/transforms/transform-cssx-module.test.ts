@@ -22,6 +22,60 @@ it('compiles CSSX source into transformed JavaScript and utility rules', async (
   expect(result?.candidates).toHaveProperty('p-4');
 });
 
+it('evaluates policy rules for static candidates inside nested expressions and retains a machine report', async () => {
+  const result = await transformCssxModule(
+    `import { sx } from '@cssxio/cssx';\nexport const className = sx(enabled ? 'bg-[#ff0000]' : 'bg-[#0000ff]');`,
+    '/project/src/Card.tsx',
+    { mode: 'production', policy: { rules: { arbitraryColors: 'warn' } } },
+    undefined,
+    { policyRoot: '/project' },
+  );
+
+  expect(result?.policyReport).toMatchObject({
+    schemaVersion: 1,
+    diagnostics: [
+      { ruleId: 'cssx/arbitrary-colors', severity: 'warning', candidate: 'bg-[#ff0000]' },
+      { ruleId: 'cssx/arbitrary-colors', severity: 'warning', candidate: 'bg-[#0000ff]' },
+    ],
+    summary: { errors: 0, warnings: 2, suppressions: 0 },
+  });
+  expect(result?.policyReport?.diagnostics.every(({ location }) => location?.source === 'src/Card.tsx')).toBe(true);
+});
+
+it('fails the source transform on configured policy errors and applies only the exact file exception', async () => {
+  const code = `import { sx } from '@cssxio/cssx';\nexport const className = sx('bg-[#ff0000]');`;
+  const policy = {
+    rules: { arbitraryColors: 'error' as const },
+    exceptions: [
+      {
+        ruleId: 'cssx/arbitrary-colors' as const,
+        candidate: 'bg-[#ff0000]',
+        source: 'src/Legacy.tsx',
+        reason: 'Legacy palette is being migrated.',
+      },
+    ],
+  };
+
+  await expect(
+    transformCssxModule(code, '/project/src/Card.tsx', { mode: 'production', policy }, undefined, {
+      policyRoot: '/project',
+    }),
+  ).rejects.toThrow('CSSX policy rejected 1 candidate');
+
+  const legacy = await transformCssxModule(code, '/project/src/Legacy.tsx', { mode: 'production', policy }, undefined, {
+    policyRoot: '/project',
+  });
+  expect(legacy?.policyReport?.diagnostics).toEqual([]);
+  expect(legacy?.policyReport?.suppressions).toEqual([
+    {
+      ruleId: 'cssx/arbitrary-colors',
+      candidate: 'bg-[#ff0000]',
+      source: 'src/Legacy.tsx',
+      reason: 'Legacy palette is being migrated.',
+    },
+  ]);
+});
+
 it('extracts every static recipe branch and preserves dynamic selection for runtime', async () => {
   const result = await transformCssxModule(
     `import { variants, props } from '@cssxio/cssx';
