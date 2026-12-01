@@ -28,6 +28,7 @@ function provideHover(editor, document, position, project) {
   return detail ? new editor.Hover(new editor.MarkdownString(detail), current.range) : undefined;
 }
 
+/** Formats compiler declarations and token references for an editor hover. */
 function formatResolvedDeclarations(candidate, resolved) {
   if (resolved.declarations.length === 0) {
     return documentation(candidate);
@@ -40,4 +41,4 @@ function formatResolvedDeclarations(candidate, resolved) {
   return `**${candidate}**\n\n${declarations.join('\n')}${tokens}`;
 }
 
-module.exports = { provideHover };
+module.exports = { formatResolvedDeclarations, provideHover };

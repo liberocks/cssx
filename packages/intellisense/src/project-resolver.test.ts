@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
-import {
+import * as projectResolver from './project-resolver.js';
+
+const {
   PROJECT_PROTOCOL_VERSION,
   createProjectSnapshot,
   describeProjectCandidate,
@@ -9,7 +11,7 @@ import {
   projectEntries,
   resolveProjectCandidate,
   suggestProjectCandidate,
-} from './project-resolver.js';
+} = projectResolver;
 
 const source = `
 @theme {

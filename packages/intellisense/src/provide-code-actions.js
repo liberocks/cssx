@@ -1,6 +1,4 @@
 'use strict';
-/* eslint-disable @typescript-eslint/no-require-imports */
-
 /** Builds a source edit for a CSSX utility suggestion. */
 function provideCodeActions(editor, document, context) {
   const actions = [];
@@ -23,6 +21,7 @@ function provideCodeActions(editor, document, context) {
   return actions;
 }
 
+/** Parses the JSON-quoted candidate carried by an unknown-utility diagnostic. */
 function parseSuggestedCandidate(message) {
   const literal = /Did you mean ("(?:\\.|[^"\\])+")\?/.exec(message)?.[1];
   if (!literal) {

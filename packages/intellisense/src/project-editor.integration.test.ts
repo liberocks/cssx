@@ -11,7 +11,7 @@ function sourceDocument(path: string, text: string) {
   return {
     uri: uri(path),
     getText: () => text,
-    offsetAt: ({ line, character }: { line: number; character: number }) => character,
+    offsetAt: ({ character }: { line: number; character: number }) => character,
     positionAt: (offset: number) => ({ line: 0, character: offset }),
   };
 }
@@ -25,7 +25,9 @@ function createEditor() {
     sourceDocument('/workspace/store/src/page.tsx', "import { sx } from '@cssxio/cssx'; sx('brand-text local-only');"),
     sourceDocument('/workspace/admin/src/page.tsx', "import { sx } from '@cssxio/cssx'; sx('brand-text local-only');"),
   ];
-  const settings = new Map(roots.map((root) => [root.uri.toString(), { themeFile: 'styles/theme.css' }]));
+  const settings = new Map<string, Record<string, unknown>>(
+    roots.map((root) => [root.uri.toString(), { themeFile: 'styles/theme.css' }]),
+  );
   const fileContents = new Map([
     [
       '/workspace/store/styles/theme.css',

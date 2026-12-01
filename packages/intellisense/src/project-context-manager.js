@@ -4,6 +4,7 @@
 /** Creates immutable project snapshots with the compiler's resolver. */
 const { createProjectSnapshot } = require('./project-resolver');
 
+/** VS Code settings group used by project-aware IntelliSense. */
 const SECTION = 'cssxIntelliSense';
 
 /** Loads separate CSSX themes per workspace folder and watches their configured files. */
@@ -61,9 +62,13 @@ function createProjectContextManager(editor) {
             return;
           }
           const keys = affected.map((folder) => folderKey(folder));
-          for (const key of keys) contexts.delete(key);
+          for (const key of keys) {
+            contexts.delete(key);
+          }
           rebuildWatchers();
-          for (const key of keys) notify(key);
+          for (const key of keys) {
+            notify(key);
+          }
           return;
         }
         if (!event.affectsConfiguration(SECTION)) {
@@ -75,9 +80,13 @@ function createProjectContextManager(editor) {
         return;
       }
       const keys = folders.length > 0 ? folders.map((folder) => folderKey(folder)) : ['<default>'];
-      for (const key of keys) contexts.delete(key);
+      for (const key of keys) {
+        contexts.delete(key);
+      }
       rebuildWatchers();
-      for (const key of keys) notify(key);
+      for (const key of keys) {
+        notify(key);
+      }
     });
     const foldersChanged = editor.workspace?.onDidChangeWorkspaceFolders?.(() => {
       contexts.clear();
@@ -108,12 +117,14 @@ function createProjectContextManager(editor) {
     started = false;
   }
 
+  /** Notifies extension providers that one project snapshot needs refresh. */
   function notify(key) {
     for (const listener of listeners) {
       listener(key);
     }
   }
 
+  /** Disposes the watchers and listeners created for the current workspace roots. */
   function disposeWatchers() {
     for (const values of watchers.values()) {
       for (const value of values) {
@@ -123,6 +134,7 @@ function createProjectContextManager(editor) {
     watchers.clear();
   }
 
+  /** Recreates one watcher for each valid workspace-relative theme file. */
   function rebuildWatchers() {
     disposeWatchers();
     for (const folder of editor.workspace?.workspaceFolders ?? []) {
@@ -143,6 +155,7 @@ function createProjectContextManager(editor) {
     }
   }
 
+  /** Loads and parses a configured theme without evaluating project JavaScript. */
   async function loadSnapshot(folder, theme, themeFile) {
     if (typeof theme !== 'string' || typeof themeFile !== 'string') {
       return createProjectSnapshot('', { error: 'CSSX theme settings must be strings.' });
@@ -174,10 +187,12 @@ function createProjectContextManager(editor) {
   return manager;
 }
 
+/** Returns a stable cache key for a workspace folder or single-file context. */
 function folderKey(folder) {
   return folder?.uri?.toString?.() ?? '<default>';
 }
 
+/** Rejects absolute paths and parent traversal in a configured theme file path. */
 function isWorkspaceRelative(filename) {
   return (
     filename.length > 0 &&

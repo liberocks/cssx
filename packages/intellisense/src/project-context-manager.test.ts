@@ -24,7 +24,7 @@ function createEditor() {
   ]);
   const watchers: { pattern: unknown; onChange: Array<() => void>; dispose: ReturnType<typeof vi.fn> }[] = [];
   const configurationListeners: ((event: {
-    affectsConfiguration: (section: string, scope: unknown) => boolean;
+    affectsConfiguration?: (section: string, scope: unknown) => boolean;
   }) => void)[] = [];
   const folderListeners: (() => void)[] = [];
 
@@ -71,7 +71,7 @@ function createEditor() {
         };
       },
       onDidChangeConfiguration: (
-        listener: (event: { affectsConfiguration: (section: string, scope: unknown) => boolean }) => void,
+        listener: (event: { affectsConfiguration?: (section: string, scope: unknown) => boolean }) => void,
       ) => (configurationListeners.push(listener), { dispose: vi.fn() }),
       onDidChangeWorkspaceFolders: (listener: () => void) => (folderListeners.push(listener), { dispose: vi.fn() }),
     },
@@ -176,7 +176,9 @@ it('retries a read if its project snapshot is invalidated while the theme file i
   let readCount = 0;
   setup.editor.workspace.fs.readFile = async (uri: { path: string }) => {
     readCount += 1;
-    if (readCount === 1) await waiting;
+    if (readCount === 1) {
+      await waiting;
+    }
     return originalReadFile(uri);
   };
   const manager = createProjectContextManager(setup.editor);

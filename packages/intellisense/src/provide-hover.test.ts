@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
 import { createProjectSnapshot } from './project-resolver.js';
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
-import { provideHover } from './provide-hover.js';
+import { formatResolvedDeclarations, provideHover } from './provide-hover.js';
 
 function createEditor() {
   class MarkdownString {
@@ -122,4 +122,16 @@ it('shows compiler-resolved declarations and matching project token references',
     }),
   );
   expect((hover?.contents as { value: string }).value).toContain('`--color-brand`');
+});
+
+it('uses catalog help for empty recipes and omits an absent token section', () => {
+  expect(formatResolvedDeclarations('flex', { declarations: [], tokenReferences: [] })).toBe(
+    '**flex** — CSSX utility.',
+  );
+  expect(
+    formatResolvedDeclarations('flex', {
+      declarations: [{ property: 'display', value: 'flex' }],
+      tokenReferences: [],
+    }),
+  ).toBe('**flex**\n\n- `display`: `flex`');
 });

@@ -14,8 +14,14 @@ const intellisenseCoverageExclusions =
         'packages/intellisense/src/color-utils.js',
         'packages/intellisense/src/create-completion-item.js',
         'packages/intellisense/src/is-cssx-string.js',
+        'packages/intellisense/src/activate.js',
         'packages/intellisense/src/provide-color.js',
         'packages/intellisense/src/provide-completion-items.js',
+        'packages/intellisense/src/provide-diagnostics.js',
+        'packages/intellisense/src/provide-code-actions.js',
+        'packages/intellisense/src/provide-hover.js',
+        'packages/intellisense/src/project-resolver.js',
+        'packages/intellisense/src/project-context-manager.js',
       ];
 
 export default defineConfig({

@@ -8,9 +8,13 @@ const { ALL_ENTRIES, COLOR_FAMILIES } = require('./catalog-entries');
 /** Candidate syntax helpers shared with diagnostics and hover. */
 const { stripVariants } = require('./catalog-documentation');
 
+/** Versioned boundary between editor services and the compiler resolver. */
 const PROJECT_PROTOCOL_VERSION = 1;
+/** Bounded-per-snapshot cache for repeated typo suggestions. */
 const SUGGESTION_CACHE = new WeakMap();
+/** Cached candidate index used to keep suggestions responsive. */
 const SUGGESTION_INDEX_CACHE = new WeakMap();
+/** Maps compiler theme token namespaces to supported utility prefixes. */
 const THEME_PREFIXES = [
   [/^--text-/, 'text-'],
   [/^--font-weight-/, 'font-'],
@@ -158,6 +162,7 @@ function suggestProjectCandidate(candidate, snapshot) {
   return suggestion ? withCandidatePrefix(candidate, utility, suggestion) : undefined;
 }
 
+/** Builds or retrieves an index of candidate labels grouped by length and prefix. */
 function suggestionIndex(snapshot) {
   if (snapshot && typeof snapshot === 'object') {
     const cached = SUGGESTION_INDEX_CACHE.get(snapshot);
@@ -189,15 +194,18 @@ function suggestionIndex(snapshot) {
   return index;
 }
 
+/** Flattens available candidate buckets into a suggestion scan list. */
 function flattenBuckets(buckets) {
   return buckets.flatMap((bucket) => [...(bucket?.values() ?? [])].flat());
 }
 
+/** Replaces one utility within a candidate while preserving its variant prefix. */
 function withCandidatePrefix(candidate, utility, suggestion) {
   const separator = candidate.lastIndexOf(utility);
   return `${candidate.slice(0, separator)}${suggestion}`;
 }
 
+/** Converts compiler and host failures into stable diagnostic text. */
 function failureMessage(failure) {
   return failure instanceof Error ? failure.message : String(failure);
 }

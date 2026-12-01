@@ -115,3 +115,28 @@ it('updates the diagnostic collection as documents open, change, and close', asy
   expect(diagnosticCollection.delete).toHaveBeenCalledWith(textDocument.uri);
   expect(subscriptions).toHaveLength(10);
 });
+
+it('handles project refreshes when no text documents are open', () => {
+  const configurationListeners: ((event: { affectsConfiguration: () => boolean }) => void)[] = [];
+  const editor = {
+    CodeActionKind: { QuickFix: 'quickfix' },
+    languages: {
+      registerCompletionItemProvider: vi.fn(() => ({ dispose: vi.fn() })),
+      registerHoverProvider: vi.fn(() => ({ dispose: vi.fn() })),
+      registerColorProvider: vi.fn(() => ({ dispose: vi.fn() })),
+      registerCodeActionsProvider: vi.fn(() => ({ dispose: vi.fn() })),
+      createDiagnosticCollection: vi.fn(() => ({ set: vi.fn(), delete: vi.fn(), dispose: vi.fn() })),
+    },
+    workspace: {
+      workspaceFolders: [],
+      getConfiguration: () => ({ get: (_name: string, fallback: unknown) => fallback }),
+      onDidChangeConfiguration: (listener: (event: { affectsConfiguration: () => boolean }) => void) => (
+        configurationListeners.push(listener),
+        { dispose: vi.fn() }
+      ),
+    },
+  };
+
+  activate({ subscriptions: [] }, editor);
+  configurationListeners[0]?.({ affectsConfiguration: () => true });
+});
