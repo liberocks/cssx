@@ -150,7 +150,7 @@ const kind = 'x';
       expect(css).toContain('padding:calc(var(--spacing) * 5)');
       expect(css).toContain('background-color:var(--color-brand)');
       const map = JSON.parse(await readViteAsset(server, '/cssx.css.map')) as { sources: string[] };
-      expect(map.sources.some((source) => source.endsWith('/src/main.ts') || source === 'src/main.ts')).toBe(true);
+      expect(map.sources).toContain('src/main.ts');
 
       await writeFile(
         join(root, 'src/main.ts'),

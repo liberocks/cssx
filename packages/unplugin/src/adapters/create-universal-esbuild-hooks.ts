@@ -123,6 +123,7 @@ export function createUniversalEsbuildHooks(configuration: CreateUniversalEsbuil
           sourceMap,
           compilationOptions.darkMode,
           compilationOptions.preflight,
+          workingDirectory,
         );
         const assetPath = resolveEsbuildAssetPath(
           workingDirectory,

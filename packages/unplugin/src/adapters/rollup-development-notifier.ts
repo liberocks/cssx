@@ -75,6 +75,7 @@ export function createRollupDevelopmentNotifier(configuration: RollupDevelopment
               configuration.sourceMap,
               options.darkMode,
               options.preflight,
+              configuration.root ?? process.cwd(),
             );
             const css = cssWithSourceMapComment(stylesheet, configuration.cssFileName);
             if (css !== publishedStylesheet) {

@@ -62,6 +62,7 @@ export function startDevelopmentCoordinator(
           options.sourceMap,
           options.darkMode,
           options.preflight,
+          projectRoot,
         );
         const css = developmentStylesheetCss(stylesheet, recoverStartupFailure);
         if (css !== latestCss) {
@@ -152,6 +153,7 @@ export async function writeNextDevelopmentStylesheet(
     options.sourceMap,
     options.darkMode,
     options.preflight,
+    root,
   );
   await mkdir(dirname(styleSheetFile), { recursive: true });
   const css = developmentStylesheetCss(stylesheet, includeStylesheetHash);

@@ -3,7 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 /** Produces a stable report/source-map identifier without exposing an absolute path. */
 export function normalizeSourceId(id: string, root = process.cwd()): string {
-  const cleanId = id.split(/[?#]/, 1)[0] ?? id;
+  let cleanId = id.split(/[?#]/, 1)[0]!;
+  if (cleanId.startsWith('/@fs/')) {
+    cleanId = `/${cleanId.slice('/@fs/'.length).replace(/^\//, '')}`;
+  }
   if (cleanId.startsWith('\0')) {
     return `<virtual>/${basename(cleanId.slice(1).replaceAll('\\', '/')) || 'module'}`;
   }

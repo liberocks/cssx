@@ -67,7 +67,7 @@ describe('CSSX Rollup fixture', () => {
       expect(String(css?.source)).toContain('background-color:#123456');
       expect(String(css?.source).match(/@keyframes wiggle/g)).toHaveLength(1);
       expect(String(css?.source).match(/@property --cssx-scrollbar-(?:thumb|track)/g)).toHaveLength(2);
-      expect(JSON.parse(String(map?.source)).sources).toEqual([first, second]);
+      expect(JSON.parse(String(map?.source)).sources).toEqual(['<external>/first.js', '<external>/second.js']);
     } finally {
       await bundle?.close();
       await rm(root, { recursive: true, force: true });

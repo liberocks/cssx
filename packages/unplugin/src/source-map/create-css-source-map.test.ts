@@ -52,3 +52,15 @@ it('normalizes Windows absolute source identifiers on non-Windows hosts', () => 
   expect(map?.sources).toEqual(['<external>/Card.tsx']);
   expect(JSON.stringify(map)).not.toContain('C:\\Users');
 });
+
+it('normalizes Vite filesystem-prefixed source identifiers relative to the project root', () => {
+  const root = process.cwd();
+  const map = createCssSourceMap(
+    '',
+    [{ candidate: 'card', css: '.card{}' }],
+    new Map([['card', { id: `/@fs/${root}/src/Card.tsx`, line: 0, column: 0 }]]),
+    root,
+  );
+
+  expect(map?.sources).toEqual(['src/Card.tsx']);
+});

@@ -101,6 +101,7 @@ export function createViteChunkStyleHooks(configuration: ViteChunkStyleOptions):
       options.sourceMap,
       options.darkMode,
       preflight,
+      configuration.projectRoot(),
     );
     if (compiled.map) {
       return {

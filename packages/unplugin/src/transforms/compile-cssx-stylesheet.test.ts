@@ -63,6 +63,27 @@ describe('compileCssxStylesheet', () => {
     expect(stylesheet.map?.mappings.split(',')).toHaveLength(2);
   });
 
+  it('deduplicates repeated source map contributors at the same location', async () => {
+    const id = `${process.cwd()}/src/reused.tsx`;
+    const source = {
+      id,
+      candidates: { 'p-4': 'shared' },
+      origins: { 'p-4': { line: 3, column: 8 } },
+    };
+    const stylesheet = await compileCssxStylesheet(
+      [source, source],
+      undefined,
+      undefined,
+      true,
+      undefined,
+      false,
+      undefined,
+    );
+
+    expect(stylesheet.map?.sources).toEqual(['src/reused.tsx']);
+    expect(stylesheet.map?.mappings).not.toBe('');
+  });
+
   it('emits selectors for the same utility when independent modules assign different scoped classes', async () => {
     const stylesheet = await compileCssxStylesheet(
       [

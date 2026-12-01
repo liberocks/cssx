@@ -44,7 +44,7 @@ describe('CSSX Webpack fixture', () => {
       const map = JSON.parse(await readFile(join(outputPath, 'cssx.css.map'), 'utf8')) as { sources: string[] };
       expect(css).toContain('padding:calc(0.25rem * 3)');
       expect(css).toContain('color:#fff');
-      expect(map.sources.some((source) => source.endsWith('/src/main.js'))).toBe(true);
+      expect(map.sources).toContain('<external>/main.js');
 
       await writeFile(
         join(root, 'src/main.js'),
