@@ -88,7 +88,7 @@ export function createGenerateBundleHandler(configuration: GenerateBundleHandler
     const sourceData: readonly CssxSourceModule[] =
       outputOptions.coordination === 'manifest'
         ? await import('../transforms/project-scan').then(({ scanProjectCssxSourceModules }) =>
-            scanProjectCssxSourceModules(process.cwd(), outputOptions),
+            scanProjectCssxSourceModules(configuration.getProjectRoot?.() ?? process.cwd(), outputOptions),
           )
         : framework === 'vite'
           ? [...rollupDataById.values()]

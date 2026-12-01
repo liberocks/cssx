@@ -44,6 +44,17 @@ describe('Vite chunk stylesheets', () => {
     await expect(hooks.load('\0virtual:cssx-global.css')).resolves.toBe('');
   });
 
+  it('uses preflight by default for the shared global stylesheet', async () => {
+    const hooks = createViteChunkStyleHooks({
+      dataById: new Map(),
+      options: {},
+      projectRoot: () => '/project',
+      getTheme: async () => undefined,
+    });
+
+    await expect(hooks.load('\0virtual:cssx-global.css')).resolves.toContain('body{margin:0;line-height:inherit}');
+  });
+
   it('reports missing module data after a virtual stylesheet has been registered', async () => {
     const data = new Map([[moduleData.id, moduleData]]);
     const hooks = makeHooks(data);

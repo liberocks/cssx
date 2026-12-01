@@ -67,6 +67,20 @@ export async function compileCssxStylesheet(
               (candidateAliases[primaryClass] ??= new Set()).add(moduleClass);
             }
           }
+        } else if (primaryClasses.length === 1) {
+          // A one-class reference can cover every declaration that another module represents with multiple atoms.
+          for (const moduleClass of moduleClasses) {
+            if (primaryClasses[0] !== moduleClass) {
+              (candidateAliases[primaryClasses[0]!] ??= new Set()).add(moduleClass);
+            }
+          }
+        } else if (moduleClasses.length === 1) {
+          // A single alternate selector must receive every declaration emitted for the primary atom list.
+          for (const primaryClass of primaryClasses) {
+            if (primaryClass !== moduleClasses[0]) {
+              (candidateAliases[primaryClass] ??= new Set()).add(moduleClasses[0]!);
+            }
+          }
         }
       }
       if (module.id && !origins.has(candidate)) {
@@ -97,9 +111,23 @@ export async function compileCssxStylesheet(
     return { css };
   }
   const { compileUtilities, createSelectorAliases, serializeCss } = await import('@cssxio/compiler');
-  const selectorAliases: Record<string, readonly string[]> = { ...createSelectorAliases(composites) };
+  const compositeSelectorAliases = createSelectorAliases(composites);
+  const selectorAliases: Record<string, readonly string[]> = { ...compositeSelectorAliases };
   for (const [className, aliases] of Object.entries(candidateAliases)) {
-    selectorAliases[className] = [...new Set([...(selectorAliases[className] ?? []), ...aliases])].sort();
+    const includedAliases = new Set<string>();
+    const pendingAliases = [...aliases];
+    while (pendingAliases.length > 0) {
+      const alias = pendingAliases.pop()!;
+      if (includedAliases.has(alias)) {
+        continue;
+      }
+      includedAliases.add(alias);
+      for (const composite of compositeSelectorAliases[alias] ?? []) {
+        includedAliases.add(composite);
+      }
+      pendingAliases.push(...(candidateAliases[alias] ?? []));
+    }
+    selectorAliases[className] = [...new Set([...(selectorAliases[className] ?? []), ...includedAliases])].sort();
   }
   const compiled = await compileUtilities(
     names,

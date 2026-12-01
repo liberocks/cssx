@@ -1,0 +1,32 @@
+---
+import { Code } from 'astro:components';
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
+---
+
+<p>See the <a href={`${docsPath}/getting-started/quick-start`}>quick start</a> for the initial CSSX setup.</p>
+<p>Use CSS attached to Vite's JavaScript chunks when an app has routes or lazy imports with different styles. Vite keeps the current single CSSX stylesheet unless you opt into chunk extraction.</p>
+<h2 id="enable-chunk-extraction">Enable chunk extraction</h2>
+<Code code={`import { defineConfig } from 'vite';
+import cssx from '@cssxio/unplugin/vite';
+
+export default defineConfig({
+  plugins: [cssx({ cssExtraction: 'chunks' })],
+  build: { cssCodeSplit: true },
+});`} lang="ts" />
+<p>Chunk extraction is currently Vite-only and requires <code>build.cssCodeSplit</code>. Keep application-wide CSS imports in the HTML entry. CSSX's shared preflight and configured package styles are deduplicated by Vite; component CSS is associated with its owning chunk. Vite loads a lazy import's CSS before that import resolves. The <code>cssFileName</code> option applies to the default <code>'bundle'</code> mode; Vite names chunk CSS assets.</p>
+<h2 id="consume-the-build-manifest">Consume the build manifest</h2>
+<p>The build emits <code>cssx-chunks.json</code> with <code>formatVersion: 1</code>. Its <code>modules</code> map connects project-relative source IDs to JavaScript chunks. Each chunk lists CSS, static imports, and dynamic imports. In SSR or SSG, pass the modules rendered for the current route to the helpers:</p>
+<Code code={`import {
+  collectCssxChunkPreloads,
+  collectCssxChunkStylesheets,
+} from '@cssxio/unplugin/vite';
+
+const routeModules = ['src/pages/account.tsx', 'src/components/header.tsx'];
+const stylesheets = collectCssxChunkStylesheets(chunkManifest, routeModules);
+const preloads = collectCssxChunkPreloads(chunkManifest, routeModules);`} lang="ts" />
+<p>Write one stylesheet link per returned CSS file before sending the HTML. Resolve paths against Vite's asset base, preserve their order, and deduplicate links already added by the framework. The helper follows static imports dependency-first and does not include dynamic imports, so a lazy route does not add its styles to the initial document.</p>
+<h2 id="deploy-matching-assets">Deploy matching assets</h2>
+<p>Publish the manifest and every referenced hashed CSS and JavaScript file together before routing traffic to the new build. Keep older assets available while cached HTML, open tabs, service workers, or rollback builds can still reference them. CSSX emits the files but does not upload assets or manage CDN retention. Critical CSS inlining is a separate measured follow-up.</p>

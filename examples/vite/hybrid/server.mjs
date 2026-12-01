@@ -11,13 +11,33 @@ if (manifest.serverImportsCompiler !== false) {
   throw new Error('Refusing to start: the SSR server manifest reports a CSSX compiler import.');
 }
 const { renderPage } = await import(pathToFileURL(join(buildRoot, manifest.serverEntry)).href);
+const referenceRenderers = Object.fromEntries(
+  await Promise.all(
+    Object.entries(manifest.references ?? {}).map(async ([name, reference]) => {
+      const renderer = await import(pathToFileURL(join(buildRoot, reference.serverEntry)).href);
+      return [name, renderer.renderPage];
+    }),
+  ),
+);
 const port = Number(process.env.CSSX_HYBRID_SERVER_PORT ?? 4319);
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   if (url.pathname === '/__health') {
     response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ ready: true, manifestVersion: manifest.version, serverImportsCompiler: false }));
+    response.end(
+      JSON.stringify({
+        ready: true,
+        manifestVersion: manifest.version,
+        chunkManifestFormatVersion: manifest.chunkManifestFormatVersion,
+        serverImportsCompiler: false,
+      }),
+    );
+    return;
+  }
+  if (url.pathname === '/__metrics') {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(manifest.metrics));
     return;
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -31,12 +51,29 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  const html = renderPage(url.pathname === '/' ? '/stocks/ACME' : url.pathname, {
-    base: manifest.base,
-    cssxStylesheet: manifest.cssxStylesheet,
-    stylesheets: manifest.stylesheets,
-    entry: manifest.entry,
-    modulePreloads: manifest.modulePreloads,
+  const pathname = url.pathname === '/' ? '/stocks/ACME' : url.pathname;
+  const reference = url.searchParams.get('cssxReference');
+  const referenceAssets = reference ? manifest.references?.[reference] : undefined;
+  if (reference && !referenceAssets) {
+    response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end(`Unknown CSSX reference mode: ${reference}`);
+    return;
+  }
+  const routeKey =
+    pathname === '/dashboard' ? 'dashboard' : pathname.startsWith('/blog/market-notes') ? 'marketNotes' : 'stock';
+  const render = referenceAssets ? referenceRenderers[reference] : renderPage;
+  if (!render) {
+    response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end(`Missing SSR renderer for CSSX reference mode: ${reference}`);
+    return;
+  }
+  const html = await render(pathname, {
+    base: referenceAssets ? `${manifest.base}__references/${reference}/` : manifest.base,
+    stylesheets: referenceAssets
+      ? referenceAssets.stylesheets
+      : [...new Set([...manifest.htmlStylesheets, ...(manifest.routeStylesheets[routeKey] ?? [])])],
+    entry: referenceAssets ? undefined : manifest.entry,
+    modulePreloads: referenceAssets ? [] : manifest.routePreloads[routeKey],
   });
   response.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',

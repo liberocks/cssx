@@ -46,6 +46,37 @@ it('uses live metadata, prunes stale module data, and emits the compiled stylesh
   expect(rollupDataById.has(staleData.id)).toBe(false);
 });
 
+it('leaves Vite chunk stylesheet emission to the CSS module graph', async () => {
+  const sourceData: ModuleCssxData = {
+    id: '/project/app.ts',
+    rules: [],
+    candidates: { 'p-4': 'padding' },
+    composites: {},
+    origins: {},
+    cssOnlySignature: '',
+  };
+  const emitted: string[] = [];
+  const handler = createGenerateBundleHandler({
+    framework: 'vite',
+    options: { cssExtraction: 'chunks', preflight: false },
+    cssFileName: 'cssx.css',
+    sourceMap: false,
+    rollupDataById: new Map([[sourceData.id, sourceData]]),
+    getTheme: async () => undefined,
+  });
+
+  await handler.call(
+    {
+      getModuleInfo: () => null,
+      emitFile: (asset) => emitted.push(asset.fileName),
+    },
+    {},
+    { 'app.js': { type: 'chunk', modules: { '/project/app.ts': {} } } },
+  );
+
+  expect(emitted).toEqual([]);
+});
+
 it('does not emit an empty stylesheet and rejects output filename collisions', async () => {
   const handler = createGenerateBundleHandler({
     framework: 'rollup',

@@ -149,6 +149,32 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
     getTheme,
     getProjectRoot: () => themeRoot,
   });
+  const viteGenerateBundle =
+    options.cssExtraction === 'chunks'
+      ? {
+          order: 'post' as const,
+          async handler(
+            this: { emitFile: (asset: { type: 'asset'; fileName: string; source: string }) => unknown },
+            _outputOptions: unknown,
+            bundle: Readonly<Record<string, unknown>>,
+          ) {
+            const { createCssxViteChunkManifest } = await import('../adapters/vite-chunk-manifest');
+            const fileName = 'cssx-chunks.json';
+            if (Object.hasOwn(bundle, fileName)) {
+              throw new Error(`CSSX Vite chunk manifest asset collision at "${fileName}".`);
+            }
+            const manifest = createCssxViteChunkManifest(
+              bundle as Parameters<typeof createCssxViteChunkManifest>[0],
+              themeRoot,
+            );
+            this.emitFile({
+              type: 'asset',
+              fileName,
+              source: `${JSON.stringify(manifest, null, 2)}\n`,
+            });
+          },
+        }
+      : generateBundle;
   const notifyViteStyles = () => viteDevelopmentRuntime?.notifyStyles() ?? Promise.resolve();
   const notifyRollupStyles = () => rollupRuntimeStartup?.then((runtime) => runtime.notifyStyles()) ?? Promise.resolve();
   const getTransformHandler = () => {
@@ -289,7 +315,7 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
       },
     },
     vite: {
-      generateBundle,
+      generateBundle: viteGenerateBundle,
       ...(options.cssExtraction === 'chunks'
         ? {
             resolveId: async (id: string) => (await getViteChunkStyles()).resolveId(id),

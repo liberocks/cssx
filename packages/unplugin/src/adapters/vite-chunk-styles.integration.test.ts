@@ -5,6 +5,7 @@ import { build } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 import cssx from './vite';
+import { collectCssxChunkStylesheets, type CssxViteChunkManifest } from './vite-chunk-manifest';
 
 interface ViteManifestChunk {
   readonly file: string;
@@ -52,6 +53,9 @@ describe('Vite CSSX chunk extraction', () => {
       });
 
       const outputDirectory = join(root, 'dist');
+      const cssxManifest = JSON.parse(
+        await readFile(join(outputDirectory, 'cssx-chunks.json'), 'utf8'),
+      ) as CssxViteChunkManifest;
       const manifest = JSON.parse(await readFile(join(outputDirectory, '.vite/manifest.json'), 'utf8')) as Record<
         string,
         ViteManifestChunk
@@ -63,9 +67,15 @@ describe('Vite CSSX chunk extraction', () => {
       expect(entry?.css?.length).toBeGreaterThan(0);
       expect(lazy?.css?.length).toBeGreaterThan(0);
       expect(entry?.dynamicImports).toContain('src/lazy.ts');
+      expect(cssxManifest.formatVersion).toBe(1);
+      const entryCssxStyles = collectCssxChunkStylesheets(cssxManifest, ['src/main.ts']);
+      const lazyCssxStyles = collectCssxChunkStylesheets(cssxManifest, ['src/lazy.ts']);
 
       const entryCssFiles = new Set(entry?.css ?? []);
       expect((lazy?.css ?? []).some((file) => entryCssFiles.has(file))).toBe(false);
+      expect(entryCssxStyles.length).toBeGreaterThan(0);
+      expect(lazyCssxStyles.length).toBeGreaterThan(0);
+      expect(lazyCssxStyles.some((file) => !entryCssxStyles.includes(file))).toBe(true);
       const entryCss = await Promise.all(
         [...entryCssFiles].map((file) => readFile(join(outputDirectory, file), 'utf8')),
       );

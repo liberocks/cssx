@@ -68,6 +68,45 @@ For independently produced server and client builds, select `naming: 'hash'` (or
 
 `cssFileName: 'assets/cssx-[hash].css'` names the output from the generated CSS contents. During a rolling deployment, keep the old hashed CSS asset available for as long as cached or already-open HTML can reference it. Old SSR/SSG markup is expected to load the stylesheet generated with that markup; it is not expected to work with an arbitrary stylesheet from a newer build. CSSX emits the assets but does not manage CDN or deployment retention.
 
+### Vite route and chunk CSS
+
+Vite builds can opt into CSS attached to the JavaScript chunks that use it:
+
+```ts
+import cssx from '@cssxio/unplugin/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [cssx({ cssExtraction: 'chunks' })],
+  build: { cssCodeSplit: true },
+});
+```
+
+`cssExtraction` defaults to `'bundle'`, which keeps the existing single CSSX stylesheet behavior. `'chunks'` is Vite-only, requires `build.cssCodeSplit: true`, and attaches each transformed module's CSSX rules to Vite's CSS module graph. Vite then emits shared and route-specific CSS assets and loads CSS for dynamic imports before the import resolves. The shared CSSX asset contains preflight and explicitly configured `packageStyles`; transformed module CSS remains associated with the owning chunk. Global CSS imported by the application continues through Vite's normal CSS pipeline. `cssFileName` controls the single CSSX output in `'bundle'` mode. Vite controls chunk stylesheet names in `'chunks'` mode.
+
+Chunk builds also emit `cssx-chunks.json` at the Vite output root. The current schema has `formatVersion: 1`, a `chunks` map keyed by output JavaScript filename, and a `modules` map from project-relative source module IDs to output chunk filenames. Each chunk records its ordered `css` filenames, static `imports`, and `dynamicImports`. Virtual modules and modules outside the project root are omitted. Keep the format version check explicit when consuming this build artifact.
+
+An SSR or prerender adapter can map the source modules rendered for a route to its initial stylesheet links and static JS preloads:
+
+```ts
+import {
+  collectCssxChunkPreloads,
+  collectCssxChunkStylesheets,
+  type CssxViteChunkManifest,
+} from '@cssxio/unplugin/vite';
+
+const chunks = JSON.parse(manifestText) as CssxViteChunkManifest;
+if (chunks.formatVersion !== 1) throw new Error('Unsupported CSSX chunk manifest.');
+
+const routeModules = ['src/routes/account.tsx', 'src/components/SiteHeader.tsx'];
+const stylesheets = collectCssxChunkStylesheets(chunks, routeModules);
+const modulePreloads = collectCssxChunkPreloads(chunks, routeModules);
+```
+
+Emit one `<link rel="stylesheet">` for each returned CSS filename before sending rendered HTML. Resolve each filename against Vite's configured asset base, escape the URL for an HTML attribute, and preserve the returned order. Static imports are traversed dependency-first and duplicates are removed. Dynamic imports are intentionally not traversed: Vite attaches their CSS to the lazy chunk and loads it when that import is requested. Add application-wide CSS links from the Vite HTML entry before these route links, and let Vite's client entry load its own JavaScript normally. A route adapter should pass the source IDs for the modules it actually rendered; loading every module mapping would lose the initial CSS savings.
+
+Treat both `cssx-chunks.json` and the associated hashed CSS and JavaScript outputs as one versioned deployment artifact. Publish all referenced assets before switching HTML traffic, and retain old assets for as long as cached documents, open tabs, service workers, or rollback builds can reference them. The manifest helps deployment adapters find assets; it does not upload them, rewrite HTML, purge a CDN, or manage retention. Critical CSS inlining remains a separate measured optimization.
+
 For Webpack and Rspack, `className` configures CSSX's built-in allocator, which sibling compiler instances share when they have the same project root and plugin options. A custom `classNameAllocator` replaces that built-in allocator and must be supplied without `className`; it controls allocation only within the current process. Use manifest coordination when compiler processes must share serial assignments.
 
 `debug: true` prints the effective naming mode, selector coverage, and compiler mapping status. `debug: { reportFile: 'path/to/report.json' }` writes a JSON report with utilities, source locations, generated classes, selector checks, manifest coordination status, and conflicting utility mappings. `serverClientMappings.status` is `manifest-shared` when a manifest is configured and collected modules agree, `mismatch` when one utility maps to different classes, or `consistent-in-process` when collected modules agree under an in-process allocator.

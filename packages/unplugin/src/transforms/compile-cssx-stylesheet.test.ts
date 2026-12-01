@@ -113,6 +113,133 @@ describe('compileCssxStylesheet', () => {
     expect(stylesheet.css).toContain('.composite-text,.line-height{line-height:calc(1.5 / 1);}');
   });
 
+  it('keeps singleton optimizer references equivalent to multi-atom references for one utility', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: '/atoms.ts',
+          candidates: { 'text-sm': 'font-size line-height' },
+          atomicClasses: ['font-size', 'line-height'],
+        },
+        {
+          id: '/single.ts',
+          candidates: { 'text-sm': 'single-text-size' },
+          atomicClasses: ['single-text-size'],
+        },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain('.font-size,.single-text-size{font-size:');
+    expect(stylesheet.css).toContain('.line-height,.single-text-size{line-height:');
+  });
+
+  it('keeps composite selectors when a singleton mapping wins candidate ordering', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: '/a-single.ts',
+          candidates: { 'text-sm': 'single-text-size' },
+          atomicClasses: ['single-text-size'],
+        },
+        {
+          id: '/z-composite.ts',
+          candidates: { 'text-sm': 'font-size line-height' },
+          composites: { 'composite-text-size': ['font-size', 'line-height'] },
+          atomicClasses: ['font-size', 'line-height'],
+        },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain('.composite-text-size,.font-size,.line-height,.single-text-size{font-size:');
+    expect(stylesheet.css).toContain('line-height:calc(1.25 / 0.875);');
+  });
+
+  it('handles overlapping classes across single and multi-atom references', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: '/a-primary.ts',
+          candidates: { 'text-sm': 'shared', 'border-x-2': 'shared edge' },
+          atomicClasses: ['shared', 'edge'],
+        },
+        {
+          id: '/z-alternate.ts',
+          candidates: { 'text-sm': 'shared line-height', 'border-x-2': 'shared' },
+          atomicClasses: ['shared', 'line-height'],
+        },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain('.line-height,.shared{font-size:');
+    expect(stylesheet.css).toContain('.edge,.line-height,.shared{border-right-width:');
+  });
+
+  it('stops traversing candidate aliases when independently compiled references form a cycle', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: '/a.ts',
+          candidates: { 'text-sm': 'shared', 'text-base': 'alternate' },
+          atomicClasses: ['shared', 'alternate'],
+        },
+        {
+          id: '/b.ts',
+          candidates: { 'text-sm': 'alternate', 'text-base': 'shared' },
+          atomicClasses: ['shared', 'alternate'],
+        },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain('.alternate,.shared{font-size:');
+    expect(stylesheet.css).toContain('.alternate,.shared{font-size:1rem;line-height:calc(1.5 / 1);}');
+    expect(stylesheet.css).toContain('.alternate,.shared{font-size:0.875rem;');
+  });
+
+  it('does not infer aliases when both multi-atom mappings have different sizes', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [
+        {
+          id: '/a-primary.ts',
+          candidates: { transition: 'first middle last' },
+          atomicClasses: ['first', 'middle', 'last'],
+        },
+        {
+          id: '/z-alternate.ts',
+          candidates: { transition: 'alternate-first alternate-last' },
+          atomicClasses: ['alternate-first', 'alternate-last'],
+        },
+      ],
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain('.first{');
+    expect(stylesheet.css).not.toContain('.alternate-first');
+  });
+
   it('handles empty output, optional layers, and disabled preflight', async () => {
     const defaults = await compileCssxStylesheet([]);
     const layered = await compileCssxStylesheet([], undefined, 'app');

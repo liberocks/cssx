@@ -5,6 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const clientRoot = resolve(fileURLToPath(new URL('../dist/hybrid/client/', import.meta.url)));
+const buildRoot = resolve(fileURLToPath(new URL('../dist/hybrid/', import.meta.url)));
 const port = Number(process.env.CSSX_HYBRID_STATIC_PORT ?? 4320);
 const mime = new Map([
   ['.css', 'text/css; charset=utf-8'],
@@ -16,9 +17,11 @@ const mime = new Map([
 
 const server = createServer(async (request, response) => {
   const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-  const relative = pathname === '/' ? 'index.html' : pathname.slice(1);
-  const filePath = resolve(clientRoot, relative);
-  if (filePath !== clientRoot && !filePath.startsWith(`${clientRoot}${sep}`)) {
+  const referenceMatch = pathname.match(/^\/__references\/(auto|atomic|composite)\/(.+)$/);
+  const root = referenceMatch ? resolve(buildRoot, `reference-${referenceMatch[1]}`) : clientRoot;
+  const relative = referenceMatch ? referenceMatch[2] : pathname === '/' ? 'index.html' : pathname.slice(1);
+  const filePath = resolve(root, relative);
+  if (filePath !== root && !filePath.startsWith(`${root}${sep}`)) {
     response.writeHead(400);
     response.end('Bad path');
     return;
