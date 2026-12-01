@@ -3,6 +3,7 @@ import { createClassNameAllocator } from '../atoms/class-name-allocator';
 import { createAtomIdentities } from '../atoms/create-atom-identities';
 import { compileCandidates } from '../compiler/compile-candidates';
 import type { StyleCompilerOptions } from '../compiler/style-compiler';
+import { mergeCssxExtensionTheme } from '../extensions';
 import type { CompiledStyle } from '../shared/compiled-style';
 import { parseTheme } from '../theme/theme';
 import { structuralUtilityName } from '../utilities/registry/structural-utility-name';
@@ -47,7 +48,7 @@ export function compileStyleRecordMaps(
   options: StyleCompilerOptions = {},
 ): CompiledStyleRecordMaps {
   const { byMap: candidatesByMap, all: allCandidates } = collectStyleMapCandidates(inputs);
-  const theme = parseTheme(options.theme);
+  const theme = parseTheme(mergeCssxExtensionTheme(options.theme, options.extensions));
   const compiledCandidates = compileCandidates(allCandidates, theme);
   const allocator = options.classNameAllocator ?? createClassNameAllocator(options.className);
   // Keep atoms symbolic while planning so emitted composites get compact serial

@@ -42,6 +42,19 @@ export type {
   ThemeOutputMode,
 } from './theme/theme';
 export { parseTheme } from './theme/theme';
+export {
+  CSSX_EXTENSION_API_VERSION,
+  defineCssxExtension,
+  mergeCssxExtensionTheme,
+  resolveCssxExtensions,
+} from './extensions';
+export type {
+  CssxExtension,
+  CssxExtensionDependency,
+  CssxExtensionResolution,
+  CssxExtensionUtility,
+  CssxExtensionVariant,
+} from './extensions';
 export { serializeThemeTokens } from './theme/serialize-theme-tokens';
 export {
   compileSourceUtilities,

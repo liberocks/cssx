@@ -21,9 +21,13 @@
   },
   "files": [
     "dist",
+    "schemas",
     "THIRD_PARTY_NOTICES.md"
   ],
   "sideEffects": false,
+  "dependencies": {
+    "semver": "^7.8.5"
+  },
   "scripts": {
     "build": "tsup && node ../../scripts/write-build-manifest.mjs"
   }

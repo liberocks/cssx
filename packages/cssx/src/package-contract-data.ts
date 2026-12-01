@@ -27,6 +27,10 @@ export const publicExports = [
       'mergeCompiledStyles',
       'parseTheme',
       'serializeCss',
+      'CSSX_EXTENSION_API_VERSION',
+      'defineCssxExtension',
+      'resolveCssxExtensions',
+      'mergeCssxExtensionTheme',
     ],
   },
   {
@@ -146,6 +150,7 @@ export const approvedDependencies = new Set([
   'esbuild',
   'magic-string',
   'unplugin',
+  'semver',
 ]);
 
 /** Manifest fields inspected by package-contract checks. */
