@@ -172,7 +172,8 @@ export const docsMetadata: Record<string, DocMetadata> = {
   },
   'utilities/agent-cli': {
     title: 'Agent and CI CLI',
-    description: 'Run read-only CSSX validation, utility explanations, theme queries, inspection, and deterministic analysis.',
+    description:
+      'Run read-only CSSX validation, utility explanations, theme queries, inspection, and deterministic analysis.',
     section: 'Advanced',
     order: 26,
     keywords: ['CLI', 'agent', 'CI', 'JSON diagnostics', 'validate', 'inspect', 'tokens', 'explain', 'policy'],

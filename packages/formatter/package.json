@@ -42,7 +42,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsup && node ../../scripts/write-build-manifest.mjs"
+    "build": "tsup && node ./scripts/add-bin-shebangs.mjs && node ../../scripts/write-build-manifest.mjs"
   },
   "dependencies": {
     "@cssxio/compiler": "^0.16.0",

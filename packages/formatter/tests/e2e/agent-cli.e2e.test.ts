@@ -23,7 +23,11 @@ async function makeProject(): Promise<string> {
 async function runJson(args: readonly string[], cwd: string) {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const exitCode = await runCssxCli(args, { cwd, stdout: (message) => stdout.push(message), stderr: (message) => stderr.push(message) });
+  const exitCode = await runCssxCli(args, {
+    cwd,
+    stdout: (message) => stdout.push(message),
+    stderr: (message) => stderr.push(message),
+  });
   expect(stdout).toHaveLength(1);
   expect(stderr).toEqual([]);
   return { exitCode, json: JSON.parse(stdout[0]!) as Record<string, any>, raw: stdout[0]! };
@@ -35,7 +39,9 @@ describe('cssx agent CLI', () => {
     const filename = join(cwd, 'Button.tsx');
     const invalid = `import { sx as style } from '@cssxio/cssx';\nexport const button = style('p-4 bg-not-real');\nexport const external = <div className="bg-not-real" />;\n`;
     await writeFile(filename, invalid);
-    const before = createHash('sha256').update(await readFile(filename)).digest('hex');
+    const before = createHash('sha256')
+      .update(await readFile(filename))
+      .digest('hex');
 
     const first = await runJson(['validate', '--json', 'Button.tsx'], cwd);
     const second = await runJson(['validate', '--json', 'Button.tsx'], cwd);
@@ -52,7 +58,11 @@ describe('cssx agent CLI', () => {
       }),
     ]);
     expect(first.json.summary).toEqual({ filesChecked: 1, candidatesChecked: 2, errors: 0, warnings: 1 });
-    expect(createHash('sha256').update(await readFile(filename)).digest('hex')).toBe(before);
+    expect(
+      createHash('sha256')
+        .update(await readFile(filename))
+        .digest('hex'),
+    ).toBe(before);
 
     const corrected = invalid.replace('bg-not-real', 'bg-white');
     await writeFile(filename, corrected);
@@ -71,7 +81,10 @@ describe('cssx agent CLI', () => {
       `import { sx } from '@cssxio/cssx';\nexport const button = sx('bg-[#123456]');\n`,
     );
 
-    const result = await runJson(['validate', '--json', '--theme', 'theme.css', '--policy', 'policy.json', 'Button.tsx'], cwd);
+    const result = await runJson(
+      ['validate', '--json', '--theme', 'theme.css', '--policy', 'policy.json', 'Button.tsx'],
+      cwd,
+    );
     expect(result.exitCode).toBe(1);
     expect(result.json.diagnostics).toEqual([
       expect.objectContaining({
@@ -131,9 +144,7 @@ describe('cssx agent CLI', () => {
     const migrateFile = join(cwd, 'Migrated.tsx');
     const migrateSource = `export const Button = () => <button className="p-4" />;\n`;
     await writeFile(migrateFile, migrateSource);
-    expect(
-      await runCssxCli(['migrate', '--from', 'tailwind', migrateFile], { cwd, stdout: () => undefined }),
-    ).toBe(0);
+    expect(await runCssxCli(['migrate', '--from', 'tailwind', migrateFile], { cwd, stdout: () => undefined })).toBe(0);
     expect(await readFile(migrateFile, 'utf8')).toBe(migrateSource);
   });
 

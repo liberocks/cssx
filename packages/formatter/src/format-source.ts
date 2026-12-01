@@ -1,5 +1,5 @@
-import { parseSync } from 'oxc-parser';
 import { splitCandidateList } from '@cssxio/compiler';
+import { parseSync } from 'oxc-parser';
 
 import { formatUtilityList } from './format-utility-list';
 import {
@@ -90,10 +90,18 @@ export function formatSource(source: string, options: FormatSourceOptions): Form
  * This read-only scanner shares the formatter's parser, import binding, and shadowing rules.
  */
 export function analyzeCssxSource(source: string, options: FormatSourceOptions): CssxSourceAnalysis {
+  return analyzeCssxSourceWithParser(source, options, parseSync);
+}
+
+function analyzeCssxSourceWithParser(
+  source: string,
+  options: FormatSourceOptions,
+  parse: typeof parseSync,
+): CssxSourceAnalysis {
   const { filename, importSource = '@cssxio/cssx' } = options;
   let parsed: ReturnType<typeof parseSync>;
   try {
-    parsed = parseSync(filename, source, { sourceType: 'module' });
+    parsed = parse(filename, source, { sourceType: 'module' });
   } catch (error) {
     return { candidates: [], diagnostics: [{ message: errorMessage(error) }] };
   }
@@ -118,8 +126,9 @@ export function analyzeCssxSource(source: string, options: FormatSourceOptions):
     }
     for (const argument of node.arguments ?? []) {
       for (const literal of staticStringNodes(argument)) {
-        const value = stringValue(literal);
-        if (value === undefined || value.length === 0) {
+        // `staticStringNodes` guarantees a cooked string literal here.
+        const value = stringValue(literal)!;
+        if (value.length === 0) {
           continue;
         }
         let names: readonly string[];
@@ -133,7 +142,8 @@ export function analyzeCssxSource(source: string, options: FormatSourceOptions):
         let valueOffset = 0;
         for (const candidate of names) {
           const candidateOffset = value.indexOf(candidate, valueOffset);
-          const offset = candidateOffset < 0 ? valueOffset : candidateOffset;
+          // `splitCandidateList` only returns complete substrings of `value`.
+          const offset = candidateOffset;
           const exactSourceMap = rawValue === value;
           candidates.push({
             candidate,
@@ -145,9 +155,19 @@ export function analyzeCssxSource(source: string, options: FormatSourceOptions):
       }
     }
   });
-  candidates.sort((left, right) => left.start - right.start || left.end - right.end || left.candidate.localeCompare(right.candidate));
-  diagnostics.sort((left, right) => (left.start ?? -1) - (right.start ?? -1) || left.message.localeCompare(right.message));
+  candidates.sort(
+    (left, right) => left.start - right.start || left.end - right.end || compareText(left.candidate, right.candidate),
+  );
+  diagnostics.sort(compareSourceDiagnostics);
   return { candidates, diagnostics };
+}
+
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function compareSourceDiagnostics(left: CssxSourceDiagnostic, right: CssxSourceDiagnostic): number {
+  return (left.start ?? -1) - (right.start ?? -1) || compareText(left.message, right.message);
 }
 
 function staticStringNodes(node: Node | undefined): Node[] {
@@ -672,4 +692,7 @@ export const formatSourceInternals = {
   errorMessage,
   staticStringNodes,
   stringValue,
+  analyzeCssxSourceWithParser,
+  compareSourceDiagnostics,
+  compareText,
 };

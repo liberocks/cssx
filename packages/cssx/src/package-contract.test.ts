@@ -131,6 +131,11 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
       'cssx-format': './dist/cli.js',
       'cssx-migrate': './dist/migrate-cli.js',
     });
+    for (const binary of Object.values(manifest.bin ?? {})) {
+      expect(await readFile(join(workspaceRoot, 'packages/formatter', binary), 'utf8')).toMatch(
+        /^#!\/usr\/bin\/env node\n/,
+      );
+    }
     const formatter = await import('@cssxio/formatter');
     expect(typeof formatter.formatSource).toBe('function');
     expect(typeof formatter.formatUtilityList).toBe('function');

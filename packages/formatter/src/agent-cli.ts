@@ -1,20 +1,19 @@
-#!/usr/bin/env node
+import {
+  describeUtilityRecipe,
+  evaluateCssxPolicy,
+  parseTheme,
+  splitCandidateList,
+  validateCssxPolicy,
+  validateUtilityCandidate,
+} from '@cssxio/compiler';
 import { realpathSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  describeUtilityRecipe,
-  evaluateCssxPolicy,
-  parseTheme,
-  validateCssxPolicy,
-  validateUtilityCandidate,
-} from '@cssxio/compiler';
-
 import { defaultIgnored, readIgnorePatterns, resolveFiles, runCli } from './cli';
-import { runMigrateCli } from './migrate-cli';
 import { analyzeCssxSource, type CssxSourceCandidate } from './format-source';
+import { runMigrateCli } from './migrate-cli';
 
 type Command = 'validate' | 'explain' | 'tokens' | 'inspect' | 'analyze';
 
@@ -74,7 +73,9 @@ export function launchCssxCli(
     return undefined;
   }
   return runCssxCli(arguments_)
-    .then(setExitCode)
+    .then((exitCode) => {
+      setExitCode(exitCode);
+    })
     .catch((error: unknown) => {
       console.error(error);
       setExitCode(2);
@@ -111,15 +112,11 @@ export async function runCssxCli(arguments_: readonly string[], io: AgentCliIo =
       stdout(agentUsage());
       return 0;
     }
-    return await runReadOnlyCommand(options, cwd, io, stdout, stderr);
+    return await runReadOnlyCommand(options, cwd, io, stdout);
   } catch (error) {
     const message = errorMessage(error);
     if (options?.json || arguments_.includes('--json')) {
-      stdout(
-        JSON.stringify(
-          failureReport(options?.command ?? commandFromArgs(arguments_), message, 'cssx/cli-error'),
-        ),
-      );
+      stdout(JSON.stringify(failureReport(options?.command ?? commandFromArgs(arguments_), message, 'cssx/cli-error')));
     } else {
       stderr(message);
     }
@@ -132,7 +129,6 @@ async function runReadOnlyCommand(
   cwd: string,
   io: AgentCliIo,
   stdout: (message: string) => void,
-  stderr: (message: string) => void,
 ): Promise<number> {
   if (options.command === 'explain') {
     if (options.positionals.length !== 1) {
@@ -163,6 +159,10 @@ async function runReadOnlyCommand(
   }
   if (options.command === 'explain') {
     const candidate = options.positionals[0]!;
+    const parsedCandidates = splitCandidateList(candidate);
+    if (parsedCandidates.length !== 1 || parsedCandidates[0] !== candidate) {
+      throw new CliUsageError('cssx explain accepts exactly one utility candidate, not a utility list.');
+    }
     try {
       validateUtilityCandidate(candidate, theme);
       const recipe = describeUtilityRecipe(candidate, theme);
@@ -201,13 +201,11 @@ async function runReadOnlyCommand(
       command: 'validate',
       files: inspected.files.map(({ file, candidates }) => ({ file, candidates: candidates.length })),
       diagnostics,
-      policy: inspected.policyReport
-        ? {
-            schemaVersion: inspected.policyReport.schemaVersion,
-            suppressions: inspected.policyReport.suppressions,
-            summary: inspected.policyReport.summary,
-          }
-        : undefined,
+      policy: {
+        schemaVersion: inspected.policyReport.schemaVersion,
+        suppressions: inspected.policyReport.suppressions,
+        summary: inspected.policyReport.summary,
+      },
       summary: {
         filesChecked: inspected.files.length,
         candidatesChecked: inspected.candidates.length,
@@ -307,11 +305,7 @@ async function loadProjectContext(options: AgentCliOptions, cwd: string) {
 
 async function resolveCommandFiles(options: AgentCliOptions, cwd: string, io: AgentCliIo): Promise<string[]> {
   const requestedPaths =
-    options.command === 'inspect'
-      ? options.positionals
-      : options.positionals.length > 0
-        ? options.positionals
-        : ['.'];
+    options.command === 'inspect' ? options.positionals : options.positionals.length > 0 ? options.positionals : ['.'];
   if (options.command === 'inspect') {
     const filename = resolve(cwd, requestedPaths[0]!);
     const info = await (io.stat ?? stat)(filename);
@@ -352,7 +346,7 @@ async function inspectFiles(
       diagnostics.push(
         diagnostic('cssx/source-parse', 'error', issue.message, {
           file: relativeFile,
-          range: issue.start === undefined ? undefined : rangeAtOffsets(source, issue.start, issue.end ?? issue.start),
+          range: sourceIssueRange(source, issue),
         }),
       );
     }
@@ -394,13 +388,13 @@ async function inspectFiles(
     theme,
   });
   for (const finding of policyReport.diagnostics) {
-    const file = finding.location?.source;
-    const range = finding.location
-      ? {
-          start: { line: finding.location.line ?? 0, column: finding.location.column ?? 0 },
-          end: { line: finding.location.endLine ?? finding.location.line ?? 0, column: finding.location.endColumn ?? finding.location.column ?? 0 },
-        }
-      : undefined;
+    // Every policy input above has a workspace path and complete zero-based range.
+    const location = finding.location!;
+    const file = location.source!;
+    const range = {
+      start: { line: location.line!, column: location.column! },
+      end: { line: location.endLine!, column: location.endColumn! },
+    };
     diagnostics.push(
       diagnostic(finding.ruleId, finding.severity, finding.message, {
         candidate: finding.candidate,
@@ -410,14 +404,7 @@ async function inspectFiles(
       }),
     );
   }
-  diagnostics.sort(
-    (left, right) =>
-      compare(left.file ?? '', right.file ?? '') ||
-      (left.range?.start.line ?? -1) - (right.range?.start.line ?? -1) ||
-      (left.range?.start.column ?? -1) - (right.range?.start.column ?? -1) ||
-      compare(left.code, right.code) ||
-      compare(left.candidate ?? '', right.candidate ?? ''),
-  );
+  diagnostics.sort(compareDiagnostics);
   return { files, candidates, diagnostics, policyReport };
 }
 
@@ -458,15 +445,25 @@ function parseAgentArguments(arguments_: readonly string[]): AgentCliOptions {
       json = true;
     } else if (argument === '--help' || argument === '-h') {
       help = true;
-    } else if (argument === '--theme' || argument === '--policy' || argument === '--import-source' || argument === '--ignore-path') {
+    } else if (
+      argument === '--theme' ||
+      argument === '--policy' ||
+      argument === '--import-source' ||
+      argument === '--ignore-path'
+    ) {
       const value = arguments_[index + 1];
       if (!value || value.startsWith('-')) {
         throw new CliUsageError(`${argument} requires a value.`);
       }
-      if (argument === '--theme') themePath = value;
-      else if (argument === '--policy') policyPath = value;
-      else if (argument === '--import-source') importSource = value;
-      else ignorePath = value;
+      if (argument === '--theme') {
+        themePath = value;
+      } else if (argument === '--policy') {
+        policyPath = value;
+      } else if (argument === '--import-source') {
+        importSource = value;
+      } else {
+        ignorePath = value;
+      }
       index += 1;
     } else if (argument.startsWith('--theme=')) {
       themePath = requiredEqualsValue(argument, '--theme');
@@ -497,13 +494,21 @@ function rangeAtOffsets(source: string, start: number, end: number): Location {
   return { start: offsetPosition(source, start), end: offsetPosition(source, end) };
 }
 
+function sourceIssueRange(source: string, issue: { readonly start?: number; readonly end?: number }): Location {
+  const start = typeof issue.start === 'number' ? issue.start : 0;
+  const end = typeof issue.end === 'number' ? issue.end : start;
+  return rangeAtOffsets(source, start, end);
+}
+
 function offsetPosition(source: string, offset: number): { line: number; column: number } {
   let line = 0;
   let lineStart = 0;
   for (let index = 0; index < Math.min(offset, source.length); index += 1) {
     const character = source[index]!;
     if (character === '\r') {
-      if (source[index + 1] === '\n') index += 1;
+      if (source[index + 1] === '\n') {
+        index += 1;
+      }
       line += 1;
       lineStart = index + 1;
     } else if (character === '\n') {
@@ -518,7 +523,12 @@ function diagnostic(
   code: string,
   severity: 'error' | 'warning',
   message: string,
-  details: { readonly file?: string; readonly range?: Location; readonly candidate?: string; readonly suggestion?: string } = {},
+  details: {
+    readonly file?: string;
+    readonly range?: Location;
+    readonly candidate?: string;
+    readonly suggestion?: string;
+  } = {},
 ): CliDiagnostic {
   return { code, severity, message, ...details };
 }
@@ -565,7 +575,9 @@ function compare(left: string, right: string): number {
 
 function commandFromArgs(arguments_: readonly string[]): Command | undefined {
   const command = arguments_[0];
-  return ['validate', 'explain', 'tokens', 'inspect', 'analyze'].includes(command ?? '') ? (command as Command) : undefined;
+  return ['validate', 'explain', 'tokens', 'inspect', 'analyze'].includes(command ?? '')
+    ? (command as Command)
+    : undefined;
 }
 
 function agentUsage(): string {
@@ -584,6 +596,16 @@ function agentUsage(): string {
   ].join('\n');
 }
 
+function compareDiagnostics(left: CliDiagnostic, right: CliDiagnostic): number {
+  return (
+    compare(String(left.file), String(right.file)) ||
+    left.range!.start.line - right.range!.start.line ||
+    left.range!.start.column - right.range!.start.column ||
+    compare(left.code, right.code) ||
+    compare(String(left.candidate), String(right.candidate))
+  );
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -591,8 +613,32 @@ function errorMessage(error: unknown): string {
 class CliUsageError extends Error {}
 class CliConfigurationError extends Error {}
 
-export const agentCliInternals = { parseAgentArguments, rangeAtOffsets, offsetPosition, hasBlockingFindings };
-
-launchCssxCli(import.meta.url, process.argv[1], process.argv.slice(2), (exitCode) => {
+function setProcessExitCode(exitCode: number): void {
   process.exitCode = exitCode;
-});
+}
+
+export const agentCliInternals = {
+  parseAgentArguments,
+  rangeAtOffsets,
+  sourceIssueRange,
+  offsetPosition,
+  hasBlockingFindings,
+  agentUsage,
+  commandFromArgs,
+  requiredEqualsValue,
+  errorMessage,
+  diagnostic,
+  failureReport,
+  emit,
+  renderDiagnostics,
+  isSourceFile,
+  compare,
+  compareDiagnostics,
+  setProcessExitCode,
+  loadProjectContext,
+  resolveCommandFiles,
+  inspectFiles,
+  inspectCandidate,
+};
+
+launchCssxCli(import.meta.url, process.argv[1], process.argv.slice(2), setProcessExitCode);
