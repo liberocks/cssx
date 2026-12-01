@@ -22,6 +22,32 @@ it('compiles CSSX source into transformed JavaScript and utility rules', async (
   expect(result?.candidates).toHaveProperty('p-4');
 });
 
+it('extracts every static recipe branch and preserves dynamic selection for runtime', async () => {
+  const result = await transformCssxModule(
+    `import { variants, props } from '@cssxio/cssx';
+const button = variants({
+  base: 'inline-flex',
+  variants: {
+    intent: { primary: 'bg-blue-600', outline: 'border' },
+    disabled: { true: 'opacity-50', false: null },
+  },
+  defaultVariants: { intent: 'primary', disabled: false },
+  compoundVariants: [{ intent: 'outline', disabled: true, class: 'ring-1' }],
+});
+export const className = props(button({ intent: 'outline', disabled: true })).className;`,
+    '/project/Button.tsx',
+    { mode: 'production' },
+  );
+
+  expect(result?.code).toContain('button({');
+  expect(result?.code).toContain('variants({');
+  expect(result?.candidates).toHaveProperty('bg-blue-600');
+  expect(result?.candidates).toHaveProperty('border');
+  expect(result?.candidates).toHaveProperty('opacity-50');
+  expect(result?.candidates).toHaveProperty('ring-1');
+  expect(serializeCss(result?.rules ?? [])).toContain('opacity:');
+});
+
 it('extracts CSSX styles passed to Effect UI HTML class builders', async () => {
   const result = await transformCssxModule(
     `import * as cssx from '@cssxio/cssx';

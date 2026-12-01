@@ -506,8 +506,9 @@ void props;
   });
 
   it('keeps the built runtime and a fixed generated-CSS fixture within budget', async () => {
-    await expectArtifactWithinBudget('packages/cssx/dist/index.js', { raw: 1_800, gzip: 750, brotli: 650 });
-    await expectArtifactWithinBudget('packages/cssx/dist/index.cjs', { raw: 3_000, gzip: 1_200, brotli: 1_000 });
+    // Typed recipe selection adds ~1 KB gzip to the runtime; these ceilings leave modest room for maintenance.
+    await expectArtifactWithinBudget('packages/cssx/dist/index.js', { raw: 2_800, gzip: 1_200, brotli: 1_100 });
+    await expectArtifactWithinBudget('packages/cssx/dist/index.cjs', { raw: 3_300, gzip: 1_450, brotli: 1_300 });
 
     const runnerPath = join(fixtureDirectory, 'compile-fixture.mjs');
     await writeFile(
@@ -583,15 +584,16 @@ void props;
       gzip: 205_000,
       brotli: 113_000,
     });
+    // Static recipe parsing and branch extraction add ~0.9 KB gzip to the Babel transform.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
-      raw: 25_000,
-      gzip: 5_500,
-      brotli: 4_900,
+      raw: 21_500,
+      gzip: 6_600,
+      brotli: 5_900,
     });
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.cjs', {
-      raw: 25_000,
-      gzip: 5_800,
-      brotli: 5_200,
+      raw: 22_300,
+      gzip: 6_900,
+      brotli: 6_100,
     });
     await expectArtifactWithinBudget(`packages/unplugin/dist/${adapterChunk}`, {
       raw: 36_500,

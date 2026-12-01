@@ -19,6 +19,7 @@ const createState = (): FileState => {
     ]),
     styleCandidates: new Map([['styles', { root: ['p-4'], icon: ['m-2'] }]]),
     styleClasses: new Map([['styles', { root: 'composite-root', icon: 'composite-icon' }]]),
+    variantRecipes: new Map(),
     liveCandidates: new Set(),
     composites: new Map([
       ['composite-root', ['atom-root']],
@@ -67,4 +68,21 @@ it('retains the whole map for dynamic access and non-member references', () => {
   const directState = createState();
   analyzeReferences('const styles = {}; consume(styles);', directState);
   expect(directState.liveCandidates).toEqual(new Set(['p-4', 'm-2']));
+});
+
+it('retains every compiled branch only when a recipe binding is reachable', () => {
+  const state = createState();
+  state.variantRecipes.set('button', {
+    candidates: ['flex', 'bg-blue-600', 'border'],
+    classNames: ['button-base', 'button-intent', 'button-compound'],
+  });
+  analyzeReferences('const styles = {}; const button = {}; const selected = button({ intent: "outline" });', state);
+  expect(state.liveCandidates).toEqual(new Set(['flex', 'bg-blue-600', 'border']));
+  expect(state.liveFallbackClasses).toEqual(new Set(['button-base', 'button-intent', 'button-compound']));
+
+  const unused = createState();
+  unused.variantRecipes.set('button', { candidates: ['bg-blue-600'], classNames: ['button-base'] });
+  analyzeReferences('const styles = {}; const button = {}; const unrelated = true;', unused);
+  expect(unused.liveCandidates).toEqual(new Set());
+  expect(unused.liveFallbackClasses).toEqual(new Set());
 });

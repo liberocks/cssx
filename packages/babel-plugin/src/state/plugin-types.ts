@@ -38,6 +38,11 @@ export interface FileState {
   readonly styleCandidates: Map<string, Readonly<Record<string, readonly string[]>>>;
   /** Composite class stored by style key for each local styles variable. */
   readonly styleClasses: Map<string, Readonly<Record<string, string>>>;
+  /** Utility branches retained by a recipe binding that is reachable at runtime. */
+  readonly variantRecipes: Map<
+    string,
+    { readonly candidates: readonly string[]; readonly classNames: readonly string[] }
+  >;
   /** Generated class name for each source candidate seen in this module. */
   readonly classes: Map<string, string>;
   /** First source location recorded for each source candidate. */

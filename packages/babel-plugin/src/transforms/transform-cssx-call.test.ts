@@ -30,6 +30,7 @@ function transformCalls(source: string, options: CssxPluginOptions = {}) {
                 styles: new Map(),
                 styleCandidates: new Map(),
                 styleClasses: new Map(),
+                variantRecipes: new Map(),
                 classes: new Map(),
                 candidateOrigins: new Map(),
                 liveCandidates: new Set(),

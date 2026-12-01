@@ -16,7 +16,7 @@ import { isCssxImport } from './is-cssx-import';
 export function importedFunctionBinding(
   path: NodePath<import('@babel/types').CallExpression>,
   localName: string,
-  importedName: 'create' | 'props' | 'sx',
+  importedName: 'create' | 'props' | 'sx' | 'variants',
   t: typeof babelTypes,
   importSource: string,
 ): boolean {

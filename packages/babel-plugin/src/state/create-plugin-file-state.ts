@@ -14,6 +14,7 @@ export function createPluginFileState(options: CssxPluginOptions): FileState {
     styles: new Map(),
     styleCandidates: new Map(),
     styleClasses: new Map(),
+    variantRecipes: new Map(),
     classes: new Map(),
     candidateOrigins: new Map(),
     liveCandidates: new Set(),

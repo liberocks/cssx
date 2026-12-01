@@ -168,6 +168,26 @@ describe('scanNativeStaticSxModule', () => {
     expect(native.findCssxCalls).not.toHaveBeenCalled();
   });
 
+  it('does not route recipe modules through the restricted native sx scanner', async () => {
+    const native = { findCssxCalls: vi.fn(() => [call]) };
+    const recipeSource = `import { variants as recipe, sx } from '@cssxio/cssx';
+const button = recipe({ variants: { intent: { primary: 'bg-blue-600' } } });
+export const value = [button({ intent: 'primary' }), sx('p-4')];`;
+
+    await expect(
+      scanNativeStaticSxModule(
+        recipeSource,
+        stableFileName,
+        '/project',
+        options,
+        createClassNameAllocator(),
+        stableFileName,
+        native,
+      ),
+    ).resolves.toEqual({ handled: false });
+    expect(native.findCssxCalls).not.toHaveBeenCalled();
+  });
+
   it('falls back when native analysis is unavailable, fails, or finds dynamic entries', async () => {
     await expect(
       scanNativeStaticSxModule(

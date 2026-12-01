@@ -19,6 +19,7 @@ function createState(): FileState {
     styles: new Map([['styles', records.styles]]),
     styleCandidates: new Map([['styles', records.candidates]]),
     styleClasses: new Map([['styles', records.classNames]]),
+    variantRecipes: new Map(),
     classes: new Map(Object.entries(records.classes)),
     candidateOrigins: new Map(),
     liveCandidates: new Set(),

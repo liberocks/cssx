@@ -5,6 +5,7 @@ import { loadTheme } from '../core/load-theme';
 import type { CssxPluginOptions } from '../core/options';
 import type { CssxSourceModule } from '../native/stylesheet-types';
 import { applySourceEdits } from './apply-source-edits';
+import { containsCssxVariantsCall } from './contains-cssx-variants-call';
 import { loadNativeAnalyzer } from './load-native-analyzer';
 
 /** Static CSSX call data returned by the native Oxc analyzer. */
@@ -78,6 +79,7 @@ export async function scanNativeStaticSxModule(
     options.mode !== 'development' ||
     options.stableClassNames !== true ||
     options.stableClassNameStrategy !== 'module-order' ||
+    containsCssxVariantsCall(source, options.importSource ?? '@cssxio/cssx') ||
     !source.includes(options.importSource ?? '@cssxio/cssx')
   ) {
     return { handled: false };
