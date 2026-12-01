@@ -97,7 +97,7 @@ describe('project source scanning', () => {
 
       expect(modules).toHaveLength(1);
       expect(modules[0]?.candidates).toHaveProperty('p-4');
-      expect(await readFile(manifestPath, 'utf8')).toContain('s1x');
+      expect(await readFile(manifestPath, 'utf8')).toContain('s0x');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -607,7 +607,7 @@ describe('project source scanning', () => {
     }
   });
 
-  it('scans MDX with the production classname allocator when stable naming is disabled', async () => {
+  it('keeps a singleton MDX utility as its production atom class when stable naming is disabled', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-mdx-serial-'));
     try {
       await installFakeMdxCompiler(
@@ -623,7 +623,8 @@ describe('project source scanning', () => {
 
       expect(modules).toHaveLength(1);
       expect(modules[0]?.candidates).toHaveProperty('p-4');
-      expect(Object.keys(modules[0]?.composites ?? [])[0]).toBe('s0x');
+      expect(modules[0]?.candidates['p-4']).toBe('s0x');
+      expect(modules[0]?.composites).toEqual({});
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -41,7 +41,8 @@ describe('CSSX semantic conflict classifier', () => {
   it('keeps only the final atom when one style repeats a semantic group', () => {
     const result = compileStyleRecords({ root: 'p-4 p-5' });
 
-    expect(result.composites[result.classNames.root!]).toEqual([result.classes['p-5']]);
+    expect(result.classNames.root).toBe(result.classes['p-5']);
+    expect(result.composites).toEqual({});
   });
 
   it('uses null-class tombstones to clear every semantic domain of reset utilities', () => {

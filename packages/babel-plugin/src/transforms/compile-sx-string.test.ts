@@ -24,7 +24,8 @@ it('compiles utility strings and records class, candidate, origin, and composite
   expect(state.classes.has('p-4')).toBe(true);
   expect(state.candidateOrigins.get('p-4')).toEqual({ line: 2, column: 4 });
   expect(state.liveCandidates).toEqual(new Set(['p-4']));
-  expect(state.liveComposites).toEqual(new Set([className]));
+  expect(className).toBe(state.classes.get('p-4'));
+  expect(state.liveComposites).toEqual(new Set());
 });
 
 it('supports stable source names, blank input, and passes unknown tokens through with diagnostics', () => {

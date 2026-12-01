@@ -513,7 +513,7 @@ describe('CSSX Babel plugin', () => {
       )
     ).css;
 
-    expect(Object.keys(metadata.composites)).toHaveLength(5);
+    expect(Object.keys(metadata.composites)).toHaveLength(1);
     expect(metadata.atomicClasses.length).toBeGreaterThan(0);
     expect(css).toContain(`.${Object.keys(metadata.composites)[0]}`);
   });

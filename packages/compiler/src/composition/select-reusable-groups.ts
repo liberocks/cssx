@@ -15,6 +15,9 @@ export function selectReusableGroups(
   budget: number | 'auto',
 ): readonly ReusableGroup[] {
   if (budget === 'auto') {
+    const estimateCompressedTransferGain = (group: ReusableGroup) =>
+      2 * group.compositionIndexes.length * (group.atomicClasses.length - 1) - group.atomicClasses.length;
+
     return groups
       .filter((group) => estimateCompressedTransferGain(group) > 0)
       .sort(
@@ -37,17 +40,4 @@ export function selectReusableGroups(
     coverage += group.coverage;
   }
   return selected;
-}
-
-/**
- * Estimates savings across the runtime class record and rendered HTML.
- *
- * Each use saves the replaced class tokens in both representations. Each
- * emitted atom rule pays for one selector alias; this is a bounded token model
- * for Brotli-oriented selection, not a substitute for the artifact benchmarks.
- */
-function estimateCompressedTransferGain(group: ReusableGroup): number {
-  const atomCount = group.atomicClasses.length;
-  const useCount = group.compositionIndexes.length;
-  return 2 * useCount * (atomCount - 1) - atomCount;
 }
