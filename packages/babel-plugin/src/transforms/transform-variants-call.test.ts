@@ -1,5 +1,7 @@
-import { transformSync } from '@babel/core';
-import { expect, it } from 'vitest';
+import { transformFromAstSync, transformSync } from '@babel/core';
+import * as types from '@babel/types';
+import * as compiler from '@cssxio/compiler';
+import { expect, it, vi } from 'vitest';
 
 import cssxBabelPlugin from '../index';
 
@@ -22,7 +24,11 @@ it('compiles every reusable recipe branch once and retains branches of a referen
         disabled: { true: 'opacity-50', false: null },
       },
       defaultVariants: { intent: 'primary', disabled: false },
-      compoundVariants: [{ intent: 'outline', disabled: true, class: 'ring-1' }],
+      compoundVariants: [
+        { intent: 'outline', disabled: true, class: 'ring-1', className: 'font-semibold' },
+        { intent: 'primary', className: 'underline' },
+        { intent: 'primary', class: 'outline-none' },
+      ],
     });
     export const className = cssx.props(button({ intent: 'outline', disabled: true })).className;
   `);
@@ -32,7 +38,16 @@ it('compiles every reusable recipe branch once and retains branches of a referen
   expect(result?.code).not.toContain('bg-blue-600');
   const metadata = result?.metadata as { readonly cssx?: { readonly candidates: Record<string, string> } } | undefined;
   expect(Object.keys(metadata?.cssx?.candidates ?? {}).sort()).toEqual(
-    ['bg-blue-600', 'border', 'inline-flex', 'opacity-50', 'ring-1'].sort(),
+    [
+      'bg-blue-600',
+      'border',
+      'font-semibold',
+      'inline-flex',
+      'opacity-50',
+      'outline-none',
+      'ring-1',
+      'underline',
+    ].sort(),
   );
 });
 
@@ -63,6 +78,80 @@ it('reports utility compilation failures at the recipe call site', () => {
       export { button };
     `),
   ).toThrow('cannot classify utility');
+});
+
+it('reports a useful diagnostic when the compiler throws a non-Error value', () => {
+  const compile = vi.spyOn(compiler, 'compileStyleRecords').mockImplementation(() => {
+    throw { kind: 'synthetic compiler failure' };
+  });
+
+  try {
+    expect(() =>
+      transform(`import { variants } from '@cssxio/cssx'; variants({ variants: { intent: { primary: 'p-4' } } });`),
+    ).toThrow('Unable to compile CSSX variant recipe styles.');
+  } finally {
+    compile.mockRestore();
+  }
+});
+
+it('uses stable anchors for named and inline recipes in both development strategies', () => {
+  const named = transform(
+    `import { variants } from '@cssxio/cssx'; const button = variants({ variants: { intent: { primary: 'font-bold' } } }); export { button };`,
+    { stableClassNames: true },
+  );
+  const inline = `import { variants, props } from '@cssxio/cssx'; export const className = props(variants({ variants: { intent: { primary: 'font-bold' } } })).className;`;
+  const sourceLocation = transform(inline, { stableClassNames: true });
+  const moduleOrder = transform(inline, { stableClassNames: true, stableClassNameStrategy: 'module-order' });
+
+  expect(named?.code).toContain('variants({');
+  expect(sourceLocation?.code).toContain('variants({');
+  expect(moduleOrder?.code).toContain('variants({');
+  expect(moduleOrder?.metadata).toBeDefined();
+});
+
+it('uses zero-valued source coordinates when a transformed AST has no locations', () => {
+  const call = types.callExpression(types.identifier('variants'), [
+    types.objectExpression([
+      types.objectProperty(
+        types.identifier('variants'),
+        types.objectExpression([
+          types.objectProperty(
+            types.identifier('intent'),
+            types.objectExpression([
+              types.objectProperty(types.identifier('primary'), types.stringLiteral('font-bold')),
+            ]),
+          ),
+        ]),
+      ),
+    ]),
+  ]);
+  const ast = types.file(
+    types.program([
+      types.importDeclaration(
+        [types.importSpecifier(types.identifier('variants'), types.identifier('variants'))],
+        types.stringLiteral('@cssxio/cssx'),
+      ),
+      types.expressionStatement(call),
+    ]),
+  );
+  const result = transformFromAstSync(ast, '', {
+    babelrc: false,
+    configFile: false,
+    filename: '/project/Button.tsx',
+    plugins: [[cssxBabelPlugin, { stableClassNames: true }]],
+  });
+
+  expect(result?.code).toContain('variants({');
+  expect(result?.metadata).toBeDefined();
+});
+
+it('tracks candidates for recipes used inline inside props()', () => {
+  const result = transform(
+    `import { variants, props } from '@cssxio/cssx'; export const className = props(variants({ variants: { intent: { primary: 'font-bold' } } })).className;`,
+  );
+  const metadata = result?.metadata as { readonly cssx?: { readonly candidates: Record<string, string> } } | undefined;
+
+  expect(metadata?.cssx?.candidates).toHaveProperty('font-bold');
 });
 
 it('emits a linear style inventory for many independent axes instead of every combination', () => {

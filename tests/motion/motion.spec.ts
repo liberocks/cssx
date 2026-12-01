@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { compileUtilities } from '../../packages/compiler/src/index';
+import { compileStyleMap, compileUtilities, serializeCss } from '../../packages/compiler/src/index';
+import { props, variants } from '../../packages/cssx/src/index';
+import type { VariantRecipeDefinition } from '../../packages/cssx/src/types';
+
+type ButtonRecipeAxes = {
+  readonly intent: { readonly outline: string };
+  readonly disabled: { readonly true: string; readonly false: null };
+};
 
 /** Creates deterministic class names for browser motion fixtures. */
 function className(candidate: string): string {
@@ -12,6 +19,63 @@ function className(candidate: string): string {
 }
 
 test.describe('CSSX native motion', () => {
+  test('matches static styles with a dynamically selected typed recipe', async ({ page }) => {
+    const compiled = await compileStyleMap({
+      base: 'inline-flex rounded-md px-4 py-2 bg-white text-slate-900',
+      outline: 'border border-slate-300 bg-white',
+      disabled: 'opacity-50 pointer-events-none',
+      outlineDisabled: 'border-2 ring-2',
+    });
+    const button = variants({
+      base: compiled.styles.base,
+      variants: {
+        intent: { outline: compiled.styles.outline },
+        disabled: { true: compiled.styles.disabled, false: null },
+      },
+      defaultVariants: { intent: 'outline', disabled: false },
+      compoundVariants: [{ intent: 'outline', disabled: true, class: compiled.styles.outlineDisabled }],
+    } as unknown as VariantRecipeDefinition<ButtonRecipeAxes>);
+    const staticClassName = props(
+      compiled.styles.base,
+      compiled.styles.outline,
+      compiled.styles.disabled,
+      compiled.styles.outlineDisabled,
+      'app-button',
+    ).className;
+
+    await page.setContent(`
+      <style>${serializeCss(compiled.rules)}</style>
+      <style>.app-button { border-radius: 0; }</style>
+      <button id="static" disabled class="${staticClassName}">Static selection</button>
+      <button id="runtime" data-intent="outline" disabled class="pending">Runtime selection</button>
+    `);
+
+    const selection = await page.locator('#runtime').evaluate((element) => ({
+      intent: (element as HTMLElement).dataset.intent as 'outline',
+      disabled: (element as HTMLButtonElement).disabled,
+      className: 'app-button',
+    }));
+    const runtimeClassName = props(button(selection)).className;
+    await page
+      .locator('#runtime')
+      .evaluate((element, className) => element.setAttribute('class', className), runtimeClassName);
+    const readStyles = async (selector: string) =>
+      page.locator(selector).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          display: style.display,
+          borderTopWidth: style.borderTopWidth,
+          paddingLeft: style.paddingLeft,
+          opacity: style.opacity,
+          backgroundColor: style.backgroundColor,
+          borderRadius: style.borderRadius,
+        };
+      });
+
+    expect(runtimeClassName).toBe(staticClassName);
+    await expect.poll(() => readStyles('#runtime')).toEqual(await readStyles('#static'));
+  });
+
   test('matches custom open state, built-in state, direction, dark, group, and peer selectors', async ({ page }) => {
     const candidates = [
       'data-open:text-red-500',

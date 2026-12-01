@@ -43,6 +43,49 @@ export const docExamples = {
       lang: 'tsx',
     },
   ],
+  'utilities/component-recipes': [
+    {
+      code: `import * as cssx from '@cssxio/cssx';
+
+const button = cssx.variants({
+  base: 'inline-flex items-center rounded-md font-medium',
+  variants: {
+    intent: {
+      primary: 'bg-blue-600 text-white',
+      outline: 'border border-slate-300 bg-transparent text-slate-900',
+    },
+    size: {
+      sm: 'h-8 px-3 text-sm',
+      lg: 'h-12 px-5 text-base',
+    },
+    disabled: {
+      true: 'cursor-not-allowed opacity-50',
+      false: null,
+    },
+  },
+  defaultVariants: { intent: 'primary', size: 'sm', disabled: false },
+  compoundVariants: [
+    { intent: 'outline', disabled: true, class: 'border-slate-400' },
+  ],
+});
+
+type ButtonProps = NonNullable<Parameters<typeof button>[0]>;
+
+export function Button(props: ButtonProps) {
+  const className = cssx.props(button({ ...props, className: 'app-button' })).className;
+  return <button disabled={props.disabled ?? false} className={className}>Save changes</button>;
+}`,
+      lang: 'tsx',
+    },
+    {
+      code: `// CVA returns a class string.
+const cvaClassName = cvaButton({ intent: 'outline' });
+
+// CSSX returns compiled style inputs; compose them through props().
+const cssxClassName = cssx.props(cssxButton({ intent: 'outline' })).className;`,
+      lang: 'ts',
+    },
+  ],
   'utilities/containment-rendering': [
     {
       code: 'const styles = cssx.create({\n  logo: \'[mask-type:luminance] text-[14px] contain-[layout paint] bg-[url("/hero.svg")]\',\n});\n\n<div {...cssx.props(styles.logo)} />;',

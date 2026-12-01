@@ -69,6 +69,12 @@ it('rejects an untransformed recipe before it can return uncompiled utility stri
   ).toThrow('cssx.variants() must be compiled before runtime use');
 });
 
+it('rejects a malformed transformed variants table', () => {
+  expect(() => variants({ variants: [] } as unknown as VariantRecipeDefinition)).toThrow(
+    'cssx.variants() must be compiled before runtime use (variants).',
+  );
+});
+
 it('selects only one branch per axis when a recipe has many independent axes', () => {
   const axes = Object.fromEntries(
     Array.from({ length: 12 }, (_, index) => [

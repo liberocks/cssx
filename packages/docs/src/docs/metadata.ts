@@ -101,6 +101,28 @@ export const docsMetadata: Record<string, DocMetadata> = {
     searchText:
       "cssx stores the style groups that each compiled style changes. the browser can then merge compiled styles without reading utility syntax. composition result broad directional utility followed by a narrower one only the overlapping declaration atom is replaced. same semantic write group the later compiled style wins. logical and physical writes remain independently composable. filters, backdrop filters, transforms, gradients, and rings their channels compose independently. normal-nums, filter-none, backdrop-filter-none reset all related channels. space-* and divide-* remain a child-selector-scoped atom. example const styles = cssx.create({ base: 'px-4 scale-95', override: 'pr-2 scale-x-105', }); <div {...cssx.props(styles.base, styles.override)} />; create input is intentionally static. dynamic utility strings should remain raw class strings or be modeled as explicit static style choices.",
   },
+  'utilities/component-recipes': {
+    title: 'Component recipes',
+    description: 'Typed static variant recipes with defaults, boolean choices, compounds, and class composition.',
+    section: 'Advanced',
+    order: 23,
+    keywords: [
+      'component recipe',
+      'variants',
+      'CVA',
+      'class variance authority',
+      'default variants',
+      'compound variants',
+    ],
+    headings: [
+      { depth: 2, slug: 'declare-a-recipe', text: 'Declare a recipe' },
+      { depth: 2, slug: 'select-and-compose-styles', text: 'Select and compose styles' },
+      { depth: 2, slug: 'migrate-from-cva', text: 'Migrate from CVA' },
+      { depth: 2, slug: 'static-extraction-and-size', text: 'Static extraction and size' },
+    ],
+    searchText:
+      'cssx.variants typed component recipe base variants defaultVariants compoundVariants boolean branches null suppress default. selection function returns compiled style inputs. cssx.props(button({intent: outline})).className. class and className append raw external classes after variants. output order base, selected axes in declaration order, matching compounds in declaration order, class, className. TypeScript infers axis and option values and rejects unknown values. migrate from cva by replacing cva with cssx.variants and composing the selected result with props; CSSX returns style inputs, not a class string. recipe definitions must be static object literals at module scope. every static branch is compiled once. combinations are selected at runtime and no cartesian product is generated.',
+  },
   'utilities/containment-rendering': {
     title: 'Containment and rendering',
     description: 'Content visibility, containment, intrinsic sizes, and image rendering.',

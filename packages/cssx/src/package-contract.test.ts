@@ -506,7 +506,7 @@ void props;
   });
 
   it('keeps the built runtime and a fixed generated-CSS fixture within budget', async () => {
-    // Typed recipe selection adds ~1 KB gzip to the runtime; these ceilings leave modest room for maintenance.
+    // Keep the public recipe runtime close to the currently measured ESM and CJS artifacts.
     await expectArtifactWithinBudget('packages/cssx/dist/index.js', { raw: 2_800, gzip: 1_200, brotli: 1_100 });
     await expectArtifactWithinBudget('packages/cssx/dist/index.cjs', { raw: 3_300, gzip: 1_450, brotli: 1_300 });
 
@@ -584,7 +584,7 @@ void props;
       gzip: 205_000,
       brotli: 113_000,
     });
-    // Static recipe parsing and branch extraction add ~0.9 KB gzip to the Babel transform.
+    // Static recipe parsing and branch extraction are included in the compiler transform artifact.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
       raw: 21_500,
       gzip: 6_600,

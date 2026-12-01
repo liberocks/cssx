@@ -75,7 +75,30 @@ export function readVariantRecipe(
     throw diagnosticError(valuePath, `cssx.variants() ${label} values must be string, boolean, or null literals.`);
   }
 
+  /** Returns an alias initializer only when the style reference is its sole use. */
+  function staticStringSourcePath(valuePath: NodePath): NodePath {
+    if (!valuePath.isIdentifier()) {
+      return valuePath;
+    }
+    const binding = valuePath.scope.getBinding(valuePath.node.name);
+    if (
+      !binding?.constant ||
+      binding.constantViolations.length !== 0 ||
+      binding.referencePaths.length !== 1 ||
+      binding.referencePaths[0]?.node !== valuePath.node ||
+      !binding.path.isVariableDeclarator()
+    ) {
+      return valuePath;
+    }
+    const initializer = binding.path.get('init');
+    return initializer as NodePath;
+  }
+
   /** Stores one static utility string and returns its generated config key. */
+  function readStyle(valuePath: NodePath, label: string, allowNull: true): string | null;
+  function readStyle(valuePath: NodePath, label: string, allowNull: false): string;
+  function readStyle(valuePath: NodePath, label: string, allowNull: boolean): string | null;
+  /** Validates and records one static utility style. */
   function readStyle(valuePath: NodePath, label: string, allowNull: boolean): string | null {
     if (allowNull && valuePath.isNullLiteral()) {
       return null;
@@ -84,8 +107,9 @@ export function readVariantRecipe(
     if (utilityString === null) {
       throw diagnosticError(valuePath, `cssx.variants() ${label} must be a static utility string.`);
     }
-    const start = valuePath.node.start;
-    const end = valuePath.node.end;
+    const sourcePath = staticStringSourcePath(valuePath);
+    const start = sourcePath.node.start;
+    const end = sourcePath.node.end;
     if (typeof start === 'number' && typeof end === 'number') {
       recordCssRange({ start, end });
     }
@@ -106,7 +130,7 @@ export function readVariantRecipe(
   }
 
   const baseProperty = topLevel.get('base');
-  const base = baseProperty ? (readStyle(baseProperty.get('value'), 'base', false) ?? undefined) : undefined;
+  const base = baseProperty ? readStyle(baseProperty.get('value'), 'base', false) : undefined;
   const sourceAxes = readProperties(sourceVariants.get('value') as NodePath<babelTypes.ObjectExpression>, 'variants');
   if (sourceAxes.size === 0) {
     throw diagnosticError(sourceVariants, 'cssx.variants() requires at least one declared axis.');
@@ -167,12 +191,14 @@ export function readVariantRecipe(
     if (!sourceCompounds.isArrayExpression()) {
       throw diagnosticError(sourceCompounds, 'cssx.variants() "compoundVariants" must be a static array.');
     }
-    for (const [index, element] of sourceCompounds.get('elements').entries()) {
-      if (!element?.isObjectExpression()) {
-        throw diagnosticError(
-          (element ?? sourceCompounds) as NodePath<babelTypes.Node>,
-          `cssx.variants() compound ${index} must be an object.`,
-        );
+    const elements = sourceCompounds.get('elements');
+    for (const [index, elementNode] of sourceCompounds.node.elements.entries()) {
+      const element = elements[index]! as NodePath<babelTypes.Node>;
+      if (!elementNode) {
+        throw diagnosticError(sourceCompounds, `cssx.variants() compound ${index} must be an object.`);
+      }
+      if (!element.isObjectExpression()) {
+        throw diagnosticError(element, `cssx.variants() compound ${index} must be an object.`);
       }
       const conditions: Record<string, string | boolean | readonly (string | boolean)[]> = Object.create(
         null,
@@ -184,9 +210,9 @@ export function readVariantRecipe(
         if (name === 'class' || name === 'className') {
           const styleKey = readStyle(property.get('value'), `compound ${index} ${name}`, false);
           if (name === 'class') {
-            classKey = styleKey ?? undefined;
+            classKey = styleKey;
           } else {
-            classNameKey = styleKey ?? undefined;
+            classNameKey = styleKey;
           }
           continue;
         }

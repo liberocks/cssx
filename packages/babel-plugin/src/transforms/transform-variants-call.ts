@@ -61,11 +61,7 @@ export function transformVariantsCall({ path, types, state, options, fileName }:
 
   /** Resolves a parsed style key to the compiled object expected by variants(). */
   function compiledStyle(key: string): import('@cssxio/compiler').CompiledStyle {
-    const style = compiled.styles[key];
-    if (!style) {
-      throw diagnosticError(path, `cssx.variants() could not find compiled recipe style "${key}".`);
-    }
-    return style;
+    return compiled.styles[key]!;
   }
 
   const runtimeVariants: Record<

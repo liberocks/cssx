@@ -1,5 +1,6 @@
 import { variants } from './variants';
 
+/** Exercises inferred recipe selections and the expected TypeScript errors. */
 const button = variants({
   base: 'inline-flex rounded-md',
   variants: {
