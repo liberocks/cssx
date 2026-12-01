@@ -65,6 +65,22 @@ describe('applyVariants', () => {
     expect(applyVariants('.x', declarations, ['vt-old-[card]'], theme)).toBe(
       '@supports (view-transition-name: none){.x::view-transition-old(card){color:red;}}',
     );
+    expect(applyVariants('.x', declarations, ['rtl'], theme)).toBe('.x:where(:dir(rtl)){color:red;}');
+    expect(applyVariants('.x', declarations, ['ltr'], theme)).toBe('.x:where(:dir(ltr)){color:red;}');
+  });
+
+  it('applies project-defined selectors before and alongside built-in variants', () => {
+    const customTheme = parseTheme('@custom-variant data-open (&:where([data-state="open"]));');
+
+    expect(applyVariants('.x', declarations, ['data-open'], customTheme)).toBe(
+      '.x:where([data-state="open"]){color:red;}',
+    );
+    expect(applyVariants('.x', declarations, ['group-data-open', 'md', 'focus'], customTheme)).toBe(
+      '@media (width >= 48rem){:where(.group:where([data-state="open"])) .x:focus{color:red;}}',
+    );
+    expect(applyVariants('.x', declarations, ['peer-data-open', 'dark'], customTheme)).toBe(
+      '@media (prefers-color-scheme: dark){:where(.peer:where([data-state="open"])) ~ .x{color:red;}}',
+    );
   });
 
   it('rejects mixed selector scopes and variants without safe rendering rules', () => {

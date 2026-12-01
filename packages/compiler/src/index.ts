@@ -34,6 +34,7 @@ export type { ReusabilityBudget } from './composition/reusability';
 export { serializeCss } from './css/serialize-css';
 export type { StyleCompilerOptions } from './compiler/style-compiler';
 export type {
+  CssxCustomVariant,
   CssxTheme,
   CssxUtilityDeclaration,
   CssxUtilityDefinition,

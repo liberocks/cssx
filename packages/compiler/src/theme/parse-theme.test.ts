@@ -124,21 +124,27 @@ describe('parseTheme', () => {
 
   it('reports duplicate and malformed custom variants at deterministic locations', () => {
     expect(() =>
-      parseTheme('@custom-variant open (&[data-state=open]);\n@custom-variant open (&[data-open]);'),
-    ).toThrow('CSSX @custom-variant "open" at 2:1: is defined more than once; the first definition is at 1:1.');
+      parseTheme('@custom-variant data-open (&[data-state=open]);\n@custom-variant data-open (&[data-open]);'),
+    ).toThrow('CSSX @custom-variant "data-open" at 2:1: is defined more than once; the first definition is at 1:1.');
     expect(() => parseTheme('@custom-variant Upper (&:hover);')).toThrow(
       'CSSX @custom-variant "<invalid>" at 1:1: expected a lowercase static variant name.',
     );
-    expect(() => parseTheme('@custom-variant open &:hover;')).toThrow(
-      'CSSX @custom-variant "open" at 1:22: expected "(" before the selector template.',
+    expect(() => parseTheme('@custom-variant hover (&[data-hover]);')).toThrow(
+      'built-in variant names cannot be redefined',
     );
-    expect(() => parseTheme('@custom-variant open ();')).toThrow('the selector template must not be empty');
-    expect(() => parseTheme('@custom-variant open (:hover);')).toThrow('must contain exactly one real "&"');
-    expect(() => parseTheme('@custom-variant open (&:hover &);')).toThrow('must contain exactly one real "&"');
-    expect(() => parseTheme('@custom-variant open (&:hover, :focus);')).toThrow('selector lists are not supported');
-    expect(() => parseTheme('@custom-variant open (&:is(.ready)')).toThrow('unterminated selector template');
-    expect(() => parseTheme('@custom-variant open (&:hover)')).toThrow('expected ";" after the selector template');
-    expect(() => parseTheme('@custom-variant open (&:hover { color: red; });')).toThrow(
+    expect(() => parseTheme('@theme { --breakpoint-tablet: 50rem; } @custom-variant tablet (&[data-tablet]);')).toThrow(
+      'configured breakpoint names cannot be redefined',
+    );
+    expect(() => parseTheme('@custom-variant novel &:hover;')).toThrow(
+      'CSSX @custom-variant "novel" at 1:23: expected "(" before the selector template.',
+    );
+    expect(() => parseTheme('@custom-variant novel ();')).toThrow('the selector template must not be empty');
+    expect(() => parseTheme('@custom-variant novel (:hover);')).toThrow('must contain exactly one real "&"');
+    expect(() => parseTheme('@custom-variant novel (&:hover &);')).toThrow('must contain exactly one real "&"');
+    expect(() => parseTheme('@custom-variant novel (&:hover, :focus);')).toThrow('selector lists are not supported');
+    expect(() => parseTheme('@custom-variant novel (&:is(.ready)')).toThrow('unterminated selector template');
+    expect(() => parseTheme('@custom-variant novel (&:hover)')).toThrow('expected ";" after the selector template');
+    expect(() => parseTheme('@custom-variant novel (&:hover { color: red; });')).toThrow(
       'contains unsupported selector syntax',
     );
   });

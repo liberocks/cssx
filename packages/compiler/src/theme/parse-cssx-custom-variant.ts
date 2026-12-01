@@ -1,6 +1,17 @@
+import { candidateVariantOrder } from '../candidates/compare-candidate-variants';
 import { parseSelector } from '../variants/parse-selector';
+import { PSEUDO_CLASS_VARIANTS, PSEUDO_ELEMENT_VARIANTS } from '../variants/pseudo-variant-selectors';
 import { cssxCustomVariantDiagnostic } from './cssx-custom-variant-diagnostic';
 import type { CssxCustomVariant } from './theme-types';
+
+/** Names whose compiler normalization or built-in selector behavior is fixed. */
+const RESERVED_VARIANT_NAMES = new Set([
+  ...candidateVariantOrder.keys(),
+  ...Object.keys(PSEUDO_CLASS_VARIANTS),
+  ...Object.keys(PSEUDO_ELEMENT_VARIANTS),
+  'ltr',
+  'rtl',
+]);
 
 /** Parsed custom variant and the source offset following its declaration. */
 export interface ParsedCssxCustomVariant {
@@ -16,6 +27,14 @@ export function parseCssxCustomVariant(source: string, directiveOffset: number):
     throw cssxCustomVariantDiagnostic(source, directiveOffset, '<invalid>', 'expected a lowercase static variant name');
   }
   const name = match[0];
+  if (RESERVED_VARIANT_NAMES.has(name)) {
+    throw cssxCustomVariantDiagnostic(
+      source,
+      directiveOffset,
+      name,
+      'built-in variant names cannot be redefined because their ordering and selector behavior are fixed',
+    );
+  }
   index += name.length;
   index = skipTrivia(source, index, name);
   if (source[index] !== '(') {

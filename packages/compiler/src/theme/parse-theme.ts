@@ -1,3 +1,4 @@
+import { cssxCustomVariantDiagnostic } from './cssx-custom-variant-diagnostic';
 import { cssxUtilityDiagnostic } from './cssx-utility-diagnostic';
 import { extractThemeKeyframes } from './extract-theme-keyframes';
 import { parseCssxCustomVariant } from './parse-cssx-custom-variant';
@@ -125,6 +126,22 @@ export function parseTheme(source = ''): CssxTheme {
     parseThemeDeclarations(declarations, tokens);
     index = block.end;
   }
+  for (const definition of Object.values(customVariants)) {
+    for (const tokenName of Object.keys(tokens)) {
+      if (!tokenName.startsWith('--breakpoint-')) {
+        continue;
+      }
+      const breakpointName = tokenName.slice('--breakpoint-'.length);
+      if (definition.name === breakpointName || definition.name === `max-${breakpointName}`) {
+        throw cssxCustomVariantDiagnostic(
+          source,
+          sourceOffset(source, definition.source),
+          definition.name,
+          'configured breakpoint names cannot be redefined',
+        );
+      }
+    }
+  }
   return Object.freeze({
     tokens: Object.freeze(tokens),
     keyframes: Object.freeze(keyframes),
@@ -133,4 +150,13 @@ export function parseTheme(source = ''): CssxTheme {
     utilities: Object.freeze(utilities),
     customVariants: Object.freeze(customVariants),
   });
+}
+
+/** Converts a stored one-based source location back to its character offset. */
+function sourceOffset(source: string, location: { readonly line: number; readonly column: number }): number {
+  let offset = 0;
+  for (let line = 1; line < location.line; line++) {
+    offset = source.indexOf('\n', offset) + 1;
+  }
+  return offset + location.column - 1;
 }

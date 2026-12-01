@@ -45,6 +45,29 @@ it('supports variants on custom utilities and emits each nested selector atom', 
   expect(result.css).toContain('@media (width >= 48rem){.md-scrollbar::-webkit-scrollbar{display:none;}}');
 });
 
+it('compiles custom selector variants through explicit style maps and keeps structural markers literal', async () => {
+  const theme = '@custom-variant data-open (&:where([data-state="open"]));';
+  const result = await compileStyleMap(
+    {
+      direct: 'data-open:text-red-500',
+      group: 'group group-data-open:text-blue-500',
+      peer: 'peer peer-data-open:dark:focus:text-green-500',
+    },
+    { theme },
+  );
+  const css = result.rules.map(({ css: rule }) => rule).join('');
+
+  expect(css).toContain(':where([data-state="open"])');
+  expect(css).toContain(':where(.group:where([data-state="open"]))');
+  expect(css).toContain(':where(.peer:where([data-state="open"]))');
+  expect(css).toContain('@media (prefers-color-scheme: dark)');
+  expect(css).toContain(':focus');
+  expect(result.candidates.group).toContain('group');
+  expect(result.candidates.peer).toContain('peer');
+  expect(result.styles.group?.c).toBeTruthy();
+  expect(result.styles.peer?.c).toBeTruthy();
+});
+
 it('gives explicit custom definitions precedence over a built-in with the same static name', async () => {
   const result = await compileUtilities(['block'], () => 'custom-block', '@utility block { display: inline-flex; }');
 

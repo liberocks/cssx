@@ -14,7 +14,11 @@ import type { VariantRenderState } from './variant-render-state';
 export function applyArbitrarySelectorVariant(variant: string, state: VariantRenderState): boolean {
   if (variant.startsWith('[') && variant.endsWith(']')) {
     const arbitraryVariant = variant.slice(1, -1);
-    if (arbitraryVariant.startsWith('@supports') || arbitraryVariant.startsWith('@media')) {
+    if (
+      arbitraryVariant.startsWith('@supports') ||
+      arbitraryVariant.startsWith('@media') ||
+      arbitraryVariant.startsWith('@container')
+    ) {
       return false;
     }
     const rewrittenSelectors = state.selectors.map((selector) =>

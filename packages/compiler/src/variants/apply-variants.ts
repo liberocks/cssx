@@ -1,6 +1,7 @@
 import type { CssxTheme } from '../theme/theme';
 import type { UtilityDeclaration } from '../utilities/registry/utility-types';
 import { applyConditionVariant } from './apply-condition-variant';
+import { applyCustomVariant } from './apply-custom-variant';
 import { applySelectorVariant } from './apply-selector-variant';
 import { renderVariantRules } from './render-variant-rules';
 import { validateVariantCombination } from './validate-variant-combination';
@@ -44,7 +45,11 @@ export function applyVariants(
     throw new Error('CSSX utility declarations must share one selector scope.');
   }
   for (const variant of variants) {
-    if (applySelectorVariant(variant, state) || applyConditionVariant(variant, theme, options, state)) {
+    if (
+      applyCustomVariant(variant, theme, state) ||
+      applySelectorVariant(variant, state) ||
+      applyConditionVariant(variant, theme, options, state)
+    ) {
       continue;
     }
     throw new Error(`CSSX does not support variant "${variant}".`);

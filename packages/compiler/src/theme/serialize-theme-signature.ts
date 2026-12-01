@@ -17,5 +17,9 @@ export function serializeThemeSignature(theme: CssxTheme): string {
     .sort()
     .map((name) => `${name}:${theme.keyframes[name]!}`)
     .join('|');
-  return `${outputSignature}${tokens}|${keyframes}`;
+  const customVariants = Object.keys(theme.customVariants ?? {})
+    .sort()
+    .map((name) => `${name}:${theme.customVariants![name]!.selector}`)
+    .join('|');
+  return `${outputSignature}${tokens}|${keyframes}${customVariants ? `|variants:${customVariants}` : ''}`;
 }
