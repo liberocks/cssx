@@ -19,6 +19,16 @@ const referenceRenderers = new Map(
     }),
   ),
 );
+const autoRenderer = referenceRenderers.get('auto');
+const atomicRenderer = referenceRenderers.get('atomic');
+const compositeRenderer = referenceRenderers.get('composite');
+if (
+  typeof autoRenderer !== 'function' ||
+  typeof atomicRenderer !== 'function' ||
+  typeof compositeRenderer !== 'function'
+) {
+  throw new Error('Hybrid manifest is missing an SSR reference renderer.');
+}
 const port = Number(process.env.CSSX_HYBRID_SERVER_PORT ?? 4319);
 
 const server = createServer(async (request, response) => {
@@ -53,8 +63,15 @@ const server = createServer(async (request, response) => {
 
   const pathname = url.pathname === '/' ? '/stocks/ACME' : url.pathname;
   const reference = url.searchParams.get('cssxReference');
-  const hasReference = reference && Object.hasOwn(manifest.references ?? {}, reference);
-  const referenceAssets = hasReference ? manifest.references[reference] : undefined;
+  const references = manifest.references ?? {};
+  const referenceAssets =
+    reference === 'auto'
+      ? references.auto
+      : reference === 'atomic'
+        ? references.atomic
+        : reference === 'composite'
+          ? references.composite
+          : undefined;
   if (reference && !referenceAssets) {
     response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
     response.end(`Unknown CSSX reference mode: ${reference}`);
@@ -62,20 +79,24 @@ const server = createServer(async (request, response) => {
   }
   const routeKey =
     pathname === '/dashboard' ? 'dashboard' : pathname.startsWith('/blog/market-notes') ? 'marketNotes' : 'stock';
-  const render = referenceAssets ? referenceRenderers.get(reference) : renderPage;
-  if (!render) {
-    response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-    response.end(`Missing SSR renderer for CSSX reference mode: ${reference}`);
-    return;
-  }
-  const html = await render(pathname, {
+  const renderOptions = {
     base: referenceAssets ? `${manifest.base}__references/${reference}/` : manifest.base,
     stylesheets: referenceAssets
       ? referenceAssets.stylesheets
       : [...new Set([...manifest.htmlStylesheets, ...(manifest.routeStylesheets[routeKey] ?? [])])],
     entry: referenceAssets ? undefined : manifest.entry,
     modulePreloads: referenceAssets ? [] : manifest.routePreloads[routeKey],
-  });
+  };
+  let html;
+  if (reference === 'auto') {
+    html = await autoRenderer(pathname, renderOptions);
+  } else if (reference === 'atomic') {
+    html = await atomicRenderer(pathname, renderOptions);
+  } else if (reference === 'composite') {
+    html = await compositeRenderer(pathname, renderOptions);
+  } else {
+    html = await renderPage(pathname, renderOptions);
+  }
   response.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
