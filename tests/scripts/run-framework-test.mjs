@@ -7,6 +7,8 @@ if (!framework || !['development', 'production'].includes(mode)) {
 }
 
 const root = resolve(import.meta.dirname, '../..');
+// Avoid matching the effect-ui-ssr folder when running the effect-ui fixture.
+const testFilter = framework === 'effect-ui' ? 'tests/effect-ui/' : framework;
 if (framework === 'effect-ui-ssr') {
   const example = resolve(root, 'examples/effect-ui');
   const steps = [
@@ -28,7 +30,7 @@ const child = spawn(
   [
     resolve(root, 'tests/node_modules/@playwright/test/cli.js'),
     'test',
-    framework,
+    testFilter,
     '--config',
     resolve(root, 'tests/playwright.config.ts'),
   ],

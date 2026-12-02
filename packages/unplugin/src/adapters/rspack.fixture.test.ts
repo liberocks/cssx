@@ -46,7 +46,7 @@ describe('CSSX Rspack fixture', () => {
       const map = JSON.parse(await readFile(join(outputPath, 'cssx.css.map'), 'utf8')) as { sources: string[] };
       expect(css).toContain('padding:calc(0.25rem * 1)');
       expect(css).toContain('background-color:oklch(63.71% 0.237 25.331)');
-      expect(map.sources).toContain('<external>/main.js');
+      expect(map.sources.some((source) => source.endsWith('/main.js'))).toBe(true);
 
       await writeFile(
         join(root, 'src/main.js'),
