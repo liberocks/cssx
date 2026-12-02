@@ -410,7 +410,7 @@ importers:
         specifier: ^7.28.0
         version: 7.29.7(supports-color@10.2.2)
       '@cssxio/compiler':
-        specifier: ^0.16.0
+        specifier: ^0.17.0
         version: link:../compiler
 
   packages/compiler:
@@ -451,7 +451,7 @@ importers:
   packages/formatter:
     dependencies:
       '@cssxio/compiler':
-        specifier: ^0.16.0
+        specifier: ^0.17.0
         version: link:../compiler
       oxc-parser:
         specifier: ^0.156.0
@@ -467,13 +467,13 @@ importers:
   packages/html:
     dependencies:
       '@cssxio/compiler':
-        specifier: ^0.16.0
+        specifier: ^0.17.0
         version: link:../compiler
 
   packages/intellisense:
-    devDependencies:
+    optionalDependencies:
       '@cssxio/compiler':
-        specifier: ^0.16.0
+        specifier: ^0.17.0
         version: link:../compiler
 
   packages/react-native:
@@ -482,7 +482,7 @@ importers:
         specifier: ^7.28.0
         version: 7.29.7(supports-color@10.2.2)
       '@cssxio/compiler':
-        specifier: ^0.16.0
+        specifier: ^0.17.0
         version: link:../compiler
 
   packages/unplugin:
@@ -491,10 +491,10 @@ importers:
         specifier: ^7.29.7
         version: 7.29.7(supports-color@10.2.2)
       '@cssxio/babel-plugin':
-        specifier: ^0.11.6
+        specifier: ^0.12.0
         version: link:../babel-plugin
       '@cssxio/compiler':
-        specifier: ^0.16.0
+        specifier: ^0.17.0
         version: link:../compiler
       '@vue/compiler-sfc':
         specifier: ^3.5.0
@@ -4287,7 +4287,9 @@ snapshots:
 
   '@dual-bundle/import-meta-resolve@4.2.1': {}
 
-  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9(effect@4.1.6)': {}
+  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9(effect@4.1.6)':
+    dependencies:
+      effect: 4.1.6
 
   '@emnapi/core@1.11.1':
     dependencies:
