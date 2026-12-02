@@ -1,6 +1,6 @@
 {
   "name": "@cssxio/formatter",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "CSSX-aware utility formatter.",
   "license": "MIT",
   "repository": {
@@ -45,7 +45,7 @@
     "build": "tsup && node ./scripts/add-bin-shebangs.mjs && node ../../scripts/write-build-manifest.mjs"
   },
   "dependencies": {
-    "@cssxio/compiler": "^0.16.0",
+    "@cssxio/compiler": "^0.17.0",
     "oxc-parser": "^0.156.0",
     "tinyglobby": "^0.2.17"
   },
