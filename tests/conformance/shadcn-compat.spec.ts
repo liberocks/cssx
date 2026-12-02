@@ -301,7 +301,10 @@ test('pins shadcn utility sources and compares paired component styles', async (
   }
 
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await expect(page).toHaveScreenshot('shadcn-compat-light.png', { fullPage: true });
+  // Visual baselines are generated on macOS; computed-style assertions above remain cross-platform.
+  if (process.platform === 'darwin') {
+    await expect(page).toHaveScreenshot('shadcn-compat-light.png', { fullPage: true });
+  }
   await page.locator('html').evaluate((element) => element.classList.add('dark'));
   await expect(cssx.getByRole('button', { name: 'Save changes' })).toHaveCSS(
     'background-color',
@@ -309,7 +312,9 @@ test('pins shadcn utility sources and compares paired component styles', async (
       .getByRole('button', { name: 'Save changes' })
       .evaluate((element) => getComputedStyle(element).backgroundColor),
   );
-  await expect(page).toHaveScreenshot('shadcn-compat-dark.png', { fullPage: true });
+  if (process.platform === 'darwin') {
+    await expect(page).toHaveScreenshot('shadcn-compat-dark.png', { fullPage: true });
+  }
 });
 
 test('keeps host primitive state and accessibility markers in the reference markup', async ({ page }) => {
