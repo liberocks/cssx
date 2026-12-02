@@ -215,9 +215,10 @@ describe('CSSX Babel plugin', () => {
       }
     }
 
-    expect(diagnostic?.message).toContain('cannot classify utility');
-    expect(diagnostic?.message).toContain('> 2 |');
-    expect(diagnostic?.message).toContain('nope-value');
+    const diagnosticMessage = diagnostic?.message.replace(/\u001B\[[0-9;]*m/g, '');
+    expect(diagnosticMessage).toContain('cannot classify utility');
+    expect(diagnosticMessage).toContain('> 2 |');
+    expect(diagnosticMessage).toContain('nope-value');
   });
 
   it('records source locations on passthrough diagnostics for unsupported sx tokens', () => {
