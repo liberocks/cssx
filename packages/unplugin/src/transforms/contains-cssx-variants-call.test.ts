@@ -23,3 +23,12 @@ it('checks long whitespace in imports without backtracking through the source', 
   const source = `import { variants${' '.repeat(50_000)}x } from '@cssxio/cssx';`;
   expect(containsCssxVariantsCall(source, '@cssxio/cssx')).toBe(false);
 });
+
+it('ignores incomplete aliases and variants names that are not import specifiers', () => {
+  expect(containsCssxVariantsCall(`import { variants as } from '@cssxio/cssx';`, '@cssxio/cssx')).toBe(false);
+  expect(containsCssxVariantsCall(`import '@cssxio/cssx'; import { variants as `, '@cssxio/cssx')).toBe(false);
+  expect(containsCssxVariantsCall(`import '@cssxio/cssx'; import { variants as`, '@cssxio/cssx')).toBe(false);
+  expect(containsCssxVariantsCall(`import '@cssxio/cssx'; variants`, '@cssxio/cssx')).toBe(false);
+  expect(containsCssxVariantsCall(`import '@cssxio/cssx'; variantsSuffix`, '@cssxio/cssx')).toBe(false);
+  expect(containsCssxVariantsCall(`import '@cssxio/cssx'; const cssxVariants = 1;`, '@cssxio/cssx')).toBe(false);
+});
