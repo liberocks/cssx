@@ -259,4 +259,10 @@ test.describe('Vite hybrid SSR deployment fixture', () => {
       serverImportsCompiler: false,
     });
   });
+
+  test('rejects inherited reference renderer names', async ({ page }) => {
+    const response = await page.request.get('/stocks/ACME?cssxReference=toString');
+    expect(response.status()).toBe(400);
+    expect(await response.text()).toBe('Unknown CSSX reference mode: toString');
+  });
 });

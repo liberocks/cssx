@@ -18,3 +18,8 @@ it('does not select the CSSX fallback for unrelated modules or imports', () => {
     false,
   );
 });
+
+it('checks long whitespace in imports without backtracking through the source', () => {
+  const source = `import { variants${' '.repeat(50_000)}x } from '@cssxio/cssx';`;
+  expect(containsCssxVariantsCall(source, '@cssxio/cssx')).toBe(false);
+});

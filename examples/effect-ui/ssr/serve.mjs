@@ -78,8 +78,9 @@ const ssrServer = createServer(async (request, response) => {
     response.writeHead(webResponse.status, Object.fromEntries(webResponse.headers));
     response.end(Buffer.from(await webResponse.arrayBuffer()));
   } catch (error) {
+    console.error('Effect UI SSR request failed:', error);
     response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-    response.end(error instanceof Error ? error.message : String(error));
+    response.end('Internal Server Error');
   }
 });
 
