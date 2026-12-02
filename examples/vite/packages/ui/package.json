@@ -1,0 +1,17 @@
+{
+  "name": "@cssx-example/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@cssxio/cssx": "^0.8.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.9.0"
+  }
+}

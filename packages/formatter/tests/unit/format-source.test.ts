@@ -40,6 +40,21 @@ describe('formatSource', () => {
     expect(result.code).toContain('sx("p-4 bg-white" || flag && "text-sm rounded-md")');
   });
 
+  it('covers the parser fallback for utility calls and static style maps', () => {
+    const source = `import { create, sx } from '@cssxio/cssx'; function render() { const styles = create({ card: "bg-white   p-4" }); noop(); return sx("bg-white   p-4"); }`;
+    const result = formatSourceInternals.formatSourceWithParser(source, options, parseSync);
+    const unchanged = `import { sx } from '@cssxio/cssx'; const label = 'ready';`;
+
+    expect(result.changed).toBe(true);
+    expect(result.code).toContain('card: "p-4 bg-white"');
+    expect(result.code).toContain('sx("p-4 bg-white")');
+    expect(formatSourceInternals.formatSourceWithParser(unchanged, options, parseSync)).toEqual({
+      code: unchanged,
+      changed: false,
+      diagnostics: [],
+    });
+  });
+
   it('formats static create values and templates while leaving references and interpolations unchanged', () => {
     const source =
       `import { create, sx } from '@cssxio/cssx';\nconst shared = "bg-white   p-4";\nconst styles = create({ card: "bg-white   p-4", shared, other: \`bg-white   p-4\` });\nsx(\`bg-white   p-4\`, \`p-2 ` +

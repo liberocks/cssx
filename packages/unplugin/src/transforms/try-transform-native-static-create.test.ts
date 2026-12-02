@@ -109,6 +109,26 @@ describe('tryTransformNativeStaticCreateModule', () => {
     expect(native.findCssxCalls).not.toHaveBeenCalled();
   });
 
+  it('leaves recipe modules on the full compiler transform instead of skipping recipe calls', async () => {
+    const recipeSource = `import { create, props, variants as recipe } from '@cssxio/cssx';
+const styles = create({ root: 'p-4' });
+const button = recipe({ variants: { intent: { primary: 'bg-blue-600' } } });
+export const value = props(styles.root, button({ intent: 'primary' }));`;
+
+    await expect(
+      tryTransformNativeStaticCreateModule(
+        recipeSource,
+        '/project/Button.tsx',
+        '/project',
+        baseOptions,
+        undefined,
+        transformOptions,
+        native,
+      ),
+    ).resolves.toBeNull();
+    expect(native.findCssxCalls).not.toHaveBeenCalled();
+  });
+
   it('skips development, source-mapped, stable-name, and metadata-only transforms', async () => {
     const inputMap = { version: 3 as const, file: 'page.js', sources: ['page.tsx'], names: [], mappings: '' };
     const cases = [

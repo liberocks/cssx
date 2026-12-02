@@ -47,6 +47,7 @@ export async function tryTransformNativeStaticSxModule(
     rules: [],
     candidates: metadata.candidates ?? {},
     composites: metadata.composites ?? {},
+    compositionCandidates: metadata.compositionCandidates ?? {},
     atomicClasses: metadata.atomicClasses ?? [],
     origins: metadata.origins ?? {},
     cssOnlySignature: nativeScan.cssOnlySignature ?? '',

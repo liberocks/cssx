@@ -24,7 +24,11 @@ export function applyConditionVariant(
 ): boolean {
   if (variant.startsWith('[') && variant.endsWith(']')) {
     const arbitraryVariant = variant.slice(1, -1);
-    if (!arbitraryVariant.startsWith('@supports') && !arbitraryVariant.startsWith('@media')) {
+    if (
+      !arbitraryVariant.startsWith('@supports') &&
+      !arbitraryVariant.startsWith('@media') &&
+      !arbitraryVariant.startsWith('@container')
+    ) {
       return false;
     }
     state.atRules.push(normalizeArbitraryAtRule(arbitraryVariant));

@@ -93,6 +93,7 @@ export function configureNativeCompiler({
                   compilationSourceMap,
                   compilationOptions.darkMode,
                   compilationOptions.preflight,
+                  compiler.context,
                 );
                 const css = cssWithSourceMapComment(stylesheet, 'generated.css');
                 if (

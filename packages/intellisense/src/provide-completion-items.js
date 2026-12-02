@@ -9,6 +9,8 @@ const { createCompletionItem } = require('./create-completion-item');
 const { cssxTokenAt } = require('./is-cssx-string');
 /** Shared bracket, parenthesis, quote, and escape aware candidate scanner. */
 const { lastTopLevelSeparator } = require('./candidate-syntax');
+/** Project theme entries accepted by the compiler resolver. */
+const { projectEntries } = require('./project-resolver');
 
 /**
  * Produces utility completions at the current editor position.
@@ -18,8 +20,8 @@ const { lastTopLevelSeparator } = require('./candidate-syntax');
  * @param {import('vscode').Position} position - The completion cursor position.
  * @returns {import('vscode').CompletionItem[] | undefined} Completion items when the cursor is eligible.
  */
-function provideCompletionItems(editor, document, position) {
-  if (!editor.workspace.getConfiguration('cssxIntelliSense').get('suggestions', true)) {
+function provideCompletionItems(editor, document, position, project) {
+  if (!editor.workspace.getConfiguration('cssxIntelliSense', document.uri).get('suggestions', true)) {
     return undefined;
   }
   const current = cssxTokenAt(document, position, editor);
@@ -33,7 +35,8 @@ function provideCompletionItems(editor, document, position) {
   const sourcePrefixEnd =
     separatorIndex === -1 ? current.start : current.sourceOffsets[current.logicalStart + separatorIndex + 1];
   const rawVariantPrefix = current.rawToken.slice(0, sourcePrefixEnd - current.start);
-  return entries(utilityPrefix).map((entry) =>
+  const matchingEntries = project ? projectEntries(utilityPrefix, project) : entries(utilityPrefix);
+  return matchingEntries.map((entry) =>
     createCompletionItem(editor, current.range, variantPrefix, entry, rawVariantPrefix),
   );
 }

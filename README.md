@@ -19,6 +19,17 @@ CSSX turns static utility strings into class names and CSS when you build your a
 | [`cssx-intellisense`](packages/intellisense/README.md)    | Editor completion and hover help for static utilities. |
 | [`@cssxio/docs`](packages/docs)                           | The CSSX documentation site.                           |
 
+## Adoption and compatibility
+
+- Start with the [React + Vite design-system starter](examples/vite/README.md)
+  or browse the [other examples](examples/README.md).
+- Compare [CSSX and Tailwind CSS](packages/docs/src/docs/en/getting-started/cssx-vs-tailwind.astro)
+  and follow the [troubleshooting guide](packages/docs/src/docs/en/getting-started/troubleshooting.astro).
+- Read the [compatibility and support contract](COMPATIBILITY.md) before
+  upgrading packages or deploying a generated manifest.
+- Review the [changelog](CHANGELOG.md) for unreleased behavior and the
+  [upstream reference policy](UPSTREAM.md) before updating compatibility pins.
+
 Install the runtime plus a compiler integration:
 
 ```sh
@@ -108,7 +119,7 @@ Each style key compiles to one composite CSSX class. A locally resolvable static
 string contains many declarations. CSSX retains property-level atoms only as a
 fallback for combinations that depend on runtime conditions.
 
-`props` accepts compiled styles, nested arrays, empty values, and raw class strings. It applies compiled styles from left to right. Static `props` calls can be replaced during the build.
+`props` accepts compiled styles, nested arrays, empty values, and raw class strings. It applies compiled styles from left to right: a later `p-4` replaces earlier horizontal padding, while a later `px-2` replaces only the horizontal sides of an earlier `p-4`. Tailwind class-token order does not decide precedence; its generated stylesheet order does. Static `props` calls can be replaced during the build.
 
 `sx` accepts static utility strings, nested arrays, and conditional strings. CSSX builds the static utilities. Dynamic calls only join strings at runtime.
 
@@ -172,7 +183,29 @@ export default {
 };
 ```
 
-The adapter package has an entrypoint for each supported build tool. Use `importSource` for a custom runtime module. Use `cssFileName` for the CSS file name. Use `layer` to wrap the generated CSS in a CSS layer. Use either `theme` or `themeFile` for CSSX `@theme` input. The CSS file name must be a relative `.css` path. It can include `[hash]`.
+The adapter package has an entrypoint for each supported build tool. Use `importSource` for a custom runtime module. Use `cssFileName` for the CSS file name. Use `layer` to wrap the generated CSS in a CSS layer. Use either `theme` or `themeFile` for CSSX `@theme`, project-defined static `@utility` blocks, and `@custom-variant` selector definitions. `themeFile` is read and watched as the CSS extension file; CSSX does not process CSS `@import`. The CSS file name must be a relative `.css` path. It can include `[hash]`.
+
+### Project-defined static utilities
+
+Define a named CSS utility in the configured theme source and use it from an
+explicit CSSX expression such as `sx('scrollbar-hidden')`:
+
+```css
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+```
+
+CSSX supports lowercase static names, declarations, one level of nested `&`
+selectors, and the existing variants. Functional names such as `icon-*`,
+selector lists, nested at-rules, deeper nesting, and CSS `@import` are not
+supported. The parser treats CSS as data and never executes JavaScript
+configuration. See the [compiler README](packages/compiler/README.md#project-defined-static-utilities)
+for the full contract, precedence, theme token behavior, and limitations.
 
 Keep the stylesheet link required by your adapter. Do not add generated CSSX stylesheets to source control.
 
@@ -196,7 +229,7 @@ The Rust workspace under `packages/compiler/native` uses Oxc for JavaScript and 
 
 The native analyzer collects metadata for development modules that contain statically foldable `sx()` calls. In production, it can also transform an unexported static `create()` map when every reference is a statically resolvable `props()` call, source maps are disabled, and stable class names are off. Other `create()`/`props()` forms, dynamic `sx()` expressions, and parse errors use the existing Babel transform. Utility resolution and CSS emission continue to use the TypeScript compiler. Without the addon, CSSX uses the Babel transform for every module.
 
-Set `CSSX_DISABLE_NATIVE_COMPILER=1` to measure the Babel fallback. For pre-extracted production utility compilation, run `pnpm benchmark:cssx-utilities -- large --json` and `pnpm benchmark:tailwind-utilities -- large --json`. `pnpm --dir benchmarks benchmark:vite` compares six warmed builds after one warm-up: native CSSX, its Babel fallback, Tailwind, styled-components, StyleX, and an Effect UI HTML-host fixture using CSSX. It reports medians, ranges, and initial-route output sizes; set `CSSX_NATIVE_COMPILER_PATH` to the built Rust addon to ensure the native row uses Rust. The final bundled build comparison is `pnpm --dir benchmarks benchmark:small`. Compiler-only, full-app build, and save-to-visible timings measure different work.
+Set `CSSX_DISABLE_NATIVE_COMPILER=1` to measure the Babel fallback. For pre-extracted production utility compilation, run `pnpm benchmark:cssx-utilities -- large --json` and `pnpm benchmark:tailwind-utilities -- large --json`. `pnpm benchmark:vite` compares six implementation variants after one warm-up and 20 measured builds per variant: native CSSX, its Babel fallback, Tailwind, styled-components, StyleX, and an Effect UI HTML-host fixture using CSSX. It reports medians, p95, ranges, and initial-route output sizes; set `CSSX_NATIVE_COMPILER_PATH` to the built Rust addon to ensure the native row uses Rust. The final bundled build comparison is `pnpm benchmark:small`. Compiler-only, full-app build, and save-to-visible timings measure different work.
 
 On the local macOS arm64 benchmark machine, pre-extracted utility compilation medians were 0.53/1.06 ms (CSSX/Tailwind) for small, 1.36/1.81 ms for medium, and 2.73/3.57 ms for large. The large generated CSS was 19.1 KB (4.28 KB gzip) for CSSX and 40.4 KB (5.30 KB gzip) for Tailwind. In the warmed full React/Vite build, native CSSX measured 263 ms, versus 260 ms for Tailwind and 804 ms for the pre-rewrite Babel path. Native CSSX was 3.1 times faster than the pre-rewrite path in this fixture; the full-app build medians for native CSSX and Tailwind were within 1.2% of each other. Its stylesheet was 38,357 B raw (9,748 B gzip), compared with 42,450 B (10,627 B gzip) for pre-rewrite CSSX and 68,783 B (12,910 B gzip) for Tailwind. That is 9.6% smaller raw and 8.3% smaller gzip than pre-rewrite CSSX, and 44.2% smaller raw and 24.5% smaller gzip than Tailwind. The initial-route payload was 98.1 KB gzip, compared with 107.3 KB for Tailwind. The benchmark requires native CSSX CSS to be smaller both raw and gzip than the two baselines and reports the 10% raw reduction as a stretch target; the current measured 9.6% reduction is accepted. CSSX keeps a one-character selector namespace prefix to avoid collisions. These results are local measurements, not guarantees for other machines or application shapes.
 
@@ -259,8 +292,9 @@ load fonts or add global font styles. Define utility tokens in a CSSX theme:
 
 Pass the file as `themeFile`, or pass its text as `theme`. CSSX resolves these
 tokens while building. For example, `bg-brand`, `p-4`, and `tablet:grid` use
-the values from the theme. CSSX only accepts `@theme` for custom tokens. It
-does not accept JavaScript theme settings or custom utility plugins.
+the values from the theme. CSSX accepts `@theme` tokens, static `@utility`
+definitions, and selector-only `@custom-variant` definitions. It does not run
+JavaScript theme settings or custom utility plugins.
 
 `@theme` and `@theme inline` put used token values in utility rules.
 `@theme reference` writes only used variables. `@theme static` writes every
@@ -897,11 +931,13 @@ supports custom breakpoints from `--breakpoint-*`; defaults are `sm`, `md`,
 | `first:`, `last:`, `only:`, `odd:`, `even:`, `first-of-type:`, `last-of-type:`, `only-of-type:`                                                                                                                                                                                                    | Structural pseudo-class.                                                      |
 | `before:`, `after:`, `selection:`, `marker:`, `file:`, `first-letter:`, `first-line:`, `placeholder:`                                                                                                                                                                                              | Pseudo-element. `before` and `after` receive default empty content.           |
 | `group-<state>:`, `peer-<state>:`                                                                                                                                                                                                                                                                  | Stateful group or sibling relationship.                                       |
+| `group-<custom-variant>:`, `peer-<custom-variant>:`                                                                                                                                                                                                                                                | Apply a registered state selector to a literal `.group` or `.peer` marker.    |
 | `state-[name]:`, `group-state-[name]:`, `peer-state-[name]:`                                                                                                                                                                                                                                       | Custom-element `:state(name)` condition, directly or through a group or peer. |
 | `has-<state>:`, `has-[selector]:`, `in-<state>:`, `not-<state>:`                                                                                                                                                                                                                                   | Relationship condition.                                                       |
 | `*:`, `**:`                                                                                                                                                                                                                                                                                        | Direct-child or descendant scope.                                             |
 | `data-name:`, `data-[name=value]:`, `aria-name:`, `aria-[name=value]:`                                                                                                                                                                                                                             | Attribute condition.                                                          |
-| `dark:`, `print:`, `supports-[property:value]:`, `not-supports-[property:value]:`                                                                                                                                                                                                                  | Media or support condition.                                                   |
+| `dark:`, `print:`, `rtl:`, `ltr:`, `supports-[property:value]:`, `not-supports-[property:value]:`                                                                                                                                                                                                  | Theme, direction, media, or support condition.                                |
+| `[@media ...]:`, `[@supports ...]:`, `[@container ...]:`                                                                                                                                                                                                                                           | Arbitrary media, support, or container condition.                             |
 | `<breakpoint>:`, `max-<breakpoint>:`, `min-[value]:`, `max-[value]:`                                                                                                                                                                                                                               | Responsive condition.                                                         |
 | `[&p]:`, `[&>svg]:`, `[&.is-active]:`, `[@supports(...)]:`, `[@media ...]:`                                                                                                                                                                                                                        | Safe arbitrary selector or at-rule condition.                                 |
 
@@ -915,6 +951,23 @@ classes, attributes, and pseudo-classes attach to the current element, as in
 `[&_:where(p,li)]` cannot be shortened to `[&:where(p,li)]` without changing
 which elements the selector matches. The underscore form remains supported as
 a space alias, but a literal space makes descendant scope clear.
+
+Project themes can add named state selectors for attributes used by shadcn/ui,
+Base UI, or application components:
+
+```css
+@custom-variant data-open (&:where([data-state="open"]));
+```
+
+Then use `data-open:bg-brand`, `group-data-open:text-white`, or
+`peer-data-open:visible` in an explicit `sx()` or `create()` string. The
+template must contain one `&` and one selector; CSSX preserves its specificity.
+Use `:where()` to keep a condition at zero specificity. Group and peer
+relationships wrap the marker selector in `:where()`, preserving the usual
+generated-class specificity. Custom names are unique, preserve their order when
+variants compose, and cannot replace fixed built-ins such as `hover`, `focus`,
+`dark`, `rtl`, `ltr`, and configured breakpoints. A custom exact name such as
+`data-open` takes precedence over the dynamic `data-*` variant with that name.
 
 Custom state names must be identifiers, for example `state-[open]:block` or
 `group-state-[expanded]:text-white`.

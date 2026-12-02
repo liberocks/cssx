@@ -281,6 +281,7 @@ it('coalesces native loader metadata into an immediate stylesheet push after the
       false,
       undefined,
       false,
+      '/project',
     );
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce();
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledWith(connection, '.ddevelopment{}');
@@ -297,6 +298,7 @@ it('coalesces native loader metadata into an immediate stylesheet push after the
       false,
       undefined,
       false,
+      '/project',
     );
     mocks.compileCssxStylesheet.mockRejectedValueOnce(new Error('native stylesheet failed'));
     await notify();

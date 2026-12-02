@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 // @ts-expect-error The editor extension ships CommonJS without declaration files.
 import { cssxTokenAt, cssxTokens, isCssxString } from './is-cssx-string.js';
 
-function createEditor(classFunctions: string[] = []) {
+function createEditor(classFunctions: string[] = [], importSource = '@cssxio/cssx') {
   return {
     Range: class Range {
       constructor(
@@ -13,7 +13,8 @@ function createEditor(classFunctions: string[] = []) {
     },
     workspace: {
       getConfiguration: () => ({
-        get: (name: string, fallback: unknown) => (name === 'classFunctions' ? classFunctions : fallback),
+        get: (name: string, fallback: unknown) =>
+          name === 'classFunctions' ? classFunctions : name === 'importSource' ? importSource : fallback,
       }),
     },
   };
@@ -58,6 +59,14 @@ it('recognizes named and namespace import aliases', () => {
     const position = document.positionAt(text.lastIndexOf("'") - 1);
     expect(isCssxString(document, position, createEditor())).toBe(true);
   }
+});
+
+it('recognizes aliases from the configured CSSX runtime import source literally', () => {
+  const text = "import { sx as utility } from '@tenant/cssx.runtime'; utility('text-sm');";
+  const document = createDocument(text);
+  const tokens = cssxTokens(document, createEditor([], '@tenant/cssx.runtime'));
+
+  expect(tokens.map(({ token }: { token: string }) => token)).toEqual(['text-sm']);
 });
 
 it('marks only sx() strings as diagnostic targets', () => {

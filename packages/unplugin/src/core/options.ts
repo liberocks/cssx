@@ -1,4 +1,4 @@
-import type { ClassNameOptions, DarkMode, ReusabilityBudget } from '@cssxio/compiler';
+import type { ClassNameOptions, CssxExtension, CssxPolicyOptions, DarkMode, ReusabilityBudget } from '@cssxio/compiler';
 
 import type { CssxNextMdxOptions } from '../adapters/next-mdx';
 
@@ -78,12 +78,16 @@ export interface CssxPluginOptions {
   readonly importSource?: string;
   /** Relative output path for extracted CSS. The default is `cssx.css`. */
   readonly cssFileName?: string;
+  /** Vite production CSS output: one project stylesheet or CSS attached to JS chunks. */
+  readonly cssExtraction?: 'bundle' | 'chunks';
   /** Whether to generate a CSS source map. The default is `true`. */
   readonly sourceMap?: boolean;
   /** CSSX `@theme` source applied while transforming and compiling CSS. */
   readonly theme?: string;
   /** Path to a CSSX `@theme` file. Cannot be used with `theme`. */
   readonly themeFile?: string;
+  /** Explicit, serializable extension manifests. The plugin never discovers or loads extensions itself. */
+  readonly extensions?: readonly CssxExtension[];
   /** Optional CSS layer that wraps the generated CSS. */
   readonly layer?: string;
   /** Controls how aggressively static styles share generated class fragments. */
@@ -102,6 +106,12 @@ export interface CssxPluginOptions {
   readonly mdx?: CssxNextMdxOptions;
   /** Additional project-relative or absolute source roots included by Next.js preparation. */
   readonly sourceRoots?: readonly string[];
+  /** Published packages whose validated CSSX style artifacts join the extracted stylesheet. */
+  readonly packageStyles?: readonly string[];
+  /** Enables the development-only on-disk project-scan cache. Defaults to `true`. */
+  readonly persistentCache?: boolean;
+  /** Directory for the development project-scan cache; defaults below `node_modules/.cache/cssx`. */
+  readonly cacheDirectory?: string;
   /** Writes an output diagnostic report; `true` prints the summary only. */
   readonly debug?: boolean | { readonly reportFile: string };
   /** Uses source-addressed composite class names across independent compiler processes. */
@@ -112,4 +122,6 @@ export interface CssxPluginOptions {
   readonly darkMode?: DarkMode;
   /** Adds browser baseline rules before generated utilities. Defaults to `true`. */
   readonly preflight?: boolean;
+  /** Enforces the shared compiler policy during each source transform. Omit to preserve prior behavior. */
+  readonly policy?: CssxPolicyOptions;
 }

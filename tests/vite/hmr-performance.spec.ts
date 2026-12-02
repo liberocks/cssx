@@ -8,7 +8,8 @@ test('shows 30 warm Vite style edits with p95 within 100 ms and preserves browse
   const sourcePath = resolve(import.meta.dirname, '../../examples/vite/src/App.tsx');
   const originalSource = await readFile(sourcePath, 'utf8');
   let source = originalSource;
-  const selector = '[data-cssx-probe="sx"]';
+  const selector = 'main';
+  const buttonSelector = '[data-cssx-probe="sx"]';
 
   await page.addInitScript(() => {
     const key = '__cssxDocumentLoads';
@@ -34,9 +35,9 @@ test('shows 30 warm Vite style edits with p95 within 100 ms and preserves browse
     windowState.__cssxInitialBridgeStyle = windowState.__cssxViteStylesheetHmr?.style;
   });
   const initialLoads = await page.evaluate(() => Number(sessionStorage.getItem('__cssxDocumentLoads')));
-  await page.locator(selector).click();
-  await page.locator(selector).click();
-  await page.locator(selector).click();
+  await page.locator(buttonSelector).click();
+  await page.locator(buttonSelector).click();
+  await page.locator(buttonSelector).click();
   await page.evaluate(() => {
     const probe = document.createElement('input');
     probe.setAttribute('data-cssx-hmr-state', '');
@@ -55,7 +56,7 @@ test('shows 30 warm Vite style edits with p95 within 100 ms and preserves browse
   try {
     for (let edit = 0; edit < 30; edit++) {
       const to = edit % 2 === 0 ? 'red-500' : 'blue-500';
-      const from = edit === 0 ? 'brand' : edit % 2 === 0 ? 'blue-500' : 'red-500';
+      const from = edit === 0 ? 'slate-950' : edit % 2 === 0 ? 'blue-500' : 'red-500';
       source = source.replace(`bg-${from}`, `bg-${to}`);
       const expectedColor = to === 'red-500' ? 'oklch(0.6371 0.237 25.331)' : 'oklch(0.6227 0.214 259.815)';
       const visible = page.evaluate(
@@ -74,7 +75,7 @@ test('shows 30 warm Vite style edits with p95 within 100 ms and preserves browse
             const observer = new MutationObserver(() => check());
             observer.observe(style, { characterData: true, childList: true, subtree: true });
             const check = () => {
-              const element = document.querySelector('[data-cssx-probe="sx"]');
+              const element = document.querySelector('main');
               if (element !== null && getComputedStyle(element).backgroundColor === color) {
                 observer.disconnect();
                 requestAnimationFrame(() => {

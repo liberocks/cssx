@@ -48,7 +48,12 @@ export const releasePackages = [
     dependencies: ['@cssxio/babel-plugin', '@cssxio/compiler', '@cssxio/compiler-native'],
     registry: 'npm',
   },
-  { name: 'cssx-intellisense', directory: 'packages/intellisense', dependencies: [], registry: 'vscode' },
+  {
+    name: 'cssx-intellisense',
+    directory: 'packages/intellisense',
+    dependencies: ['@cssxio/compiler'],
+    registry: 'vscode',
+  },
 ];
 const packageByName = new Map(releasePackages.map((packageInfo) => [packageInfo.name, packageInfo]));
 

@@ -38,6 +38,11 @@ export interface FileState {
   readonly styleCandidates: Map<string, Readonly<Record<string, readonly string[]>>>;
   /** Composite class stored by style key for each local styles variable. */
   readonly styleClasses: Map<string, Readonly<Record<string, string>>>;
+  /** Utility branches retained by a recipe binding that is reachable at runtime. */
+  readonly variantRecipes: Map<
+    string,
+    { readonly candidates: readonly string[]; readonly classNames: readonly string[] }
+  >;
   /** Generated class name for each source candidate seen in this module. */
   readonly classes: Map<string, string>;
   /** First source location recorded for each source candidate. */
@@ -46,6 +51,8 @@ export interface FileState {
   readonly liveCandidates: Set<string>;
   /** Winning atomic classes keyed by every composite class seen in this module. */
   readonly composites: Map<string, readonly string[]>;
+  /** Source utility order keyed by generated class for static `sx()` compositions. */
+  readonly compositionCandidates: Map<string, readonly string[]>;
   /** Composite classes that remain reachable from transformed source code. */
   readonly liveComposites: Set<string>;
   /** Atomic classes emitted directly or required by compiled runtime styles. */

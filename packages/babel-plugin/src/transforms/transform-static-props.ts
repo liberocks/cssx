@@ -76,6 +76,10 @@ export function transformStaticProps({
     : [compositeClassName, ...composition!.structuralClasses].filter(Boolean).join(' ');
   if (composition && compositeClassName) {
     state.composites.set(compositeClassName, composition.atomicClasses);
+    const candidates = styles.flatMap((style) =>
+      style.c.split(/\s+/).flatMap((className) => state.compositionCandidates?.get(className) ?? []),
+    );
+    state.compositionCandidates?.set(compositeClassName, [...new Set(candidates)]);
   }
   markEmittedClassNames(className, state);
   foldedProps.push({ path, className });

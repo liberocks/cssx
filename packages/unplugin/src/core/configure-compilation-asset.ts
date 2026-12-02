@@ -7,9 +7,9 @@ import { compileCssxStylesheet, cssSourceMap, cssWithSourceMapComment } from '..
 import type { CssxSourceModule } from '../native/stylesheet-types';
 import { mergeCssxSourceModules } from '../transforms/merge-cssx-source-modules';
 import { sourceDataFromModule } from '../transforms/source-data-from-module';
-import { createCssxDebugReport } from './create-debug-report';
 import { resolveCssFileName } from './options';
 import type { CssxPluginOptions } from './options';
+import { includePackageStyleModulesIfConfigured } from './package-style-integration';
 
 /**
  * Emits the final stylesheet and source map through a native compiler lifecycle.
@@ -54,7 +54,8 @@ export function configureCompilationAsset(
         stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONS,
       },
       async () => {
-        const sourceData = projectSourceData
+        const root = compiler.context ?? process.cwd();
+        const collectedData = projectSourceData
           ? await projectSourceData()
           : mergeCssxSourceModules(
               [...compilation.modules]
@@ -62,22 +63,36 @@ export function configureCompilationAsset(
                 .filter((data): data is CssxSourceModule => data !== undefined),
               transformedDataById?.values() ?? [],
             );
+        const sourceData = await includePackageStyleModulesIfConfigured(
+          root,
+          pluginOptions?.packageStyles,
+          collectedData,
+        );
+        const resolvedTheme = await getTheme();
         const compiled = await compileCssxStylesheet(
           sourceData,
-          await getTheme(),
+          resolvedTheme,
           layer,
           sourceMap,
           darkMode,
           preflight,
+          root,
         );
         if (pluginOptions?.debug) {
-          const report = createCssxDebugReport(sourceData, compiled.css, pluginOptions);
+          const debugReportModule = '@cssxio/unplugin/internal/debug-report';
+          const { createCssxDebugReport } = (await import(debugReportModule)) as typeof import('./create-debug-report');
+          const report = createCssxDebugReport(
+            sourceData,
+            compiled.css,
+            { ...pluginOptions, theme: resolvedTheme },
+            root,
+          );
           if (pluginOptions.debug === true) {
             console.info(
               `CSSX: ${report.naming.mode} naming; ${report.classes.filter((item) => item.selectorFound).length}/${report.classes.length} generated classes have selectors; compiler mappings ${report.serverClientMappings.status}${report.serverClientMappings.conflicts.length ? ` (${report.serverClientMappings.conflicts.length} utility conflicts)` : ''}.`,
             );
           } else {
-            const reportPath = resolve(compiler.context, pluginOptions.debug.reportFile);
+            const reportPath = resolve(root, pluginOptions.debug.reportFile);
             await mkdir(dirname(reportPath), { recursive: true });
             await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
           }

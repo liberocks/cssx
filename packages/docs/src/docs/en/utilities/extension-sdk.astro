@@ -1,0 +1,43 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+const codeBlocks = docExamples['utilities/extension-sdk'] ?? [];
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
+---
+
+<p>The CSSX extension SDK lets a package contribute named static utilities and custom selector variants through the public <code>@cssxio/compiler</code> entry point. The v1 contract is a versioned data manifest. It has no runtime hooks or callbacks.</p>
+
+<h2 id="define-an-extension-package">Define an extension package</h2>
+<p>Import <code>defineCssxExtension</code> from the public compiler package. Keep CSS values and selectors static. Utility declaration order is preserved; utilities and variants are emitted in stable name order.</p>
+<Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />
+<p>Publish the manifest with your package. Its npm package <code>version</code> must be an exact SemVer version. <code>cssxApi</code> is a SemVer range for the CSSX extension contract, which currently reports <code>CSSX_EXTENSION_API_VERSION = "1.0.0"</code>. The compiler package includes the JSON schema at <code>schemas/extension-v1.schema.json</code>.</p>
+
+<h2 id="register-in-the-build">Register in the build</h2>
+<p>The application explicitly imports the extension package and gives its manifest to the CSSX bundler plugin. This makes the selected extension set visible to the build, project scan cache, and generated stylesheet. Extension utilities use the regular class-name allocator, so classes generated for them are included in the same class-name manifest when manifest coordination is enabled.</p>
+<Code code={codeBlocks[1].code} lang={codeBlocks[1].lang} />
+<p>The compiler also exports <code>defineCssxExtension</code>, <code>resolveCssxExtensions</code>, and <code>mergeCssxExtensionTheme</code>. Style-map APIs accept an <code>extensions</code> array in their compiler options. Unplugin adapters accept the same array in plugin options.</p>
+
+<h2 id="compatibility-and-order">Compatibility and ordering</h2>
+<ul>
+  <li><code>schemaVersion</code> must be <code>1</code>. Unknown fields, empty or dynamic definitions, unsafe CSS delimiters, and unsupported executable fields are rejected.</li>
+  <li>Every extension's <code>cssxApi</code> range must include the compiler's extension API version. Each dependency names an extension and a SemVer range; all dependencies must be explicitly registered at compatible versions.</li>
+  <li>CSSX orders dependencies before dependents. Extensions ready at the same point are ordered by package name, so registration array order does not change output.</li>
+  <li>Duplicate extension names, utility names, variant names, dependency cycles, and collisions with the project theme produce errors that name the extension and conflicting definition.</li>
+</ul>
+<p>Keep an extension's utilities and variants uniquely named for the consuming project. A conflict should be resolved by renaming or removing one definition, then running the build again.</p>
+
+<h2 id="editor-manifests">Editor manifests</h2>
+<p>IntelliSense does not import the JavaScript module from a build configuration. To provide editor completions and validation, export the same manifest as JSON and list its workspace-relative path in VS Code settings:</p>
+<Code code={codeBlocks[2].code} lang={codeBlocks[2].lang} />
+<pre><code>{`{
+  "cssxIntelliSense.extensionFiles": [".cssx/extensions.json"]
+}`}</code></pre>
+<p>The editor reads and validates each JSON manifest with the compiler contract and watches those files for edits. It reports unreadable files, invalid JSON, version incompatibility, and theme conflicts in the project context.</p>
+
+<h2 id="trust-and-security-boundary">Trust and security boundary</h2>
+<p>CSSX does not discover extension packages, execute Tailwind plugins, or invoke extension hooks. A data manifest can define only static utility declarations and custom selectors; it cannot define arbitrary at-rules, theme tokens, keyframes, or compiler callbacks. CSSX validates the manifest and its serialized theme before using it.</p>
+<p>Importing an extension module in a bundler configuration runs that module under the same trust model as any other build dependency. Only import packages you trust. For editor use, provide a JSON manifest: IntelliSense reads JSON data and never imports or evaluates the package's JavaScript.</p>
+<p>For static project-authored definitions without a package boundary, see <a href={`${docsPath}/utilities/variants`}>Variants</a>.</p>

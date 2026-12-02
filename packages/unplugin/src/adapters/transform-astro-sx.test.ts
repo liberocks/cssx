@@ -10,6 +10,7 @@ it('transforms embedded Astro expressions and collects their CSS', async () => {
 
   expect(result?.code).not.toContain('sx(');
   expect(result?.rules).toHaveLength(2);
+  expect(result?.atomicClasses).toContain(result?.candidates['p-4']);
   expect(serializeCss(result?.rules ?? [])).toContain('padding:calc(0.25rem * 4)');
   expect(serializeCss(result?.rules ?? [])).toContain('font-weight:700');
 });

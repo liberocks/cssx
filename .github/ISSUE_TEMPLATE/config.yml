@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation and compatibility guide
+    url: https://github.com/liberocks/cssx/tree/main/packages/docs/src/docs/en
+    about: Check the guides and supported patterns before opening a usage question.
+  - name: Contribution and release process
+    url: https://github.com/liberocks/cssx/blob/main/CONTRIBUTING.md
+    about: Read the contribution, branch, testing, and release instructions.

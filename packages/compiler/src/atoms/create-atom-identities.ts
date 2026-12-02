@@ -35,6 +35,7 @@ export function createAtomIdentities(
   const themeIdentity = themeNamespace(serializeThemeSignature(theme));
   const symbols: Record<string, readonly string[]> = Object.create(null) as Record<string, readonly string[]>;
   const symbolsByIdentity = atomSymbolsForAllocator(allocator);
+  const identitiesBySymbol = new Map([...symbolsByIdentity].map(([identity, symbol]) => [symbol, identity]));
   const allocationIdentities = new Map<string, string>();
   for (const candidate of [...new Set(candidates)].sort()) {
     const compiledCandidate = compiledCandidates.get(candidate)!;
@@ -52,14 +53,12 @@ export function createAtomIdentities(
         // These symbols participate in composition identity, so deriving them
         // from encounter order makes independent compiler processes disagree.
         const base = `a${hashClassNameIdentity(identity)}`;
-        const owners = new Map(
-          [...symbolsByIdentity].map(([knownIdentity, knownSymbol]) => [knownSymbol, knownIdentity]),
-        );
         symbol = base;
-        for (let attempt = 1; owners.has(symbol) && owners.get(symbol) !== identity; attempt++) {
+        for (let attempt = 1; identitiesBySymbol.has(symbol); attempt++) {
           symbol = `${base}-${hashClassNameIdentity(`${identity}\\u0000${attempt}`)}`;
         }
         symbolsByIdentity.set(identity, symbol);
+        identitiesBySymbol.set(symbol, identity);
       }
       allocationIdentities.set(symbol, identity);
       return symbol;

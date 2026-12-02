@@ -1,3 +1,5 @@
+import { assertCssxPolicy, resolveCssxExtensions } from '@cssxio/compiler';
+
 import type { CssxPluginOptions } from './options';
 import { validateCssFileName } from './validate-css-file-name';
 
@@ -8,8 +10,13 @@ import { validateCssFileName } from './validate-css-file-name';
  * @returns Nothing.
  */
 export function assertPluginOptions(options: CssxPluginOptions): void {
+  assertCssxPolicy(options.policy);
+  resolveCssxExtensions(options.extensions === undefined ? [] : options.extensions);
   if (options.mode !== undefined && options.mode !== 'development' && options.mode !== 'production') {
     throw new Error('CSSX mode must be "development" or "production".');
+  }
+  if (options.cssExtraction !== undefined && options.cssExtraction !== 'bundle' && options.cssExtraction !== 'chunks') {
+    throw new Error('CSSX cssExtraction must be "bundle" or "chunks".');
   }
   if (
     options.stableClassNameStrategy !== undefined &&
@@ -20,6 +27,24 @@ export function assertPluginOptions(options: CssxPluginOptions): void {
   }
   if (options.sourceRoots && options.sourceRoots.some((root) => typeof root !== 'string' || !root.trim())) {
     throw new Error('CSSX sourceRoots must contain non-empty file-system paths.');
+  }
+  if (
+    options.packageStyles &&
+    (!Array.isArray(options.packageStyles) ||
+      options.packageStyles.some(
+        (name) => typeof name !== 'string' || !/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(name),
+      ))
+  ) {
+    throw new Error('CSSX packageStyles must contain valid package names.');
+  }
+  if (options.persistentCache !== undefined && typeof options.persistentCache !== 'boolean') {
+    throw new Error('CSSX persistentCache must be a boolean.');
+  }
+  if (
+    options.cacheDirectory !== undefined &&
+    (typeof options.cacheDirectory !== 'string' || !options.cacheDirectory.trim())
+  ) {
+    throw new Error('CSSX cacheDirectory must be a non-empty file-system path.');
   }
   const debug = options.debug as CssxPluginOptions['debug'] | null;
   if (

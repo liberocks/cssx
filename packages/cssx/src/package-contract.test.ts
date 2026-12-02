@@ -126,10 +126,85 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
 
   it('publishes the formatter CLI and its public API', async () => {
     const manifest = await readManifest('packages/formatter');
-    expect(manifest.bin).toEqual({ 'cssx-format': './dist/cli.js' });
+    expect(manifest.bin).toEqual({
+      cssx: './dist/agent-cli.js',
+      'cssx-format': './dist/cli.js',
+      'cssx-migrate': './dist/migrate-cli.js',
+    });
+    for (const binary of Object.values(manifest.bin ?? {})) {
+      expect(await readFile(join(workspaceRoot, 'packages/formatter', binary), 'utf8')).toMatch(
+        /^#!\/usr\/bin\/env node\n/,
+      );
+    }
     const formatter = await import('@cssxio/formatter');
     expect(typeof formatter.formatSource).toBe('function');
     expect(typeof formatter.formatUtilityList).toBe('function');
+    const migration = await import('@cssxio/formatter/migrate');
+    expect(typeof migration.migrateSource).toBe('function');
+    const cli = await import('@cssxio/formatter/cli');
+    expect(typeof cli.runCssxCli).toBe('function');
+    expect(typeof cli.launchCssxCli).toBe('function');
+    const schema = JSON.parse(
+      await readFile(join(workspaceRoot, 'packages/formatter/schemas/cli-report-v1.schema.json'), 'utf8'),
+    ) as { $id: string; oneOf: readonly { $ref: string }[]; $defs: Record<string, unknown> };
+    expect(schema.$id).toContain('cli-report-v1.schema.json');
+    expect(schema.oneOf.map(({ $ref }) => $ref)).toContain('#/$defs/validateReport');
+    expect(schema.$defs.diagnostic).toBeDefined();
+  });
+
+  it('publishes the versioned extension schema and checks its declaration API from a consumer', async () => {
+    const compiler = await readManifest('packages/compiler');
+    expect((compiler as unknown as { files?: readonly string[] }).files).toContain('schemas');
+    const schema = JSON.parse(
+      await readFile(join(workspaceRoot, 'packages/compiler/schemas/extension-v1.schema.json'), 'utf8'),
+    ) as { $id: string; required: readonly string[]; additionalProperties: boolean };
+    expect(schema.$id).toContain('extension-v1.schema.json');
+    expect(schema.required).toContain('schemaVersion');
+    expect(schema.additionalProperties).toBe(false);
+
+    const sourcePath = join(fixtureDirectory, 'cssx-extension-types.mts');
+    await writeFile(
+      sourcePath,
+      `import {
+  CSSX_EXTENSION_API_VERSION,
+  compileStyleMap,
+  defineCssxExtension,
+  resolveCssxExtensions,
+} from '@cssxio/compiler';
+import type { CompilerOptions, CssxExtension } from '@cssxio/compiler';
+
+const extension: CssxExtension = defineCssxExtension({
+  schemaVersion: 1,
+  name: '@fixture/extension',
+  version: '1.0.0',
+  cssxApi: '^1.0.0',
+  utilities: [{ name: 'fixture-utility', declarations: [{ property: 'display', value: 'grid' }] }],
+});
+const options: CompilerOptions = { extensions: [extension] };
+const resolution = resolveCssxExtensions(options.extensions ?? []);
+void compileStyleMap({ panel: 'fixture-utility' }, options);
+if (CSSX_EXTENSION_API_VERSION !== '1.0.0' || !resolution.theme.includes('@utility fixture-utility')) {
+  throw new Error('The public extension API contract changed.');
+}
+`,
+    );
+    await runCommand(
+      process.execPath,
+      [
+        join(workspaceRoot, 'node_modules', 'typescript', 'bin', 'tsc'),
+        '--noEmit',
+        '--strict',
+        '--skipLibCheck',
+        '--target',
+        'ES2022',
+        '--module',
+        'NodeNext',
+        '--moduleResolution',
+        'NodeNext',
+        sourcePath,
+      ],
+      fixtureDirectory,
+    );
   });
 
   it('type-checks keyed styles and props through the published CSSX declaration', async () => {
@@ -141,9 +216,26 @@ if (loaded.size !== 0) throw new Error('The native production adapter eagerly lo
 const styles = cssx.create({ page: 'flex p-6', title: 'text-lg' });
 const page: cssx.CompiledStyle = styles.page;
 const props: { readonly className: string } = cssx.props(styles.page, styles.title);
+const button = cssx.variants({
+  base: 'inline-flex rounded-md',
+  variants: {
+    intent: { primary: 'bg-blue-600', outline: 'border bg-transparent' },
+    disabled: { true: 'opacity-50', false: null },
+  },
+  defaultVariants: { intent: 'primary', disabled: false },
+  compoundVariants: [{ intent: ['primary', 'outline'], disabled: true, className: 'font-medium' }],
+});
+const selectedButton: readonly cssx.StyleInput[] = button({ intent: 'outline', disabled: true });
+const buttonProps: { readonly className: string } = cssx.props(button({ className: 'app-button' }));
+// @ts-expect-error Unknown recipe axes must fail against the published type declarations.
+button({ shape: 'pill' });
+// @ts-expect-error Unknown axis options must fail against the published type declarations.
+button({ intent: 'ghost' });
 
 void page;
 void props;
+void selectedButton;
+void buttonProps;
 `,
     );
 
@@ -290,7 +382,6 @@ void props;
       for (const packageDirectory of packageDirectories) {
         await runCommand('pnpm', ['pack', '--pack-destination', packDirectory], join(workspaceRoot, packageDirectory));
       }
-
       const tarballs = (await import('node:fs/promises')).readdir(packDirectory);
       for (const tarball of await tarballs) {
         const tarballPath = join(packDirectory, tarball);
@@ -314,14 +405,24 @@ void props;
         }
       }
 
+      // The packed-consumer check intentionally installs offline. Seed its new runtime dependency from the
+      // already-installed workspace copy so this contract does not depend on the developer's pnpm store cache.
+      await runCommand(
+        'pnpm',
+        ['pack', '--pack-destination', packDirectory],
+        join(workspaceRoot, 'packages/compiler/node_modules/semver'),
+      );
       const cssxTarball = (await (await import('node:fs/promises')).readdir(packDirectory)).find((file) =>
         file.startsWith('cssxio-cssx-'),
       );
       const compilerTarball = (await (await import('node:fs/promises')).readdir(packDirectory)).find((file) =>
         file.startsWith('cssxio-compiler-'),
       );
-      if (!cssxTarball || !compilerTarball) {
-        throw new Error('Expected CSSX runtime and compiler tarballs.');
+      const semverTarball = (await (await import('node:fs/promises')).readdir(packDirectory)).find((file) =>
+        file.startsWith('semver-'),
+      );
+      if (!cssxTarball || !compilerTarball || !semverTarball) {
+        throw new Error('Expected CSSX runtime, compiler, and semver tarballs.');
       }
       await writeFile(
         join(installDirectory, 'package.json'),
@@ -333,6 +434,10 @@ void props;
             '@cssxio/compiler': `file:${join(packDirectory, compilerTarball)}`,
           },
         }),
+      );
+      await writeFile(
+        join(installDirectory, 'pnpm-workspace.yaml'),
+        `overrides:\n  semver: ${JSON.stringify(`file:${join(packDirectory, semverTarball)}`)}\n`,
       );
       await runCommand('pnpm', ['install', '--offline', '--ignore-scripts', '--dir', installDirectory]);
       await runCommand(
@@ -489,8 +594,9 @@ void props;
   });
 
   it('keeps the built runtime and a fixed generated-CSS fixture within budget', async () => {
-    await expectArtifactWithinBudget('packages/cssx/dist/index.js', { raw: 1_800, gzip: 750, brotli: 650 });
-    await expectArtifactWithinBudget('packages/cssx/dist/index.cjs', { raw: 3_000, gzip: 1_200, brotli: 1_000 });
+    // Keep the public recipe runtime close to the currently measured ESM and CJS artifacts.
+    await expectArtifactWithinBudget('packages/cssx/dist/index.js', { raw: 2_800, gzip: 1_200, brotli: 1_100 });
+    await expectArtifactWithinBudget('packages/cssx/dist/index.cjs', { raw: 3_300, gzip: 1_450, brotli: 1_300 });
 
     const runnerPath = join(fixtureDirectory, 'compile-fixture.mjs');
     await writeFile(
@@ -555,25 +661,27 @@ void props;
       throw new Error('Expected the unplugin shared adapter chunk.');
     }
     // The pinned Tailwind candidate table is large in raw form but compresses well for package consumers.
+    // The policy evaluator and declarative extension API stay within the compiler's reviewed release budgets.
     await expectArtifactWithinBudget('packages/compiler/dist/index.js', {
       raw: 3_150_000,
-      gzip: 205_000,
-      brotli: 110_000,
+      gzip: 210_000,
+      brotli: 118_000,
     });
     await expectArtifactWithinBudget('packages/compiler/dist/index.cjs', {
       raw: 3_150_000,
-      gzip: 205_000,
-      brotli: 110_000,
+      gzip: 210_000,
+      brotli: 118_000,
     });
+    // Static recipe parsing and branch extraction are included in the compiler transform artifact.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
-      raw: 25_000,
-      gzip: 5_500,
-      brotli: 4_900,
+      raw: 21_500,
+      gzip: 6_600,
+      brotli: 5_900,
     });
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.cjs', {
-      raw: 25_000,
-      gzip: 5_800,
-      brotli: 5_200,
+      raw: 22_300,
+      gzip: 6_900,
+      brotli: 6_100,
     });
     await expectArtifactWithinBudget(`packages/unplugin/dist/${adapterChunk}`, {
       raw: 36_500,
@@ -581,10 +689,10 @@ void props;
       brotli: 12_400,
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
-      // Native Oxc static-style dispatch stays lazy; compressed overhead remains under 3 KB.
-      raw: 71_000,
-      gzip: 24_000,
-      brotli: 21_000,
+      // Development scanning and the shared policy diagnostics stay within the adapter release budgets.
+      raw: 78_000,
+      gzip: 26_000,
+      brotli: 23_000,
     });
   }, 30_000);
 

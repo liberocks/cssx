@@ -12,10 +12,14 @@ function createState(): VariantRenderState {
 }
 
 describe('applyConditionVariant', () => {
-  it('applies arbitrary media/supports and dark-mode conditions', () => {
+  it('applies arbitrary media, supports, container, and dark-mode conditions', () => {
     const arbitrary = createState();
     expect(applyConditionVariant('[@supports (display: grid)]', theme, {}, arbitrary)).toBe(true);
     expect(arbitrary.atRules).toEqual(['@supports (display: grid)']);
+
+    const container = createState();
+    expect(applyConditionVariant('[@container sidebar (width > 20rem)]', theme, {}, container)).toBe(true);
+    expect(container.atRules).toEqual(['@container sidebar (width > 20rem)']);
 
     const darkMedia = createState();
     expect(applyConditionVariant('dark', theme, {}, darkMedia)).toBe(true);
@@ -24,6 +28,13 @@ describe('applyConditionVariant', () => {
     const darkClass = createState();
     expect(applyConditionVariant('dark', theme, { darkMode: 'class' }, darkClass)).toBe(true);
     expect(darkClass.selectors).toEqual(['.x:where(.dark, .dark *)']);
+  });
+
+  it('leaves arbitrary selector variants for the selector resolver', () => {
+    const state = createState();
+
+    expect(applyConditionVariant('[&:hover]', theme, {}, state)).toBe(false);
+    expect(state.atRules).toEqual([]);
   });
 
   it('applies environment, print, starting-style, and view-transition conditions', () => {
@@ -74,7 +85,9 @@ describe('applyConditionVariant', () => {
     expect(() => applyConditionVariant('max-[40rem;]', theme, {}, createState())).toThrow(
       'Invalid CSSX responsive variant',
     );
-    expect(applyConditionVariant('[@container card]', theme, {}, createState())).toBe(false);
+    expect(() => applyConditionVariant('[@container]', theme, {}, createState())).toThrow(
+      'Invalid CSSX arbitrary at-rule variant',
+    );
     expect(applyConditionVariant('max-missing', theme, {}, createState())).toBe(false);
     expect(applyConditionVariant('missing', theme, {}, createState())).toBe(false);
   });

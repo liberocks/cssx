@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 
-import { createCssxDebugReport } from '../core/create-debug-report';
 import type { CssxPluginOptions } from '../core/options';
 import {
   developmentPluginOptions,
@@ -250,9 +249,12 @@ async function writeNextStylesheet(
     options.sourceMap,
     options.darkMode,
     options.preflight,
+    root,
   );
   if (options.debug) {
-    const report = createCssxDebugReport(modules, stylesheet.css, reportOptions);
+    const debugReportModule = '@cssxio/unplugin/internal/debug-report';
+    const { createCssxDebugReport } = (await import(debugReportModule)) as typeof import('../core/create-debug-report');
+    const report = createCssxDebugReport(modules, stylesheet.css, { ...reportOptions, theme }, root);
     if (options.debug === true) {
       console.info(
         `CSSX: ${report.naming.mode} naming; ${report.classes.filter((item) => item.selectorFound).length}/${report.classes.length} generated classes have selectors; compiler mappings ${report.serverClientMappings.status}${report.serverClientMappings.conflicts.length ? ` (${report.serverClientMappings.conflicts.length} utility conflicts)` : ''}.`,

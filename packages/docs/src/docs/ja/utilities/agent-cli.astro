@@ -1,0 +1,45 @@
+<p><code>cssx</code> コマンドは、ローカルエージェントや CI 向けの読み取り専用検証・調査機能を提供します。対話的な入力を求めず、JavaScript 設定を実行しません。</p>
+
+<h2 id="install-and-run">インストールと実行</h2>
+<p><code>@cssxio/formatter</code> を開発用依存関係として追加します。このパッケージから <code>cssx</code>、<code>cssx-format</code>、<code>cssx-migrate</code> を利用できます。</p>
+<pre><code>pnpm add -D @cssxio/formatter
+pnpm exec cssx validate --json
+pnpm exec cssx explain 'hover:bg-primary/90' --json
+pnpm exec cssx tokens --json --theme src/theme.css
+pnpm exec cssx inspect src/components/Button.tsx --json --theme src/theme.css
+pnpm exec cssx analyze --json src</code></pre>
+<p><code>validate</code> と <code>analyze</code> はパスを省略するとプロジェクトのソースツリーを調査します。ファイル、ディレクトリ、glob パターンを指定できます。<code>inspect</code> にはソースファイルを1つ指定してください。すべてのコマンドは読み取り専用です。</p>
+
+<h2 id="project-inputs">プロジェクト入力</h2>
+<p><code>@cssxio/cssx</code> から import された <code>sx()</code> の名前付き alias と namespace import を追跡します。リテラル配列と条件分岐にも対応し、ローカルで同名関数が定義された場合は除外します。通常の JSX <code>className</code>、実行時の値、補間を含む template、その他の helper、動的 CSS は調査対象外です。runtime の import パスが異なる場合は <code>--import-source &lt;specifier&gt;</code> を指定します。</p>
+<p>既定では組み込み theme と空の policy を使います。CSSX theme ファイル1つを使うには <code>--theme path/to/theme.css</code>、CSSX-018 の policy 形式を使うには <code>--policy path/to/policy.json</code> を指定します。CLI はソースと明示された入力だけを読み取り、Vite、Next.js などの bundler 設定を読み込んだり実行したりしません。</p>
+
+<h2 id="json-contract">JSON 契約</h2>
+<p><code>--json</code> を付けると、stdout に JSON 値を1つだけ出力します。進行状況や診断テキストは JSON の stdout に混ぜません。各コマンドのレポートには <code>schemaVersion: 1</code> があり、公開 JSON Schema <code>schemas/cli-report-v1.schema.json</code> で形を定義しています。安定した診断コード、severity、メッセージ、候補名、0始まりのソース範囲を含み、共通 policy に置換候補があればそれも含めます。診断はファイル、ソース位置、コード、候補の順で整列します。ファイルと token も決定的な順で出力します。</p>
+<table>
+  <thead><tr><th>終了コード</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td><code>0</code></td><td>ブロック対象の診断なし。policy の warning だけでは失敗しません。</td></tr>
+    <tr><td><code>1</code></td><td>ソース parse error、未対応 utility、または policy error を検出しました。</td></tr>
+    <tr><td><code>2</code></td><td>コマンドの使い方、パスの読み取り、theme の parse、policy 設定に失敗しました。</td></tr>
+  </tbody>
+</table>
+<p>未対応 utility は CSS を生成せず runtime class として引き継がれるため warning です。CI やエージェントが修正するか判断できるよう、終了コードは <code>1</code> になります。policy の severity は共通設定で制御します。</p>
+
+<h2 id="command-guarantees">コマンドの保証と制約</h2>
+<ul>
+  <li><code>validate</code> は、選択した compiler theme に対して静的な <code>sx()</code> 候補を検証し、build と IntelliSense が使う compiler 共通 evaluator で policy を評価します。</li>
+  <li><code>explain</code> は、候補1つについて compiler が解決した declaration と共有 resource を返します。最終的なブラウザ cascade は予測しません。</li>
+  <li><code>tokens</code> は選択した theme の token 名と値を整列して返します。theme パス省略時は組み込み token を返します。</li>
+  <li><code>inspect</code> はソースファイル1つの候補、ソース範囲、妥当性、declaration を返します。</li>
+  <li><code>analyze</code> は繰り返される静的候補と未対応候補を数えます。これは頻度の目安であり、転送量や実行時の節約量を推定しません。</li>
+</ul>
+<p>コマンドはソースを編集せず、CSS を生成せず、修正 patch も作りません。エージェントはファイル、範囲、診断コードを確認して別途レビュー可能な変更を行い、<code>cssx validate --json</code> を再実行して修正を確かめてください。</p>
+
+<h2 id="existing-tools">既存ツール</h2>
+<p>既存の formatter と migration は <code>cssx</code> の subcommand、または従来の実行ファイル名から引き続き利用できます。</p>
+<pre><code>pnpm exec cssx format src --check
+pnpm exec cssx format src --write
+pnpm exec cssx migrate --from tailwind --dry-run src/components
+pnpm exec cssx migrate --from tailwind --write src/components/Button.tsx</code></pre>
+<p><code>cssx format</code> は既定で書き込みなしの check です。migrator は既定で dry-run です。ソースを変更するには明示的に <code>--write</code> を指定します。</p>

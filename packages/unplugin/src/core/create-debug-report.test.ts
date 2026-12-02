@@ -1,7 +1,9 @@
+import { describeUtilityRecipe, parseTheme } from '@cssxio/compiler';
 import { expect, it } from 'vitest';
 
 import type { CssxSourceModule } from '../native/stylesheet-types';
-import { createCssxDebugReport } from './create-debug-report';
+import { createCssxDebugReport, traceComposition } from './create-debug-report';
+import { lookupCssxDebugFragment } from './debug-report-lookup';
 
 const modules: readonly CssxSourceModule[] = [
   {
@@ -24,6 +26,8 @@ it('reports effective hash naming, source utilities, locations, selector coverag
   });
 
   expect(report.naming).toEqual({ mode: 'hash', reason: 'className.variant option' });
+  expect(report.version).toBe(2);
+  expect(report.inspector.version).toBe(1);
   expect(report.coordination).toEqual({ mode: 'manifest', manifestPath: '.cssx/classes.json' });
   expect(report.serverClientMappings).toEqual({ status: 'manifest-shared', conflicts: [] });
   expect(report.classes).toContainEqual({
@@ -34,6 +38,17 @@ it('reports effective hash naming, source utilities, locations, selector coverag
     column: 10,
     selectorFound: true,
   });
+  expect(lookupCssxDebugFragment(report, 's3x')?.declarations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        candidate: 'p-4',
+        property: 'padding',
+        value: 'calc(0.25rem * 4)',
+        outcome: 'emitted',
+      }),
+      expect.objectContaining({ candidate: 'text-white', property: 'color', value: '#fff', outcome: 'emitted' }),
+    ]),
+  );
 });
 
 it('marks missing selectors and conflicting in-process utility mappings for investigation', () => {
@@ -154,4 +169,252 @@ it('preserves the first module and merges utilities when atomic and composite na
     column: 4,
     selectorFound: true,
   });
+});
+
+it('maps shared fragments to every source expression and reports compiler-resolved composition conflicts', () => {
+  const report = createCssxDebugReport(
+    [
+      {
+        id: 'src/first.tsx',
+        candidates: { 'p-4': 's1x' },
+        origins: { 'p-4': { line: 4, column: 9 } },
+      },
+      {
+        id: 'packages/ui/card.tsx',
+        candidates: { 'p-4': 's1x', 'p-8': 's2x' },
+        composites: { s3x: ['s2x'] },
+        compositionCandidates: { s3x: ['p-4', 'p-8'] },
+        origins: {
+          'p-4': { line: 2, column: 5 },
+          'p-8': { line: 2, column: 10 },
+        },
+      },
+    ],
+    '.s1x{padding:1rem}.s2x{padding:2rem}.s3x{padding:2rem}',
+    {},
+  );
+
+  const shared = lookupCssxDebugFragment(report, 's1x');
+  expect(shared?.contributors).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ source: 'src/first.tsx', candidate: 'p-4' }),
+      expect.objectContaining({ source: 'packages/ui/card.tsx', candidate: 'p-4' }),
+    ]),
+  );
+  expect(shared?.contributors.every(({ source }) => !source.startsWith('/'))).toBe(true);
+
+  const composite = lookupCssxDebugFragment(report, 's3x');
+  expect(composite?.conflicts).toEqual([
+    expect.objectContaining({
+      supersededCandidate: 'p-4',
+      winningCandidate: 'p-8',
+      supersededGroup: 'p',
+      winningGroup: 'p',
+      reason: 'later-cssx-utility-clears-group',
+    }),
+  ]);
+  expect(composite?.declarations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ candidate: 'p-4', property: 'padding', outcome: 'superseded' }),
+      expect.objectContaining({ candidate: 'p-8', property: 'padding', outcome: 'emitted' }),
+    ]),
+  );
+  expect(JSON.stringify(report)).not.toContain(process.cwd());
+});
+
+it('omits inspector metadata from ordinary stylesheet output unless the debug report is requested', async () => {
+  const { compileCssxStylesheet } = await import('../transforms/compile-cssx-stylesheet');
+  const stylesheet = await compileCssxStylesheet(
+    [
+      {
+        id: `${process.cwd()}/src/production.tsx`,
+        candidates: { 'p-4': 's1x' },
+        origins: { 'p-4': { line: 0, column: 0 } },
+      },
+    ],
+    undefined,
+    undefined,
+    true,
+    undefined,
+    false,
+  );
+
+  expect(Object.keys(stylesheet).sort()).toEqual(['css', 'map']);
+  expect(JSON.stringify(stylesheet)).not.toContain(process.cwd());
+});
+
+it('follows a recipe composite across source modules and package boundaries', () => {
+  const report = createCssxDebugReport(
+    [
+      {
+        id: 'packages/ui/button.tsx',
+        candidates: { 'p-4': 's1x' },
+        composites: { buttonRecipe: ['s1x'] },
+        compositionCandidates: { buttonRecipe: ['p-4'] },
+        origins: { 'p-4': { line: 10, column: 12 } },
+      },
+      {
+        id: 'src/page.tsx',
+        candidates: { 'text-white': 's2x' },
+        composites: { pageStyle: ['s1x', 's2x'] },
+        compositionCandidates: { pageStyle: ['p-4', 'text-white'] },
+        origins: { 'text-white': { line: 3, column: 15 } },
+      },
+    ],
+    '.s1x{padding:1rem}.s2x{color:#fff}.buttonRecipe{padding:1rem}.pageStyle{padding:1rem;color:#fff}',
+    {},
+  );
+
+  expect(lookupCssxDebugFragment(report, 'buttonRecipe')?.contributors).toContainEqual({
+    candidate: 'p-4',
+    source: 'packages/ui/button.tsx',
+    line: 11,
+    column: 13,
+  });
+  expect(lookupCssxDebugFragment(report, 'pageStyle')?.contributors).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ candidate: 'p-4', source: 'packages/ui/button.tsx' }),
+      expect.objectContaining({ candidate: 'text-white', source: 'src/page.tsx' }),
+    ]),
+  );
+  expect(lookupCssxDebugFragment(report, 'pageStyle')?.declarations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ candidate: 'p-4', property: 'padding', value: 'calc(0.25rem * 4)' }),
+      expect.objectContaining({ candidate: 'text-white', property: 'color', value: '#fff' }),
+    ]),
+  );
+});
+
+it('covers recorded, inferred, unresolved, variant, custom, and multi-atom inspector metadata', () => {
+  const source: CssxSourceModule = {
+    id: 'src/inspector-branches.tsx',
+    candidates: {
+      'p-4': 'padding-first',
+      'p-8': 'padding-winner',
+      'hover:p-4': 'hover-padding',
+      'sm:p-4': 'responsive-padding',
+      container: 'container-utility',
+      'view-transition-name-none': 'supported-utility',
+      group: 'empty-utility',
+      'text-base': 'single-font-class',
+      'not-a-cssx-utility': 'invalid-utility',
+      'text-white': 'same-origin-white',
+      'bg-white': 'same-origin-background',
+    },
+    composites: {
+      inferredComposite: ['padding-first', 'padding-winner'],
+      noInferredCandidates: ['unmatched-atomic-class'],
+      recordedComposite: ['padding-first', 'padding-winner', 'container-utility'],
+      emptyRecordedComposite: [],
+      multiAtomComposite: ['single-font-class'],
+      invalidComposite: ['invalid-utility'],
+    },
+    compositionCandidates: {
+      recordedComposite: ['p-4', 'p-8', 'hover:p-4', 'sm:p-4', 'container'],
+      emptyRecordedComposite: [],
+      multiAtomComposite: ['text-base'],
+      invalidComposite: ['not-a-cssx-utility'],
+      unseenBuiltin: ['m-2'],
+      unseenCustom: ['scrollbar-hidden'],
+      unseenUnknown: ['never-a-utility'],
+      knownUtilityWithoutComposite: ['p-4'],
+      sameOriginComposite: ['text-white', 'bg-white'],
+    },
+    atomicClasses: ['escaped.class+name', 'padding-first', 'padding-winner', 'hover-padding', 'container-utility'],
+    origins: {
+      'p-4': { line: 2, column: 3 },
+      'p-8': { line: 2, column: 8 },
+      'hover:p-4': { line: 2, column: 13 },
+      'sm:p-4': { line: 2, column: 18 },
+      'text-white': { line: 6, column: 4 },
+      'bg-white': { line: 6, column: 4 },
+    },
+  };
+  const report = createCssxDebugReport(
+    [
+      source,
+      {
+        id: 'src/composition-only.tsx',
+        candidates: { 'p-4': 'other-padding', 'p-8': 'other-padding-winner' },
+        compositionCandidates: {
+          compositionOnly: ['p-4', 'p-8'],
+          emptyWithoutMetadata: [],
+        },
+      },
+    ],
+    '.padding-first{padding:1rem}.padding-winner{padding:2rem}.responsive-padding{padding:1rem}.escaped.class+name{display:block}',
+    {
+      theme: '@utility scrollbar-hidden { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }',
+    },
+  );
+
+  expect(report.classes.map(({ className }) => className)).toContain('unseenBuiltin');
+  expect(lookupCssxDebugFragment(report, 'recordedComposite')?.conflicts).toEqual(
+    expect.arrayContaining([expect.objectContaining({ supersededCandidate: 'p-4', winningCandidate: 'p-8' })]),
+  );
+  expect(lookupCssxDebugFragment(report, 'recordedComposite')?.declarations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ candidate: 'p-4', outcome: 'superseded', scope: '' }),
+      expect.objectContaining({ candidate: 'p-8', outcome: 'emitted', scope: '' }),
+      expect.objectContaining({ candidate: 'hover:p-4', scope: 'hover' }),
+      expect.objectContaining({ candidate: 'sm:p-4', scope: 'sm' }),
+    ]),
+  );
+  expect(lookupCssxDebugFragment(report, 'inferredComposite')?.declarations).toEqual(
+    expect.arrayContaining([expect.objectContaining({ candidate: 'p-8', outcome: 'emitted' })]),
+  );
+  expect(lookupCssxDebugFragment(report, 'unseenBuiltin')?.contributors).toEqual([
+    expect.objectContaining({ candidate: 'm-2', source: 'src/inspector-branches.tsx' }),
+  ]);
+  expect(lookupCssxDebugFragment(report, 'unseenCustom')?.declarations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ property: 'scrollbar-width', scope: 'base', outcome: 'emitted' }),
+      expect.objectContaining({ selectorSuffix: '::-webkit-scrollbar', scope: 'base' }),
+    ]),
+  );
+  expect(lookupCssxDebugFragment(report, 'container-utility')?.declarations).toEqual(
+    expect.arrayContaining([expect.objectContaining({ atRule: '@media (width >= 40rem)' })]),
+  );
+  expect(lookupCssxDebugFragment(report, 'multiAtomComposite')?.declarations).toEqual(
+    expect.arrayContaining([expect.objectContaining({ className: 'multiAtomComposite', property: 'line-height' })]),
+  );
+  expect(lookupCssxDebugFragment(report, 'unseenUnknown')?.contributors).toHaveLength(1);
+  expect(lookupCssxDebugFragment(report, 'escaped.class+name')?.selectorFound).toBe(true);
+  expect(lookupCssxDebugFragment(report, 'noInferredCandidates')?.declarations).toEqual([]);
+  expect(lookupCssxDebugFragment(report, 'knownUtilityWithoutComposite')?.contributors).toHaveLength(2);
+  expect(lookupCssxDebugFragment(report, 'not-present')).toBeUndefined();
+  expect(
+    lookupCssxDebugFragment({ ...report, version: 1 } as unknown as typeof report, 'padding-first'),
+  ).toBeUndefined();
+});
+
+it('preserves the first compiler blocker when later writes share a conflict group', () => {
+  const theme = parseTheme();
+  const laterRecipe = describeUtilityRecipe('p-4', theme);
+  const earlierRecipe = describeUtilityRecipe('p-8', theme);
+  const customRecipes = new Map([
+    [
+      'p-4',
+      {
+        ...laterRecipe,
+        writes: [{ group: 'later-write', conflicts: ['later-write', 'shared-write'] }],
+      },
+    ],
+    [
+      'p-8',
+      {
+        ...earlierRecipe,
+        writes: [{ group: 'earlier-write', conflicts: ['shared-write'] }],
+      },
+    ],
+  ]);
+  const result = traceComposition(
+    ['p-4', 'p-8'],
+    (candidate) => customRecipes.get(candidate),
+    (candidate) => [candidate],
+  );
+
+  expect(result.conflicts).toEqual([]);
+  expect(result.outcomeByAtom.get('p-4\0' + 0)).toBe('emitted');
+  expect(result.outcomeByAtom.get('p-8\0' + 0)).toBe('emitted');
 });

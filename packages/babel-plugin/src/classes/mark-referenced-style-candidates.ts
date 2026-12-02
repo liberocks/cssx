@@ -6,6 +6,7 @@ import type { FileState } from '../state/plugin-types';
 import { markAllCandidates } from './mark-all-candidates';
 import { markAllFallbackClasses } from './mark-all-fallback-classes';
 import { markAllStyleClasses } from './mark-all-style-classes';
+import { markEmittedClassNames } from './mark-emitted-class-names';
 import { markFallbackClasses } from './mark-fallback-classes';
 import { markStyleClass } from './mark-style-class';
 import { markStyleKeyCandidates } from './mark-style-key-candidates';
@@ -45,6 +46,21 @@ export function markReferencedStyleCandidates(
         markStyleClass(state, styleName, key);
         markFallbackClasses(state, styleName, key);
       }
+    }
+  }
+
+  for (const [recipeName, recipe] of state.variantRecipes) {
+    const binding = program.scope.getBinding(recipeName);
+    const isExported =
+      binding?.path.isVariableDeclarator() && binding.path.parentPath?.parentPath?.isExportNamedDeclaration();
+    if (!binding || (binding.referencePaths.length === 0 && !isExported)) {
+      continue;
+    }
+    for (const candidate of recipe.candidates) {
+      state.liveCandidates.add(candidate);
+    }
+    for (const className of recipe.classNames) {
+      markEmittedClassNames(className, state);
     }
   }
 }

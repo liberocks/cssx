@@ -1,3 +1,4 @@
+import { Button } from '@cssx-example/ui';
 import { sx } from '@cssxio/cssx';
 import * as cssx from '@cssxio/cssx';
 import { useState } from 'react';
@@ -30,16 +31,13 @@ export default function App() {
       </div>
       <h1 {...cssx.props(styles.title)}>Vite + React</h1>
       <div {...cssx.props(styles.card)}>
-        <button
+        <Button
           data-cssx-probe="sx"
-          className={sx(
-            'px-4 py-2 font-medium text-white rounded-md bg-brand hover:bg-blue-700',
-            count > 0 && 'scale-105',
-          )}
+          className={sx(count > 0 && 'scale-105')}
           onClick={() => setCount((value) => value + 1)}
         >
           count is {count}
-        </button>
+        </Button>
         <p {...cssx.props(styles.copy)}>
           Edit <code className={sx('text-brand')}>src/main.tsx</code> and save to test HMR
         </p>

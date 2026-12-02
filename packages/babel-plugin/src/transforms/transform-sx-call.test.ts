@@ -13,6 +13,7 @@ const createContext = () => ({
   state: {
     classNameAllocator: createClassNameAllocator(),
     classes: new Map(),
+    compositionCandidates: new Map(),
     candidateOrigins: new Map(),
     liveCandidates: new Set(),
     composites: new Map(),

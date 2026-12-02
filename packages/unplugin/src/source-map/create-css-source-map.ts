@@ -1,3 +1,4 @@
+import { normalizeSourceId } from '../core/normalize-source-id';
 import type {
   CssxCompiledEntry,
   CssxSourceMap,
@@ -18,10 +19,15 @@ import { encodeCssMappings } from './encode-css-mappings';
 export function createCssSourceMap(
   prefixCss: string,
   entries: readonly CssxCompiledEntry[],
-  origins: ReadonlyMap<string, CssxSourceOrigin>,
+  origins: ReadonlyMap<string, CssxSourceOrigin | readonly CssxSourceOrigin[]>,
+  sourceRoot = process.cwd(),
 ): CssxSourceMap | undefined {
   const sources = [
-    ...new Set(entries.map((entry) => origins.get(entry.candidate)?.id).filter((id): id is string => !!id)),
+    ...new Set(
+      entries.flatMap((entry) =>
+        asOrigins(origins.get(entry.candidate)).map((origin) => normalizeSourceId(origin.id, sourceRoot)),
+      ),
+    ),
   ].sort();
   if (sources.length === 0) {
     return undefined;
@@ -30,11 +36,10 @@ export function createCssSourceMap(
   const points: CssxSourceMapPoint[] = [];
   let location = advanceCssLocation({ line: 0, column: 0 }, prefixCss);
   for (const entry of entries) {
-    const origin = origins.get(entry.candidate);
-    if (origin) {
+    for (const origin of asOrigins(origins.get(entry.candidate))) {
       points.push({
         ...location,
-        source: sourceIndexes.get(origin.id)!,
+        source: sourceIndexes.get(normalizeSourceId(origin.id, sourceRoot))!,
         originalLine: origin.line,
         originalColumn: origin.column,
       });
@@ -42,4 +47,12 @@ export function createCssSourceMap(
     location = advanceCssLocation(location, entry.css);
   }
   return { version: 3, sources, names: [], mappings: encodeCssMappings(points) };
+}
+
+/** Normalizes one legacy origin or every contributor for a generated fragment. */
+function asOrigins(value: CssxSourceOrigin | readonly CssxSourceOrigin[] | undefined): readonly CssxSourceOrigin[] {
+  if (!value) {
+    return [];
+  }
+  return Array.isArray(value) ? value : [value as CssxSourceOrigin];
 }

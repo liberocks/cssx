@@ -1,3 +1,4 @@
+import type { CssxTheme } from '../theme/theme';
 import { classifyUtilityGroup } from '../utilities/registry/classify-utility-group';
 import { utilityFallback } from '../utilities/registry/fallback';
 import { DIRECTIONAL_CONFLICTS } from '../utilities/registry/semantics-directional-conflicts';
@@ -12,9 +13,22 @@ import type { parseCandidate } from './candidate';
  * @param candidate Parsed static utility string.
  * @returns Semantic write data, or null when CSSX does not support the utility.
  */
-export function classifyParsedCandidate(candidate: ReturnType<typeof parseCandidate>): UtilitySemantics | null {
+export function classifyParsedCandidate(
+  candidate: ReturnType<typeof parseCandidate>,
+  theme?: CssxTheme,
+): UtilitySemantics | null {
   const utility = candidate.utility;
   const group = classifyUtilityGroup(utility);
+  const customUtility = theme?.utilities?.[utility];
+  if (customUtility) {
+    if (group && structuralUtilityName(group)) {
+      throw new Error(
+        `CSSX @utility "${utility}" at ${customUtility.source.line}:${customUtility.source.column}: structural utility names cannot be redefined.`,
+      );
+    }
+    const customGroup = `custom:${utility}`;
+    return { scope: candidateScope(candidate), group: customGroup, conflicts: [customGroup] };
+  }
   if (
     group &&
     structuralUtilityName(group) &&

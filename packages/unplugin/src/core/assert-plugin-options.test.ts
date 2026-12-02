@@ -1,3 +1,4 @@
+import { defineCssxExtension } from '@cssxio/compiler';
 import { expect, it } from 'vitest';
 
 import { assertPluginOptions } from './assert-plugin-options';
@@ -7,10 +8,27 @@ it('rejects incompatible theme options', () => {
 });
 
 it('validates compiler coordination and diagnostic options', () => {
+  expect(() => assertPluginOptions({ policy: { rules: { arbitraryColors: 'error' } } })).not.toThrow();
+  expect(() => assertPluginOptions({ policy: { rules: { arbitraryColors: 'fatal' } } as never })).toThrow(
+    'Invalid CSSX policy',
+  );
   for (const sourceRoots of [[null], ['  ']] as never[]) {
     expect(() => assertPluginOptions({ sourceRoots })).toThrow('sourceRoots');
   }
   expect(() => assertPluginOptions({ sourceRoots: [] })).not.toThrow();
+  expect(() => assertPluginOptions({ persistentCache: false })).not.toThrow();
+  expect(() => assertPluginOptions({ persistentCache: 'false' } as never)).toThrow('persistentCache must be');
+  const extension = defineCssxExtension({
+    schemaVersion: 1,
+    name: '@acme/validated-extension',
+    version: '1.0.0',
+    cssxApi: '^1.0.0',
+    utilities: [{ name: 'extension-utility', declarations: [{ property: 'display', value: 'block' }] }],
+  });
+  expect(() => assertPluginOptions({ extensions: [extension] })).not.toThrow();
+  expect(() => assertPluginOptions({ extensions: [{ schemaVersion: 1 }] } as never)).toThrow('CSSX extension');
+  expect(() => assertPluginOptions({ cacheDirectory: '' })).toThrow('cacheDirectory must be');
+  expect(() => assertPluginOptions({ cacheDirectory: '.cache/cssx' })).not.toThrow();
   expect(() => assertPluginOptions({ debug: null } as never)).toThrow('debug must be');
   expect(() => assertPluginOptions({ debug: 1 } as never)).toThrow('debug must be');
   expect(() => assertPluginOptions({ debug: {} as never })).toThrow('debug must be');

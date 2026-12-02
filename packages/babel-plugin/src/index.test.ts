@@ -14,6 +14,46 @@ function transform(source: string, options: Parameters<typeof cssxBabelPlugin>[1
 }
 
 describe('CSSX Babel plugin', () => {
+  it('only compiles explicit CSSX calls and leaves ordinary class attributes untouched', () => {
+    const result = transformSync(
+      `
+        import { sx as style } from '@cssxio/cssx';
+        export const compiled = style('p-4');
+        export const ordinary = <div className="p-4 app-card" />;
+      `,
+      {
+        babelrc: false,
+        configFile: false,
+        parserOpts: { plugins: ['jsx'] },
+        plugins: [cssxBabelPlugin],
+      },
+    );
+
+    expect(result?.code).toContain('compiled = "s');
+    expect(result?.code).toContain('className="p-4 app-card"');
+    const metadata = (result?.metadata as unknown as { readonly cssx: { readonly candidates: Record<string, string> } })
+      .cssx;
+    expect(metadata.candidates).toHaveProperty('p-4');
+  });
+
+  it('retains source utility order for static sx inspector conflict explanations', () => {
+    const result = transform(`
+      import { sx } from '@cssxio/cssx';
+      export const className = sx('p-4 p-8');
+    `);
+    const metadata = (
+      result?.metadata as unknown as {
+        readonly cssx: {
+          readonly compositionCandidates: Readonly<Record<string, readonly string[]>>;
+        };
+      }
+    ).cssx;
+    const [composite, candidates] = Object.entries(metadata.compositionCandidates)[0] ?? [];
+
+    expect(composite).toBeDefined();
+    expect(candidates).toEqual(['p-4', 'p-8']);
+  });
+
   it('extracts create styles and folds fully static props calls', () => {
     const result = transformSync(
       `
@@ -179,13 +219,44 @@ describe('CSSX Babel plugin', () => {
   });
 
   it('reports invalid utility strings at the source location', () => {
-    expect(() =>
-      transformSync(`import * as cssx from '@cssxio/cssx'; cssx.create({ root: 'nope-value' });`, {
+    let diagnostic: Error | undefined;
+    try {
+      transformSync(`import * as cssx from '@cssxio/cssx';\ncssx.create({ root: 'nope-value' });`, {
         babelrc: false,
         configFile: false,
+        filename: 'src/InvalidStyle.tsx',
         plugins: [cssxBabelPlugin],
-      }),
-    ).toThrow('cannot classify utility');
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        diagnostic = error;
+      }
+    }
+
+    const diagnosticMessage = diagnostic?.message.replace(/\u001B\[[0-9;]*m/g, '');
+    expect(diagnosticMessage).toContain('cannot classify utility');
+    expect(diagnosticMessage).toContain('> 2 |');
+    expect(diagnosticMessage).toContain('nope-value');
+  });
+
+  it('records source locations on passthrough diagnostics for unsupported sx tokens', () => {
+    const result = transformSync(`import { sx } from '@cssxio/cssx';\nconst className = sx('p-4 external-brand');`, {
+      babelrc: false,
+      configFile: false,
+      filename: 'src/ExternalClass.tsx',
+      plugins: [cssxBabelPlugin],
+    });
+    const metadata = result?.metadata as unknown as {
+      readonly cssx: {
+        readonly diagnostics: readonly { readonly utility: string; readonly line: number; readonly column: number }[];
+      };
+    };
+
+    expect(result?.code).toContain('external-brand');
+    expect(metadata.cssx.diagnostics).toEqual([
+      expect.objectContaining({ utility: 'external-brand', line: 1, column: expect.any(Number) }),
+    ]);
+    expect(metadata.cssx.diagnostics[0]?.column).toBeGreaterThan(0);
   });
 
   it('keeps production transform diagnostics concise', () => {
@@ -460,7 +531,7 @@ describe('CSSX Babel plugin', () => {
       )
     ).css;
 
-    expect(Object.keys(metadata.composites)).toHaveLength(5);
+    expect(Object.keys(metadata.composites)).toHaveLength(1);
     expect(metadata.atomicClasses.length).toBeGreaterThan(0);
     expect(css).toContain(`.${Object.keys(metadata.composites)[0]}`);
   });

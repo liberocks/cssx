@@ -6,7 +6,12 @@ export const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '.
 
 /** Public package entry points and exports that must remain available to consumers. */
 export const publicExports = [
-  { specifier: '@cssxio/cssx', packageDirectory: 'packages/cssx', exportPath: '.', exports: ['create', 'props', 'sx'] },
+  {
+    specifier: '@cssxio/cssx',
+    packageDirectory: 'packages/cssx',
+    exportPath: '.',
+    exports: ['create', 'props', 'sx', 'variants'],
+  },
   {
     specifier: '@cssxio/compiler',
     packageDirectory: 'packages/compiler',
@@ -22,6 +27,10 @@ export const publicExports = [
       'mergeCompiledStyles',
       'parseTheme',
       'serializeCss',
+      'CSSX_EXTENSION_API_VERSION',
+      'defineCssxExtension',
+      'resolveCssxExtensions',
+      'mergeCssxExtensionTheme',
     ],
   },
   {
@@ -29,6 +38,18 @@ export const publicExports = [
     packageDirectory: 'packages/formatter',
     exportPath: '.',
     exports: ['formatSource', 'formatUtilityList'],
+  },
+  {
+    specifier: '@cssxio/formatter/migrate',
+    packageDirectory: 'packages/formatter',
+    exportPath: './migrate',
+    exports: ['migrateSource'],
+  },
+  {
+    specifier: '@cssxio/formatter/cli',
+    packageDirectory: 'packages/formatter',
+    exportPath: './cli',
+    exports: ['launchCssxCli', 'runCssxCli'],
   },
   {
     specifier: '@cssxio/html',
@@ -89,6 +110,12 @@ export const publicExports = [
     exports: ['default'],
   },
   {
+    specifier: '@cssxio/unplugin/internal/debug-report',
+    packageDirectory: 'packages/unplugin',
+    exportPath: './internal/debug-report',
+    exports: ['createCssxDebugReport'],
+  },
+  {
     specifier: '@cssxio/unplugin/internal/development-runtime',
     packageDirectory: 'packages/unplugin',
     exportPath: './internal/development-runtime',
@@ -99,6 +126,12 @@ export const publicExports = [
     packageDirectory: 'packages/unplugin',
     exportPath: './internal/transform-runtime',
     exports: ['createTransformHandler'],
+  },
+  {
+    specifier: '@cssxio/unplugin/internal/package-styles-runtime',
+    packageDirectory: 'packages/unplugin',
+    exportPath: './internal/package-styles-runtime',
+    exports: ['includeCssxPackageStyleModules', 'loadCssxPackageStyleModules'],
   },
 ] as const;
 
@@ -117,6 +150,7 @@ export const approvedDependencies = new Set([
   'esbuild',
   'magic-string',
   'unplugin',
+  'semver',
 ]);
 
 /** Manifest fields inspected by package-contract checks. */

@@ -26,11 +26,12 @@ it('treats compact type selectors as descendant variants', () => {
   expect(compact.selectors).toEqual(['.x p']);
 });
 
-it('leaves arbitrary condition variants for the condition resolver', () => {
+it('leaves arbitrary media, supports, and container variants for the condition resolver', () => {
   const state = createState();
 
   expect(applyArbitrarySelectorVariant('[@supports(display:grid)]', state)).toBe(false);
   expect(applyArbitrarySelectorVariant('[@media(width>40rem)]', state)).toBe(false);
+  expect(applyArbitrarySelectorVariant('[@container sidebar (width > 20rem)]', state)).toBe(false);
   expect(state.selectors).toEqual(['.x']);
 });
 

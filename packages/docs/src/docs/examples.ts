@@ -18,6 +18,22 @@ export const docExamples = {
       lang: 'tsx',
     },
   ],
+  'getting-started/cssx-vs-tailwind': [
+    {
+      code: "// Tailwind CSS: keep complete candidates in source files.\nexport function Button({ tone }) {\n  const classes = {\n    primary: 'rounded-md bg-blue-600 px-4 py-2 text-white',\n    quiet: 'rounded-md bg-slate-100 px-4 py-2 text-slate-900',\n  };\n\n  return <button className={classes[tone]} />;\n}",
+      lang: 'tsx',
+    },
+    {
+      code: "import { sx } from '@cssxio/cssx';\n\nconst buttonStyles = {\n  primary: sx('rounded-md bg-blue-600 px-4 py-2 text-white'),\n  quiet: sx('rounded-md bg-slate-100 px-4 py-2 text-slate-900'),\n};\n\nexport function Button({ tone }) {\n  return <button className={buttonStyles[tone]} />;\n}",
+      lang: 'tsx',
+    },
+  ],
+  'getting-started/troubleshooting': [
+    {
+      code: 'pnpm exec cssx validate --json src',
+      lang: 'sh',
+    },
+  ],
   'utilities/arbitrary-declarations': [],
   'utilities/backgrounds-gradients': [
     {
@@ -41,6 +57,107 @@ export const docExamples = {
     {
       code: "const styles = cssx.create({\n  base: 'px-4 scale-95',\n  override: 'pr-2 scale-x-105',\n});\n\n<div {...cssx.props(styles.base, styles.override)} />;",
       lang: 'tsx',
+    },
+  ],
+  'utilities/component-recipes': [
+    {
+      code: `import * as cssx from '@cssxio/cssx';
+
+const button = cssx.variants({
+  base: 'inline-flex items-center rounded-md font-medium',
+  variants: {
+    intent: {
+      primary: 'bg-blue-600 text-white',
+      outline: 'border border-slate-300 bg-transparent text-slate-900',
+    },
+    size: {
+      sm: 'h-8 px-3 text-sm',
+      lg: 'h-12 px-5 text-base',
+    },
+    disabled: {
+      true: 'cursor-not-allowed opacity-50',
+      false: null,
+    },
+  },
+  defaultVariants: { intent: 'primary', size: 'sm', disabled: false },
+  compoundVariants: [
+    { intent: 'outline', disabled: true, class: 'border-slate-400' },
+  ],
+});
+
+type ButtonProps = NonNullable<Parameters<typeof button>[0]>;
+
+export function Button(props: ButtonProps) {
+  const className = cssx.props(button({ ...props, className: 'app-button' })).className;
+  return <button disabled={props.disabled ?? false} className={className}>Save changes</button>;
+}`,
+      lang: 'tsx',
+    },
+    {
+      code: `// CVA returns a class string.
+const cvaClassName = cvaButton({ intent: 'outline' });
+
+// CSSX returns compiled style inputs; compose them through props().
+const cssxClassName = cssx.props(cssxButton({ intent: 'outline' })).className;`,
+      lang: 'ts',
+    },
+  ],
+  'utilities/shadcn-compatibility': [
+    {
+      code: `import * as cssx from '@cssxio/cssx';
+
+const button = cssx.variants({
+  base: 'inline-flex items-center justify-center rounded-md text-sm font-medium',
+  variants: {
+    intent: {
+      primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+      outline: 'border border-input bg-background hover:bg-accent',
+    },
+    size: {
+      default: 'h-9 px-4 py-2',
+      icon: 'size-9',
+    },
+  },
+  defaultVariants: { intent: 'primary', size: 'default' },
+});
+
+export function Button({ intent, size, className, children }) {
+  return (
+    <button
+      className={cssx.props(button({
+        intent,
+        size,
+        className: ['animate-in', className].filter(Boolean).join(' '),
+      })).className}
+    >
+      {children}
+    </button>
+  );
+}`,
+      lang: 'tsx',
+    },
+    {
+      code: `@theme reference {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-md: calc(var(--radius) * 0.8);
+}
+
+@utility rounded-md {
+  border-radius: var(--radius-md);
+}
+
+/* Tailwind CSS 4.3.3 uses a different shadow scale from CSSX defaults. */
+@utility shadow-sm {
+  --cssx-shadow: 0 1px 3px 0 rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1);
+  box-shadow: var(--cssx-shadow, 0 0 #0000), var(--cssx-ring-offset-shadow, 0 0 #0000), var(--cssx-ring-shadow, 0 0 #0000);
+}`,
+      lang: 'css',
     },
   ],
   'utilities/containment-rendering': [
@@ -137,6 +254,52 @@ export const docExamples = {
     {
       code: 'const styles = cssx.create({\n  trigger: \'sm:hover:bg-blue-600 group-focus:text-white data-[state=open]:block [&>svg]:size-4\',\n});\n\n<button {...cssx.props(styles.trigger)} data-state="open">\n  <svg />\n</button>;',
       lang: 'tsx',
+    },
+  ],
+  'utilities/extension-sdk': [
+    {
+      code: `import { defineCssxExtension } from '@cssxio/compiler';
+
+export const extension = defineCssxExtension({
+  schemaVersion: 1,
+  name: '@acme/cssx-kit',
+  version: '1.2.0',
+  cssxApi: '^1.0.0',
+  utilities: [
+    {
+      name: 'scrollbar-hidden',
+      declarations: [
+        { property: 'scrollbar-width', value: 'none' },
+        { property: 'display', value: 'none', selectorSuffix: '::-webkit-scrollbar' },
+      ],
+    },
+  ],
+  variants: [{ name: 'data-open', selector: '&:where([data-state="open"])' }],
+});`,
+      lang: 'ts',
+    },
+    {
+      code: `import cssx from '@cssxio/unplugin/vite';
+import { extension } from '@acme/cssx-kit';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [cssx({ extensions: [extension] })],
+});`,
+      lang: 'ts',
+    },
+    {
+      code: `{
+  "schemaVersion": 1,
+  "name": "@acme/cssx-kit",
+  "version": "1.2.0",
+  "cssxApi": "^1.0.0",
+  "utilities": [
+    { "name": "scrollbar-hidden", "declarations": [{ "property": "scrollbar-width", "value": "none" }] }
+  ],
+  "variants": [{ "name": "data-open", "selector": "&:where([data-state=\\"open\\"])" }]
+}`,
+      lang: 'json',
     },
   ],
 } satisfies Record<string, DocCodeBlock[]>;

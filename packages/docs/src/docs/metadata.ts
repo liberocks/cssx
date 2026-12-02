@@ -27,6 +27,51 @@ export const docsMetadata: Record<string, DocMetadata> = {
     searchText:
       "cssx turns static utility strings into generated css during your build. start with the runtime package and the plugin for your bundler. install pnpm add @cssxio/cssx @cssxio/unplugin enable the vite plugin import cssx from '@cssxio/unplugin/vite'; import { defineconfig } from 'vite'; export default defineconfig({ plugins: [cssx({ cssfilename: 'assets/cssx.css' })], }); the plugin finds static cssx strings, compiles the utilities, and emits the stylesheet as part of the build. add utilities to a component import { sx } from '@cssxio/cssx'; export function button() { return ( <button classname={sx('rounded-lg bg-blue-600 px-4 py-2 text-white', 'hover:bg-blue-700')}>save changes</button> ); } use sx to join static utility strings and runtime conditions. cssx compiles the static strings; runtime values are joined as class names. see utility syntax and variants for the full reference.",
   },
+  'getting-started/vite-chunk-css': {
+    title: 'Vite deployment modes and route CSS',
+    description: 'Handle CSS correctly in client-rendered, server-rendered, and statically generated Vite apps.',
+    section: 'Start here',
+    order: 1,
+    keywords: ['vite', 'CSR', 'code splitting', 'route CSS', 'SSR', 'SSG', 'manifest', 'deployment', 'hydration'],
+    headings: [
+      { depth: 2, slug: 'choose-a-rendering-mode', text: 'Choose a rendering mode' },
+      { depth: 2, slug: 'enable-chunk-extraction', text: 'Enable chunk extraction' },
+      { depth: 2, slug: 'consume-the-build-manifest', text: 'Consume the build manifest' },
+      { depth: 2, slug: 'deploy-matching-assets', text: 'Deploy matching assets' },
+    ],
+    searchText:
+      'vite csr ssr ssg deployment. client rendering links entry css; chunk extraction lets vite load lazy css with its javascript chunk. server rendering and static generation record route module ids and use collectCssxChunkStylesheets and collectCssxChunkPreloads with cssx-chunks.json. insert route css links before html. deploy the manifest and matching hashed assets together and retain older assets for cached html, open tabs, service workers, and rollback. hybrid fixture verifies ssr, ssg, csr, no javascript, first paint, hydration, navigation and route css.',
+  },
+  'getting-started/cssx-vs-tailwind': {
+    title: 'CSSX and Tailwind CSS',
+    description:
+      'Compare authoring, extraction, customization, and migration boundaries before choosing CSSX, Tailwind, or both.',
+    section: 'Start here',
+    order: 2,
+    keywords: ['Tailwind', 'comparison', 'migration', 'explicit API', 'source detection', 'plugins'],
+    headings: [
+      { depth: 2, slug: 'choose-how-styles-are-discovered', text: 'Choose how styles are discovered' },
+      { depth: 2, slug: 'compare-the-build-contracts', text: 'Compare the build contracts' },
+      { depth: 2, slug: 'choose-or-combine', text: 'Choose or combine' },
+    ],
+    searchText:
+      'cssx vs tailwind css comparison. tailwind v4 detects complete utility candidates in source files and uses css theme and @source controls. cssx compiles static strings in explicit sx create variants calls discovered through imports. both require complete static utility names. sx can join runtime conditions but runtime values do not generate css. cssx caller classes pass through. tailwind plugin and @apply support differs from cssx static css theme and data-only extension manifest. props conflict order applies to compiled cssx styles; tailwind follows generated stylesheet order. choose existing tailwind to retain plugin ecosystem; choose cssx for explicit static api and cssx artifacts; combine by assigning separate stylesheets and source ownership.',
+  },
+  'getting-started/troubleshooting': {
+    title: 'Troubleshooting',
+    description:
+      'Trace missing styles, unsupported utilities, composition surprises, server-rendered CSS, CLI errors, and editor state.',
+    section: 'Start here',
+    order: 3,
+    keywords: ['troubleshooting', 'missing styles', 'unsupported utility', 'SSR', 'HMR', 'CLI', 'IntelliSense'],
+    headings: [
+      { depth: 2, slug: 'check-in-this-order', text: 'Check in this order' },
+      { depth: 2, slug: 'common-symptoms', text: 'Common symptoms' },
+      { depth: 2, slug: 'report-a-reproducible-issue', text: 'Report a reproducible issue' },
+    ],
+    searchText:
+      'troubleshoot missing css generated styles unsupported utility dynamic classname sx imported api plugin themeFile stylesheet link SSR SSG cssx-chunks.json same build manifest stale HMR next development transport port watcher IntelliSense theme editor cli validate json policy migration dry run package versions native analyzer fallback issue minimal reproduction exact command browser runtime lockfile local build command pnpm exec cssx validate --json src.',
+  },
   'utilities/arbitrary-declarations': {
     title: 'Arbitrary declarations',
     description: 'Validated property/value syntax for one-off static declarations.',
@@ -67,7 +112,7 @@ export const docsMetadata: Record<string, DocMetadata> = {
       },
     ],
     searchText:
-      "class styles border, border-{0,2,4,8} all-side border width. border-{x,y,t,r,b,l}, border-{x,y,t,r,b,l}-{0,2,4,8} selected border width. rounded, rounded-{none,sm,md,lg,xl,2xl,full} border-radius. divide-{x,y}[-{0,2,4,8,[value]}] child-scoped divider widths. divide-{x,y}-reverse reverses divider direction. outline solid 1px outline. outline-{none,hidden,solid,dashed,dotted,double} outline style or reset. outline-{0,1,2,4,8,[value]}, outline-offset-<spacing> outline width or offset. ring, ring-{0,2,4,8,[value]} composable ring width and shadow. ring-offset-{0,2,4,8,[value]} ring offset width. color forms are documented in colors. dividers apply to every child except the last, and rings compose with regular shadows. example const styles = cssx.create({ panel: 'border border-blue-500 rounded-lg outline outline-2 outline-blue-500 ring-2 ring-blue-500/50', }); <section {...cssx.props(styles.panel)} />;",
+      "class styles border, border-{0,2,4,8} all-side border width. border-{x,y,t,r,b,l}, border-{x,y,t,r,b,l}-{0,2,4,8} selected border width. rounded, rounded-{none,sm,md,lg,xl,2xl,full} border-radius. divide-{x,y}[-{0,2,4,8,[value]}] child-scoped divider widths. divide-{x,y}-reverse reverses divider direction. outline solid 1px outline. outline-{none,hidden,solid,dashed,dotted,double} outline style or reset. outline-{0,1,2,4,8,[value]}, outline-offset-<spacing> outline width or offset. ring, ring-{0,1,2,4,8,[value]} composable ring width and shadow. ring-offset-{0,2,4,8,[value]} ring offset width. color forms are documented in colors. dividers apply to every child except the last, and rings compose with regular shadows. example const styles = cssx.create({ panel: 'border border-blue-500 rounded-lg outline outline-2 outline-blue-500 ring-2 ring-blue-500/50', }); <section {...cssx.props(styles.panel)} />;",
   },
   'utilities/colors': {
     title: 'Colors',
@@ -100,6 +145,94 @@ export const docsMetadata: Record<string, DocMetadata> = {
     ],
     searchText:
       "cssx stores the style groups that each compiled style changes. the browser can then merge compiled styles without reading utility syntax. composition result broad directional utility followed by a narrower one only the overlapping declaration atom is replaced. same semantic write group the later compiled style wins. logical and physical writes remain independently composable. filters, backdrop filters, transforms, gradients, and rings their channels compose independently. normal-nums, filter-none, backdrop-filter-none reset all related channels. space-* and divide-* remain a child-selector-scoped atom. example const styles = cssx.create({ base: 'px-4 scale-95', override: 'pr-2 scale-x-105', }); <div {...cssx.props(styles.base, styles.override)} />; create input is intentionally static. dynamic utility strings should remain raw class strings or be modeled as explicit static style choices.",
+  },
+  'utilities/component-recipes': {
+    title: 'Component recipes',
+    description: 'Typed static variant recipes with defaults, boolean choices, compounds, and class composition.',
+    section: 'Advanced',
+    order: 23,
+    keywords: [
+      'component recipe',
+      'variants',
+      'CVA',
+      'class variance authority',
+      'default variants',
+      'compound variants',
+    ],
+    headings: [
+      { depth: 2, slug: 'declare-a-recipe', text: 'Declare a recipe' },
+      { depth: 2, slug: 'select-and-compose-styles', text: 'Select and compose styles' },
+      { depth: 2, slug: 'migrate-from-cva', text: 'Migrate from CVA' },
+      { depth: 2, slug: 'static-extraction-and-size', text: 'Static extraction and size' },
+    ],
+    searchText:
+      'cssx.variants typed component recipe base variants defaultVariants compoundVariants boolean branches null suppress default. selection function returns compiled style inputs. cssx.props(button({intent: outline})).className. class and className append raw external classes after variants. output order base, selected axes in declaration order, matching compounds in declaration order, class, className. TypeScript infers axis and option values and rejects unknown values. migrate from cva by replacing cva with cssx.variants and composing the selected result with props; CSSX returns style inputs, not a class string. recipe definitions must be static object literals at module scope. every static branch is compiled once. combinations are selected at runtime and no cartesian product is generated.',
+  },
+  'utilities/shadcn-compatibility': {
+    title: 'shadcn/ui compatibility',
+    description: 'Port shadcn utility styles with explicit CSSX themes while keeping React primitives in the host app.',
+    section: 'Advanced',
+    order: 24,
+    keywords: ['shadcn', 'CVA', 'clsx', 'tailwind-merge', 'Radix', 'Base UI', 'tw-animate-css'],
+    headings: [
+      { depth: 2, slug: 'pinned-reference', text: 'Pinned reference' },
+      { depth: 2, slug: 'compatibility-matrix', text: 'Compatibility matrix' },
+      { depth: 2, slug: 'adapt-a-component', text: 'Adapt a component' },
+      { depth: 2, slug: 'themes-and-imports', text: 'Themes and imports' },
+      { depth: 2, slug: 'state-and-accessibility', text: 'State and accessibility' },
+      { depth: 2, slug: 'validation-fixture', text: 'Validation fixture' },
+    ],
+    searchText:
+      'shadcn ui new-york registry Tailwind 4.3.3 CSSX compatibility matrix unchanged React Radix Base UI accessibility props className aria data-state data-side group peer. Adapt cva recipes to cssx.variants. Use sx for conditional classes and props for compiled utility conflict resolution. Radius and shadow scales require explicit adapters for the pinned shadcn theme. Computed colors use zero channel tolerance in one browser. External classes, plugin output such as prose, and unsupported arbitrary selector syntax remain host-only; pass-through classes are not generated by CSSX. tailwind-merge and clsx are not runtime dependencies and arbitrary class strings are not merged. Map shadcn CSS variables explicitly in @theme reference or themeFile. CSSX does not execute Tailwind plugins, process @apply or CSS @import, or generate tw-animate-css utilities. Import external CSS in the host application and keep its class names as raw pass-through input. Do not replace React component behavior or add global scanning.',
+  },
+  'utilities/migration-assistant': {
+    title: 'Tailwind migration assistant',
+    description:
+      'Review conservative JSX and CVA migrations with dry-run diffs and source-located follow-up diagnostics.',
+    section: 'Advanced',
+    order: 25,
+    keywords: ['codemod', 'migration', 'Tailwind', 'CVA', 'clsx', 'classnames', 'dry run'],
+    headings: [
+      { depth: 2, slug: 'run-a-dry-run', text: 'Run a dry run' },
+      { depth: 2, slug: 'supported-inputs', text: 'Supported inputs' },
+      { depth: 2, slug: 'unchanged-inputs', text: 'Inputs left unchanged' },
+      { depth: 2, slug: 'validate-the-port', text: 'Validate the port' },
+    ],
+    searchText:
+      'cssx-migrate AST codemod from tailwind dry-run default --write explicit paths no project scan diff json report jsx ts tsx static className strings conditional arrays clsx classnames object flags simple cva recipes variants defaultVariants compoundVariants cssx.variants sx props preserve aria data test ids caller classes external styles unknown helpers dynamic templates runtime values report line column follow-up unchanged TypeScript check browser parity CSSX formatter migration assistant.',
+  },
+  'utilities/agent-cli': {
+    title: 'Agent and CI CLI',
+    description:
+      'Run read-only CSSX validation, utility explanations, theme queries, inspection, and deterministic analysis.',
+    section: 'Advanced',
+    order: 26,
+    keywords: ['CLI', 'agent', 'CI', 'JSON diagnostics', 'validate', 'inspect', 'tokens', 'explain', 'policy'],
+    headings: [
+      { depth: 2, slug: 'install-and-run', text: 'Install and run' },
+      { depth: 2, slug: 'project-inputs', text: 'Project inputs' },
+      { depth: 2, slug: 'json-contract', text: 'JSON contract' },
+      { depth: 2, slug: 'command-guarantees', text: 'Command guarantees and limits' },
+      { depth: 2, slug: 'existing-tools', text: 'Existing tools' },
+    ],
+    searchText:
+      'cssx CLI read only agent CI noninteractive validate --json explain candidate tokens theme css inspect source file analyze static candidate frequency. CSSX-018 shared policy evaluator JSON policy theme file importSource. schemaVersion 1 public cli-report-v1.schema.json. one JSON stdout, stable diagnostic code severity file candidate suggestion zero-based range deterministic order. exit 0 pass or policy warning, 1 unsupported utility or source parse error or policy error, 2 usage path config error. only imported sx static strings; aliases namespace shadowing; no ordinary className, dynamic string, execution of bundler JavaScript config. no source edits, CSS generation, repair patch. formatter --check default, write explicit. migration dry run default.',
+  },
+  'utilities/extension-sdk': {
+    title: 'Extension SDK',
+    description: 'Publish static utilities and selector variants through the versioned, data-only extension API.',
+    section: 'Advanced',
+    order: 27,
+    keywords: ['extension', 'SDK', 'plugin', 'utility', 'custom variant', 'SemVer', 'manifest', 'IntelliSense'],
+    headings: [
+      { depth: 2, slug: 'define-an-extension-package', text: 'Define an extension package' },
+      { depth: 2, slug: 'register-in-the-build', text: 'Register in the build' },
+      { depth: 2, slug: 'compatibility-and-order', text: 'Compatibility and ordering' },
+      { depth: 2, slug: 'editor-manifests', text: 'Editor manifests' },
+      { depth: 2, slug: 'trust-and-security-boundary', text: 'Trust and security boundary' },
+    ],
+    searchText:
+      'third-party extension SDK defineCssxExtension resolveCssxExtensions CSSX_EXTENSION_API_VERSION 1.0.0 CssxExtension manifest-v1 schema schemaVersion name exact package version cssxApi semver range dependencies utilities declarations property value selectorSuffix variants selector static data only no hooks callbacks. consumer explicitly imports package and passes extensions to cssx bundler plugin. deterministic dependency topological order lexical tie break conflicts duplicate names project theme version mismatch actionable. IntelliSense extensionFiles workspace-relative JSON files no JavaScript execution watches edits. no automatic package discovery Tailwind plugins or untrusted runtime hooks.',
   },
   'utilities/containment-rendering': {
     title: 'Containment and rendering',
@@ -282,8 +415,16 @@ export const docsMetadata: Record<string, DocMetadata> = {
     description: 'How CSSX parses utility strings, values, modifiers, and declarations.',
     section: 'Utility syntax',
     order: 1,
-    keywords: ['utility syntax', 'arbitrary values', 'important', 'negative', 'custom properties'],
+    keywords: [
+      'utility syntax',
+      'arbitrary values',
+      'important',
+      'negative',
+      'custom properties',
+      'design system policy',
+    ],
     headings: [
+      { depth: 2, slug: 'design-system-policy', text: 'Design-system policy' },
       {
         depth: 4,
         slug: 'example',
@@ -291,7 +432,7 @@ export const docsMetadata: Record<string, DocMetadata> = {
       },
     ],
     searchText:
-      "cssx checks every utility while building. a bracketed value must be static and safe. an unsupported utility stops the build. the examples below use @cssxio/cssx. class styles -<utility> negates supported spacing, dimensions, order, angles, hue rotation, and scale values. !<utility> or <utility>! marks every declaration emitted by the utility as !important. <family>-[value] provides a validated static arbitrary value for that family. <supported-family>-(--property) uses var(--property) where that family accepts custom properties. [property:value] emits one validated static declaration. example const styles = cssx.create({ card: 'sm:!-mt-2 bg-position-(--hero-position)', }); <article {...cssx.props(styles.card)} />;",
+      "cssx checks every utility while building. a bracketed value must be static and safe. an unsupported utility stops the build. optional design-system policy is disabled by default and shares compiler rules between the plugin, IntelliSense, and CLI integrations. arbitraryColors and arbitrarySpacing inspect resolved declarations; semantic theme utilities and named @utility definitions are distinguished from raw values. allowedTypography and allowedZIndex use explicit candidate allowlists. deprecatedUtilities includes replacements for older names. exact exceptions include rule ID, full candidate, workspace-relative source, and reason. error findings fail builds, warning findings use the bundler warning hook. evaluateCssxPolicy returns schemaVersion 1 diagnostics, suppressions, and error/warning counts. class styles -<utility> negates supported spacing, dimensions, order, angles, hue rotation, and scale values. !<utility> or <utility>! marks every declaration emitted by the utility as !important. <family>-[value] provides a validated static arbitrary value for that family. <supported-family>-(--property) uses var(--property) where that family accepts custom properties. [property:value] emits one validated static declaration. example const styles = cssx.create({ card: 'sm:!-mt-2 bg-position-(--hero-position)', }); <article {...cssx.props(styles.card)} />;",
   },
   'utilities/tables': {
     title: 'Tables',

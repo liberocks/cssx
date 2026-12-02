@@ -18,6 +18,8 @@ export function applyDirectSelectorVariant(variant: string, state: VariantRender
   } else if (variant === 'hover') {
     state.selectors = state.selectors.map((selector) => `${selector}:hover`);
     state.atRules.push('@media (hover: hover)');
+  } else if (variant === 'rtl' || variant === 'ltr') {
+    state.selectors = state.selectors.map((selector) => `${selector}:where(:dir(${variant}))`);
   } else if (PSEUDO_CLASS_VARIANTS[variant]) {
     state.selectors = state.selectors.map((selector) => `${selector}:${PSEUDO_CLASS_VARIANTS[variant]}`);
   } else if (PSEUDO_ELEMENT_VARIANTS[variant]) {

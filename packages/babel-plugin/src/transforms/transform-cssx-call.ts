@@ -6,11 +6,13 @@ import { assertNoComputedCssxApiCall } from '../analysis/assert-no-computed-cssx
 import { isCreateCall } from '../analysis/is-create-call';
 import { isPropsCall } from '../analysis/is-props-call';
 import { isSxCall } from '../analysis/is-sx-call';
+import { isVariantsCall } from '../analysis/is-variants-call';
 import type { CssxPluginOptions, FileState } from '../state/plugin-types';
 import type { FoldedPropsCall } from './finalize-folded-props';
 import { transformCreateCall } from './transform-create-call';
 import { transformStaticProps } from './transform-static-props';
 import { transformSxCall } from './transform-sx-call';
+import { transformVariantsCall } from './transform-variants-call';
 
 /** Context required to dispatch one Babel call to a CSSX compiler transform. */
 export interface TransformCssxCallOptions {
@@ -53,6 +55,11 @@ export function transformCssxCall({
   foldedProps,
 }: TransformCssxCallOptions): void {
   assertNoComputedCssxApiCall(path, types, importSource);
+  if (isVariantsCall(path, types, importSource)) {
+    assertModuleScope(path, 'cssx.variants()');
+    transformVariantsCall({ path, types, state, options, fileName });
+    return;
+  }
   if (isCreateCall(path, types, importSource)) {
     assertModuleScope(path);
     transformCreateCall({ path, types, state, options, fileName });

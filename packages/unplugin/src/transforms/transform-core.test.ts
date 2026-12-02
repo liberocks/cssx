@@ -126,24 +126,40 @@ describe('CSSX unplugin transform', () => {
   });
 
   it('maps final utility fragments to their originating modules', async () => {
-    const stylesheet = await compileCssxStylesheet([
-      { id: '/project/button.ts', candidates: { 'p-4': 'cssx-padding' } },
-      { id: '/project/title.ts', candidates: { 'text-white': 'cssx-color' } },
-    ]);
+    const stylesheet = await compileCssxStylesheet(
+      [
+        { id: '/project/button.ts', candidates: { 'p-4': 'cssx-padding' } },
+        { id: '/project/title.ts', candidates: { 'text-white': 'cssx-color' } },
+      ],
+      undefined,
+      undefined,
+      true,
+      undefined,
+      true,
+      '/project',
+    );
 
     expect(stylesheet.css).toContain('.cssx-padding');
     expect(stylesheet.css).toContain('.cssx-color');
-    expect(stylesheet.map?.sources).toEqual(['/project/button.ts', '/project/title.ts']);
+    expect(stylesheet.map?.sources).toEqual(['button.ts', 'title.ts']);
     expect(stylesheet.map?.mappings).not.toBe('');
   });
 
   it('maps only candidates with available source locations', async () => {
-    const stylesheet = await compileCssxStylesheet([
-      { id: '', candidates: { 'p-4': 'cssx-padding' } },
-      { id: '/project/title.ts', candidates: { 'text-white': 'cssx-color' } },
-    ]);
+    const stylesheet = await compileCssxStylesheet(
+      [
+        { id: '', candidates: { 'p-4': 'cssx-padding' } },
+        { id: '/project/title.ts', candidates: { 'text-white': 'cssx-color' } },
+      ],
+      undefined,
+      undefined,
+      true,
+      undefined,
+      true,
+      '/project',
+    );
 
-    expect(stylesheet.map?.sources).toEqual(['/project/title.ts']);
+    expect(stylesheet.map?.sources).toEqual(['title.ts']);
     expect(stylesheet.map?.mappings).not.toBe('');
   });
 
@@ -248,10 +264,16 @@ describe('CSSX unplugin transform', () => {
     expect(css).toContain('color:oklch(62.27% 0.214 259.815)');
     expect(result.origins['font-semibold']).toMatchObject({ line: 3 });
     expect(result.origins['text-blue-500']).toMatchObject({ line: 7 });
-    const stylesheet = await compileCssxStylesheet([
-      { id: '/project/App.vue', candidates: result.candidates, origins: result.origins },
-    ]);
-    expect(stylesheet.map?.sources).toEqual(['/project/App.vue']);
+    const stylesheet = await compileCssxStylesheet(
+      [{ id: '/project/App.vue', candidates: result.candidates, origins: result.origins }],
+      undefined,
+      undefined,
+      true,
+      undefined,
+      true,
+      '/project',
+    );
+    expect(stylesheet.map?.sources).toEqual(['App.vue']);
   });
 
   it('handles Vue SFC parser errors, script variants, empty templates, and quoted expressions', async () => {
@@ -393,7 +415,7 @@ describe('CSSX unplugin transform', () => {
     expect(emitted[0].source.match(/padding:calc\(0\.25rem \* 5\)/g)).toHaveLength(1);
     expect(emitted[0].source).not.toContain(':root');
     expect(emitted[1]).toMatchObject({ type: 'asset', fileName: 'cssx.css.map' });
-    expect(JSON.parse(emitted[1].source).sources).toEqual(['/project/additional.ts', '/project/styles.ts']);
+    expect(JSON.parse(emitted[1].source).sources).toEqual(['<external>/additional.ts', '<external>/styles.ts']);
   });
 
   it('retains transformed CSSX candidates when Vite does not retain plugin metadata', async () => {

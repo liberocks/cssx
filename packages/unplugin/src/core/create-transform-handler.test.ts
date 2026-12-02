@@ -96,6 +96,101 @@ it('warns during production builds when sx() preserves an unknown utility', asyn
   );
 });
 
+it('sends policy warnings through the build tool diagnostic hook with source coordinates', async () => {
+  const warn = vi.fn();
+  const handler = createTransformHandler({
+    framework: 'rollup',
+    options: { mode: 'production', policy: { rules: { arbitrarySpacing: 'warn' } } },
+    classNameAllocator: createClassNameAllocator(),
+    rollupDataById: new Map(),
+    esbuildDataById: new Map(),
+    cssFileName: 'cssx.css',
+    getEsbuildWorkingDirectory: () => '/project',
+    notifyViteStyles: vi.fn(),
+  });
+
+  await handler.call(
+    { warn },
+    `import { sx } from '@cssxio/cssx';\nexport const className = sx('p-[17px]');`,
+    '/project/src/Card.tsx',
+  );
+
+  expect(warn).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining('CSSX policy cssx/arbitrary-spacing'),
+      id: '/project/src/Card.tsx',
+      loc: { line: 2, column: expect.any(Number) },
+    }),
+  );
+});
+
+it('skips error diagnostics and warns without source coordinates when a report omits them', async () => {
+  const warn = vi.fn();
+  const transform = vi.spyOn(transformModule, 'transformCssxModule').mockResolvedValue({
+    code: 'export const value = {};',
+    rules: [],
+    candidates: {},
+    composites: {},
+    atomicClasses: [],
+    origins: {},
+    cssOnlySignature: '',
+    policyReport: {
+      schemaVersion: 1,
+      diagnostics: [
+        {
+          ruleId: 'cssx/arbitrary-colors',
+          severity: 'error',
+          candidate: 'bg-[#fff]',
+          message: 'Use a theme color.',
+        },
+        {
+          ruleId: 'cssx/arbitrary-spacing',
+          severity: 'warning',
+          candidate: 'p-[17px]',
+          message: 'Use a spacing token.',
+          location: { source: 'src/Card.tsx' },
+        },
+        {
+          ruleId: 'cssx/allowed-typography',
+          severity: 'warning',
+          candidate: 'text-lg',
+          message: 'Use an approved typography utility.',
+          location: { source: 'src/Card.tsx', line: 2 },
+        },
+      ],
+      suppressions: [],
+      summary: { errors: 1, warnings: 1, suppressions: 0 },
+    },
+  });
+  try {
+    const handler = createTransformHandler({
+      framework: 'rollup',
+      options: { mode: 'production', policy: { rules: { arbitrarySpacing: 'warn' } } },
+      classNameAllocator: createClassNameAllocator(),
+      rollupDataById: new Map(),
+      esbuildDataById: new Map(),
+      cssFileName: 'cssx.css',
+      getEsbuildWorkingDirectory: () => '/project',
+      notifyViteStyles: vi.fn(),
+    });
+
+    await handler.call({ warn }, "import { sx } from '@cssxio/cssx'; sx('p-4');", '/project/src/Card.tsx');
+
+    expect(warn).toHaveBeenNthCalledWith(1, {
+      message: 'CSSX policy cssx/arbitrary-spacing: Use a spacing token.',
+      id: '/project/src/Card.tsx',
+    });
+    expect(warn).toHaveBeenNthCalledWith(2, {
+      message: 'CSSX policy cssx/allowed-typography: Use an approved typography utility.',
+      id: '/project/src/Card.tsx',
+      loc: { line: 3, column: 0 },
+    });
+    expect(warn).toHaveBeenCalledTimes(2);
+  } finally {
+    transform.mockRestore();
+  }
+});
+
 it('retains arbitrary CSS in module metadata', async () => {
   const handler = createTransformHandler({
     framework: 'webpack',

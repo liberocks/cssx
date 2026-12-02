@@ -1,0 +1,53 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+const codeBlocks = docExamples['utilities/shadcn-compatibility'] ?? [];
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
+---
+
+<p>CSSX は shadcn/ui のユーティリティスタイルをコンパイルできます。React コンポーネント、Radix UI または Base UI のプリミティブ、イベント処理、アクセシビリティの動作はホストアプリに残します。互換性フィクスチャは代表的なレジストリクラスの Tailwind/CSSX 出力を比較します。コンポーネントを置き換えたり再実装したりするものではありません。</p>
+
+<h2 id="pinned-reference">固定した参照</h2>
+<p>チェックイン済みフィクスチャは shadcn/ui の <code>new-york</code> スタイル、上流リポジトリの revision <a href="https://github.com/shadcn-ui/ui/tree/3ba91b1cc83e1bbe4ab35a422ff2a694849c5048">3ba91b1cc83e1bbe4ab35a422ff2a694849c5048</a> を記録します。この revision の公式 manifest では React <code>19.2.3</code>、Base UI <code>1.6.0</code>、Radix UI <code>^1.4.3</code>、CVA <code>^0.7.1</code>、<code>cmdk ^1.1.1</code>、<code>cn ^0.2.2</code>、Tailwind <code>^4.3.0</code>、<code>tw-animate-css ^1.4.0</code> を宣言しています。ブラウザーフィクスチャはこの checkout で解決した Tailwind <code>4.3.3</code> を使います。レジストリ URL は更新されるため、テストは正規化済みのクラス一覧と CSSX 適応の記録を保存し、実行時に取得しません。Data Table は上流ドキュメントの複合例で、単独のレジストリコンポーネントではありません。</p>
+
+<h2 id="compatibility-matrix">互換性一覧</h2>
+<table>
+  <thead><tr><th>パターン</th><th>CSSX の扱い</th><th>移行方法</th></tr></thead>
+  <tbody>
+    <tr><td>CSSX が対応する Tailwind ユーティリティ</td><td>見た目の意図を保ち、CSSX の生成セレクターにコンパイルします。</td><td>静的な分岐を <code>create()</code>、<code>sx()</code>、<code>variants()</code> に移します。</td></tr>
+    <tr><td>Button、Badge、Card、Input</td><td><code>new-york</code> の代表的な基本、variant、size クラスをブラウザーで比較します。</td><td>React コンポーネントと props の転送を維持し、スタイルレシピだけを置き換えます。</td></tr>
+    <tr><td>Dialog、Select、Dropdown Menu、Popover、Tabs、Sheet、Sidebar、Command、Data Table</td><td>代表的なレイアウト、テーマ、responsive、<code>data-*</code> セレクターを確認します。ホストのプリミティブが出力する構造マーカーも検証します。</td><td>Radix/Base UI などの動作を維持し、静的スタイル分岐だけを移します。</td></tr>
+    <tr><td>CVA レシピ</td><td><code>variants()</code> が静的な選択肢を推論し、選択した分岐だけを合成します。</td><td><code>cva()</code> を <code>cssx.variants()</code> に置き換えて結果を <code>cssx.props()</code> に渡します。</td></tr>
+    <tr><td><code>clsx</code> 条件式</td><td><code>sx()</code> は条件付き入力を受け取ります。外部クラス文字列はそのまま維持されます。</td><td>外部クラスの条件式を維持するか、静的な選択肢をレシピにします。</td></tr>
+    <tr><td><code>tailwind-merge</code></td><td><code>props()</code> はコンパイル済み CSSX スタイルの競合を解決します。任意のクラス文字列は解析しません。</td><td>CSSX レシピ/スタイルを合成します。外部文字列間の競合が自動で除去されるとは限りません。</td></tr>
+    <tr><td>CSS 変数とセマンティックカラー</td><td>CSSX の <code>@theme</code> または <code>themeFile</code> で対応します。</td><td>必要なトークン対応を明示し、ホスト側の <code>:root</code> と <code>.dark</code> の値を維持します。</td></tr>
+    <tr><td>shadcn の radius scale</td><td>CSSX の標準 <code>rounded-*</code> は Tailwind の既定値を使います。shadcn は <code>--radius</code> から値を導出します。</td><td>使用する尺度に対して <code>--radius-md</code> を読む <code>@utility rounded-md</code> を明示します。</td></tr>
+    <tr><td>Tailwind CSS 4.3.3 の shadow scale</td><td>CSSX の標準値は古い scale を使います。参照フィクスチャでは ring の合成を維持しながら <code>shadow</code>、<code>shadow-sm</code>、<code>shadow-md</code>、<code>shadow-lg</code> を明示的に適応します。</td><td>固定した Tailwind 値を <code>@utility</code> に記述します。テーマ例には <code>shadow-sm</code> の規則があります。</td></tr>
+    <tr><td>Radix/Base UI の <code>data-state</code>、<code>data-side</code>、<code>aria-expanded</code></td><td>CSSX が対応する selector variant なら利用できます。</td><td>プリミティブと属性を維持し、必要に応じて静的な <code>@custom-variant</code> を追加します。</td></tr>
+    <tr><td><code>shadcn/tailwind.css</code>、CSS <code>@apply</code>、Tailwind plugin</td><td>CSSX のユーティリティコンパイラでは処理しません。<code>themeFile</code> は任意の stylesheet import ではなく、文書化された CSSX 拡張宣言を受け取ります。</td><td>ホストの CSS import を維持し、必要なトークンだけ CSSX テーマへ明示的に写します。</td></tr>
+    <tr><td><code>tw-animate-css</code> の <code>animate-in</code>、<code>zoom-in-95</code></td><td>外部 stylesheet クラスは生のクラス文字列として維持しますが、CSSX は生成しません。</td><td>ホストアプリで stylesheet を読み込み、クラス名を <code>className</code> として渡します。</td></tr>
+    <tr><td><code>prose</code> など plugin が生成するクラス、アンカーを含まない <code>[hover]:bg-primary</code> などの未対応 selector</td><td>呼び出し元のクラス文字列はそのまま渡されますが、plugin CSS は CSSX が生成しません。任意 selector variant は <code>[&amp;&gt;svg]:</code> のような対応済みアンカー形式にします。</td><td>plugin の出力はホスト CSS に残すか、対応する静的 CSSX selector に書き換えます。ホスト専用クラスを CSSX 抽出候補に加えないでください。</td></tr>
+    <tr><td>任意の Tailwind plugin や JavaScript 設定</td><td>未対応です。CSSX は Tailwind 設定を実行せず、プロジェクト全体もスキャンしません。</td><td>CSSX 対応 utility、静的な <code>@utility</code>/<code>@custom-variant</code>、またはホスト CSS を使います。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="adapt-a-component">コンポーネントの移行</h2>
+<p>クラス分岐は静的に定義します。CSS 以外の状態と未対応の外部クラスはホストコンポーネントに残します。この例ではアニメーション用クラスを CSSX にコンパイルさせず、生の <code>className</code> に渡しています。</p>
+<Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />
+<p>CSSX は選択済みの分岐に対して、コンパイル済み utility の競合規則を適用します。入力順で合成するため、すべての <code>tailwind-merge</code> 設定や通常文字列の競合を再現するわけではありません。</p>
+
+<h2 id="themes-and-imports">テーマと import</h2>
+<p>ホストアプリのトークン値は通常の stylesheet に残します。CSSX が使うセマンティック utility 名は plugin の明示的なテーマ入力に対応させます。</p>
+<Code code={codeBlocks[1].code} lang={codeBlocks[1].lang} />
+<p>CSSX は <code>@import "shadcn/tailwind.css"</code> や <code>@apply</code> を読み込みません。ホストの CSS import を維持し、CSSX のトークン対応は明示してください。公式の値は <a href="https://ui.shadcn.com/docs/theming">shadcn のテーマガイド</a>を参照してください。</p>
+
+<h2 id="state-and-accessibility">状態とアクセシビリティ</h2>
+<p>CSSX はセレクターを出力します。dialog の開閉、focus の移動、menu の閉鎖、tab 選択は実行しません。既存の React プリミティブを維持してください。role、label、focus 管理、キーボード操作と、プリミティブが出力する <code>data-state</code>/<code>aria-*</code> マーカーを保ちます。ブラウザー用の組み合わせフィクスチャでは代表的な open/closed/selected スタイル、light/dark トークン、focus スタイル、構造マーカーを確認します。</p>
+
+<h2 id="validation-fixture">検証フィクスチャ</h2>
+<p>ソース一覧とテストは <code>tests/conformance/shadcn-reference.ts</code> と <code>tests/conformance/shadcn-compat.spec.ts</code> にあります。リポジトリ root で <code>pnpm --dir tests exec playwright test conformance/shadcn-compat.spec.ts --config playwright.config.ts</code> を実行します。両方で同じ固定トークンを使うため、ブラウザーの計算済み色はチャンネル許容誤差 0 で比較します。テストは代表的な utility 分岐とマーカーを確認し、上流コンポーネントのすべての props や registry 行を検証するものではありません。</p>
+<p>対応する JSX とローカル CVA パターンを確認しながら codemod する場合は、<a href={`${docsPath}/utilities/migration-assistant`}>Tailwind 移行アシスタント</a>を参照してください。</p>

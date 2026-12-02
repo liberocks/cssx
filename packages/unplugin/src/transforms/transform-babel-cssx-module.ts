@@ -1,13 +1,15 @@
 import { transformAsync } from '@babel/core';
 import cssxBabelPlugin from '@cssxio/babel-plugin';
-import { compileUtilities, createSelectorAliases } from '@cssxio/compiler';
+import { compileUtilities, createSelectorAliases, evaluateCssxPolicy, parseTheme } from '@cssxio/compiler';
 import type { ClassNameAllocator } from '@cssxio/compiler';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { compiledCssRule } from '../core/compiled-css-rule';
 import { loadTheme, type CssxPluginOptions } from '../core/options';
 import { wrapCssLayer } from '../core/wrap-css-layer';
 import type { CssxCandidateOrigin } from '../native/stylesheet';
 import type { IncomingSourceMap } from '../source-map/source-map-from-context';
+import { formatCssxPolicyErrors } from './format-cssx-policy-errors';
 import type { TransformResult } from './transform-cssx-module';
 
 /** CSSX metadata written by the Babel transform. */
@@ -18,12 +20,14 @@ interface CssxMetadata {
   readonly origins: Readonly<Record<string, CssxCandidateOrigin>>;
   /** Maps composite classes to their winning atomic classes. */
   readonly composites: Readonly<Record<string, readonly string[]>>;
+  /** Source utility order retained for static `sx()` compositions. */
+  readonly compositionCandidates?: Readonly<Record<string, readonly string[]>>;
   /** Atomic classes required by compiled styles that survive to runtime. */
   readonly atomicClasses: readonly string[];
   /** Source with CSSX utility literals removed. */
   readonly cssOnlySignature: string;
   /** Utilities in sx() strings preserved without emitted CSS. */
-  readonly diagnostics?: readonly { readonly utility: string; readonly line: number; readonly column: number }[];
+  readonly diagnostics: readonly { readonly utility: string; readonly line: number; readonly column: number }[];
 }
 
 /**
@@ -44,7 +48,7 @@ export async function transformBabelCssxModule(
     readonly stableClassNameFileName?: string;
   },
   inputSourceMap?: IncomingSourceMap,
-  transformOptions: { readonly compileCss?: boolean } = {},
+  transformOptions: { readonly compileCss?: boolean; readonly policyRoot?: string } = {},
 ): Promise<TransformResult> {
   const importSource = options.importSource ?? '@cssxio/cssx';
   const theme = await loadTheme(options);
@@ -72,8 +76,40 @@ export async function transformBabelCssxModule(
     ...(inputSourceMap ? { inputSourceMap } : {}),
   }))!;
   const metadata = transformed.metadata as unknown as { readonly cssx: CssxMetadata };
-  const { candidates, origins, composites, atomicClasses, cssOnlySignature, diagnostics } = metadata.cssx;
+  const { candidates, origins, composites, compositionCandidates, atomicClasses, cssOnlySignature, diagnostics } =
+    metadata.cssx;
   const candidateNames = Object.keys(candidates);
+  const policySource = policySourcePath(sourceId, transformOptions.policyRoot ?? process.cwd());
+  const policyReport = options.policy
+    ? evaluateCssxPolicy({
+        candidates: [
+          ...candidateNames.map((candidate) => {
+            const origin = origins[candidate];
+            return {
+              candidate,
+              location: {
+                ...(policySource ? { source: policySource } : {}),
+                ...(origin ? { line: origin.line, column: origin.column } : {}),
+              },
+            };
+          }),
+          ...diagnostics.map(({ utility, line, column }) => ({
+            candidate: utility,
+            location: {
+              ...(policySource ? { source: policySource } : {}),
+              line,
+              column,
+            },
+          })),
+        ],
+        policy: options.policy,
+        theme: parseTheme(theme),
+      })
+    : undefined;
+  const policyErrors = policyReport?.diagnostics.filter(({ severity }) => severity === 'error') ?? [];
+  if (policyErrors.length > 0) {
+    throw new Error(formatCssxPolicyErrors(policyErrors));
+  }
   const utilityCss =
     transformOptions.compileCss === false || candidateNames.length === 0
       ? ''
@@ -93,10 +129,25 @@ export async function transformBabelCssxModule(
     rules: utilityCss ? [compiledCssRule(wrapCssLayer(utilityCss, options.layer))] : [],
     candidates,
     composites,
+    compositionCandidates,
     atomicClasses,
     origins,
     cssOnlySignature,
     diagnostics,
+    ...(policyReport ? { policyReport } : {}),
     map: transformed.map!,
   };
+}
+
+/** Returns a workspace-relative path suitable for exact policy exceptions. */
+function policySourcePath(sourceId: string, root: string): string | undefined {
+  if (sourceId.startsWith('\0') || sourceId.startsWith('virtual:')) {
+    return undefined;
+  }
+  const sourcePath = resolve(sourceId);
+  const relativePath = relative(resolve(root), sourcePath);
+  if (!relativePath || relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
+    return undefined;
+  }
+  return relativePath.split(sep).join('/');
 }

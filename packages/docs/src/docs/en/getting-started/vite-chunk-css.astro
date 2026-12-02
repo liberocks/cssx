@@ -1,0 +1,42 @@
+---
+import { Code } from 'astro:components';
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
+---
+
+<p>See the <a href={`${docsPath}/getting-started/quick-start`}>quick start</a> for the initial CSSX setup.</p>
+<p>Use CSS attached to Vite's JavaScript chunks when an app has routes or lazy imports with different styles. Vite keeps the current single CSSX stylesheet unless you opt into chunk extraction.</p>
+<h2 id="choose-a-rendering-mode">Choose a rendering mode</h2>
+<table>
+  <thead><tr><th>Mode</th><th>Build and request behavior</th><th>Stylesheet handling</th></tr></thead>
+  <tbody>
+    <tr><td>Client-rendered (CSR)</td><td>Build the browser entry and let the client router render routes. The default CSSX bundle works for a small app; Vite chunk extraction works for route and lazy-import CSS.</td><td>Link the entry stylesheet from the HTML entry. With chunk extraction, Vite loads entry CSS and loads lazy-chunk CSS when that JavaScript chunk is requested. No server-side route lookup is needed.</td></tr>
+    <tr><td>Server-rendered (SSR)</td><td>Render the request with Vite's SSR build and record the transformed source modules used by that route.</td><td>Pass those module IDs and the version-matched CSSX chunk manifest to the helpers below. Add the returned links before sending HTML so the first render is styled.</td></tr>
+    <tr><td>Statically generated (SSG)</td><td>Render each route during the build and record its transformed source modules.</td><td>Write that route's returned stylesheet links into its HTML. Deploy those HTML files with the same manifest and hashed assets.</td></tr>
+  </tbody>
+</table>
+<p>The <a href="https://github.com/liberocks/cssx/tree/main/examples/vite/hybrid">Vite hybrid fixture</a> demonstrates all three modes: an SSR stock page, a prerendered Markdown page, and a browser-rendered dashboard. Its production browser fixture checks no-JavaScript styling, first paint, hydration, navigation, and route CSS links. Run it from the repository root with <code>node tests/scripts/run-framework-test.mjs hybrid production</code>. It is a CI deployment fixture, not a cloud-provider deployment test.</p>
+<h2 id="enable-chunk-extraction">Enable chunk extraction</h2>
+<Code code={`import { defineConfig } from 'vite';
+import cssx from '@cssxio/unplugin/vite';
+
+export default defineConfig({
+  plugins: [cssx({ cssExtraction: 'chunks' })],
+  build: { cssCodeSplit: true },
+});`} lang="ts" />
+<p>Chunk extraction is currently Vite-only and requires <code>build.cssCodeSplit</code>. Keep application-wide CSS imports in the HTML entry. CSSX's shared preflight and configured package styles are deduplicated by Vite; component CSS is associated with its owning chunk. Vite loads a lazy import's CSS before that import resolves. The <code>cssFileName</code> option applies to the default <code>'bundle'</code> mode; Vite names chunk CSS assets.</p>
+<h2 id="consume-the-build-manifest">Consume the build manifest</h2>
+<p>The build emits <code>cssx-chunks.json</code> with <code>formatVersion: 1</code>. Its <code>modules</code> map connects project-relative source IDs to JavaScript chunks. Each chunk lists CSS, static imports, and dynamic imports. In SSR or SSG, pass the modules rendered for the current route to the helpers:</p>
+<Code code={`import {
+  collectCssxChunkPreloads,
+  collectCssxChunkStylesheets,
+} from '@cssxio/unplugin/vite';
+
+const routeModules = ['src/pages/account.tsx', 'src/components/header.tsx'];
+const stylesheets = collectCssxChunkStylesheets(chunkManifest, routeModules);
+const preloads = collectCssxChunkPreloads(chunkManifest, routeModules);`} lang="ts" />
+<p>Write one stylesheet link per returned CSS file before sending the HTML. Resolve paths against Vite's asset base, preserve their order, and deduplicate links already added by the framework. The helper follows static imports dependency-first and does not include dynamic imports, so a lazy route does not add its styles to the initial document.</p>
+<h2 id="deploy-matching-assets">Deploy matching assets</h2>
+<p>Publish the manifest and every referenced hashed CSS and JavaScript file together before routing traffic to the new build. Keep older assets available while cached HTML, open tabs, service workers, or rollback builds can still reference them. CSSX emits the files but does not upload assets or manage CDN retention. Critical CSS inlining is a separate measured follow-up.</p>

@@ -9,6 +9,7 @@ it('uses the default ring width and the shared shadow sink', () => {
 });
 
 it('resolves explicit ring widths and leaves other families to their recipe', () => {
+  expect(compileRingWidthUtility('ring-1')?.[0]).toMatchObject({ property: '--cssx-ring-width', value: '1px' });
   expect(compileRingWidthUtility('ring-4')?.[0]).toMatchObject({ property: '--cssx-ring-width', value: '4px' });
   expect(compileRingWidthUtility('ring-red-500')).toBeNull();
   expect(compileRingWidthUtility('ring-offset-2')).toBeNull();

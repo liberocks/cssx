@@ -110,6 +110,7 @@ export function compileSxString(
   for (const [compositeClassName, atomicClasses] of Object.entries(result.composites)) {
     context.state.composites.set(compositeClassName, atomicClasses);
   }
+  context.state.compositionCandidates.set(compositeClassName, result.candidates.inline!);
   if (context.stableClassNames) {
     context.state.composites.set(compositeClassName, atomicClassesForStyle(result.styles.inline!));
   }

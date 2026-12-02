@@ -5,6 +5,7 @@ import { loadTheme } from '../core/load-theme';
 import type { CssxPluginOptions } from '../core/options';
 import type { CssxSourceModule } from '../native/stylesheet-types';
 import { applySourceEdits } from './apply-source-edits';
+import { containsCssxVariantsCall } from './contains-cssx-variants-call';
 import { loadNativeAnalyzer } from './load-native-analyzer';
 
 /** Static CSSX call data returned by the native Oxc analyzer. */
@@ -78,6 +79,7 @@ export async function scanNativeStaticSxModule(
     options.mode !== 'development' ||
     options.stableClassNames !== true ||
     options.stableClassNameStrategy !== 'module-order' ||
+    containsCssxVariantsCall(source, options.importSource ?? '@cssxio/cssx') ||
     !source.includes(options.importSource ?? '@cssxio/cssx')
   ) {
     return { handled: false };
@@ -148,6 +150,10 @@ export function compileStaticSxCalls(
 ): Omit<CssxSourceModule, 'id'> | undefined {
   const candidates: Record<string, string> = Object.create(null) as Record<string, string>;
   const composites: Record<string, readonly string[]> = Object.create(null) as Record<string, readonly string[]>;
+  const compositionCandidates: Record<string, readonly string[]> = Object.create(null) as Record<
+    string,
+    readonly string[]
+  >;
   const origins: Record<string, { readonly line: number; readonly column: number }> = Object.create(null) as Record<
     string,
     { readonly line: number; readonly column: number }
@@ -180,9 +186,10 @@ export function compileStaticSxCalls(
     }
     const stableClassName = stableCompositeName(stableClassNameFileName, undefined, `sx:${ordinal}:segment:0`);
     composites[stableClassName] = composite;
+    compositionCandidates[stableClassName] = compiled.candidates.inline!;
   }
 
-  return { candidates, composites, atomicClasses: [], origins };
+  return { candidates, composites, compositionCandidates, atomicClasses: [], origins };
 }
 
 /** Checks whether the value contains only previously generated CSSX class names. */

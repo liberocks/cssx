@@ -60,7 +60,7 @@ export async function transformAstroSxModule(
     )) as TransformResult;
     const expression = transformedExpression(transformed.code);
     transformedCode = `${transformedCode.slice(0, call.start)}${expression}${transformedCode.slice(call.end)}`;
-    results.push({ ...transformed, atomicClasses: [], origins: {} });
+    results.push({ ...transformed, origins: {} });
   }
 
   return mergeTransformResults(transformedCode, results);

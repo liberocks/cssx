@@ -7,7 +7,11 @@ import { expect, it } from 'vitest';
 import type { CssxPluginOptions, FileState } from '../state/plugin-types';
 import { transformCreateCall } from './transform-create-call';
 
-function transformCreate(source: string, options: CssxPluginOptions = {}) {
+function transformCreate(
+  source: string,
+  options: CssxPluginOptions = {},
+  classNameAllocator = createClassNameAllocator(),
+) {
   let state: FileState | undefined;
   const result = transformSync(source, {
     babelrc: false,
@@ -19,14 +23,16 @@ function transformCreate(source: string, options: CssxPluginOptions = {}) {
           Program: {
             enter() {
               state = {
-                classNameAllocator: createClassNameAllocator(),
+                classNameAllocator,
                 styles: new Map(),
                 styleCandidates: new Map(),
                 styleClasses: new Map(),
+                variantRecipes: new Map(),
                 classes: new Map(),
                 candidateOrigins: new Map(),
                 liveCandidates: new Set(),
                 composites: new Map(),
+                compositionCandidates: new Map(),
                 liveComposites: new Set(),
                 liveFallbackClasses: new Set(),
                 cssRanges: [],
@@ -83,4 +89,19 @@ it('uses stable identities for inline create calls in development', () => {
 it('reports invalid create arguments and utility recipes at the call site', () => {
   expect(() => transformCreate(`cssx.create(utilities);`)).toThrow('expects one object literal argument');
   expect(() => transformCreate(`cssx.create({ root: 'invalid-utility' });`)).toThrow('cannot classify utility');
+});
+
+it('uses a stable fallback message for a non-Error compiler failure and handles destructured bindings', () => {
+  const allocatorFailure = {
+    allocate(): never {
+      throw 'allocation failed';
+    },
+    reserve() {},
+  };
+  expect(() => transformCreate(`cssx.create({ root: 'p-4' });`, {}, allocatorFailure)).toThrow(
+    'Unable to compile CSSX styles.',
+  );
+
+  const { result } = transformCreate(`const [styles] = cssx.create({ root: 'p-4' });`);
+  expect(result?.code).toContain('const [styles] =');
 });

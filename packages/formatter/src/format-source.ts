@@ -1,3 +1,4 @@
+import { splitCandidateList } from '@cssxio/compiler';
 import { parseSync } from 'oxc-parser';
 
 import { formatUtilityList } from './format-utility-list';
@@ -21,6 +22,26 @@ export interface FormatSourceResult {
   readonly code: string;
   readonly changed: boolean;
   readonly diagnostics: readonly FormatDiagnostic[];
+}
+
+/** One static utility candidate and its UTF-16 source range. */
+export interface CssxSourceCandidate {
+  readonly candidate: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** One parser or utility-list diagnostic from static source inspection. */
+export interface CssxSourceDiagnostic {
+  readonly message: string;
+  readonly start?: number;
+  readonly end?: number;
+}
+
+/** Result of reading only statically discoverable candidates from imported sx() calls. */
+export interface CssxSourceAnalysis {
+  readonly candidates: readonly CssxSourceCandidate[];
+  readonly diagnostics: readonly CssxSourceDiagnostic[];
 }
 
 type Node = Record<string, any>;
@@ -62,6 +83,131 @@ export function formatSource(source: string, options: FormatSourceOptions): Form
     return nativeResult;
   }
   return formatSourceWithParser(source, options, parseSync);
+}
+
+/**
+ * Finds static candidates only inside sx() calls imported from the configured runtime.
+ * This read-only scanner shares the formatter's parser, import binding, and shadowing rules.
+ */
+export function analyzeCssxSource(source: string, options: FormatSourceOptions): CssxSourceAnalysis {
+  return analyzeCssxSourceWithParser(source, options, parseSync);
+}
+
+function analyzeCssxSourceWithParser(
+  source: string,
+  options: FormatSourceOptions,
+  parse: typeof parseSync,
+): CssxSourceAnalysis {
+  const { filename, importSource = '@cssxio/cssx' } = options;
+  let parsed: ReturnType<typeof parseSync>;
+  try {
+    parsed = parse(filename, source, { sourceType: 'module' });
+  } catch (error) {
+    return { candidates: [], diagnostics: [{ message: errorMessage(error) }] };
+  }
+  if (parsed.errors.length > 0) {
+    return {
+      candidates: [],
+      diagnostics: parsed.errors.map((error) => ({
+        message: error.message,
+        start: error.labels[0]?.start,
+        end: error.labels[0]?.end,
+      })),
+    };
+  }
+
+  const candidates: CssxSourceCandidate[] = [];
+  const diagnostics: CssxSourceDiagnostic[] = [];
+  const program = parsed.program as Node;
+  const rootScope = createScope(program, null, importSource);
+  walk(program, rootScope, (node, scope) => {
+    if (node.type !== 'CallExpression' || resolveCall(node.callee, scope) !== 'sx') {
+      return;
+    }
+    for (const argument of node.arguments ?? []) {
+      for (const literal of staticStringNodes(argument)) {
+        // `staticStringNodes` guarantees a cooked string literal here.
+        const value = stringValue(literal)!;
+        if (value.length === 0) {
+          continue;
+        }
+        let names: readonly string[];
+        try {
+          names = splitCandidateList(value);
+        } catch (error) {
+          diagnostics.push({ message: errorMessage(error), start: literal.start, end: literal.end });
+          continue;
+        }
+        const rawValue = source.slice(literal.start + 1, literal.end - 1);
+        let valueOffset = 0;
+        for (const candidate of names) {
+          const candidateOffset = value.indexOf(candidate, valueOffset);
+          // `splitCandidateList` only returns complete substrings of `value`.
+          const offset = candidateOffset;
+          const exactSourceMap = rawValue === value;
+          candidates.push({
+            candidate,
+            start: exactSourceMap ? literal.start + 1 + offset : literal.start + 1,
+            end: exactSourceMap ? literal.start + 1 + offset + candidate.length : literal.end - 1,
+          });
+          valueOffset = offset + candidate.length;
+        }
+      }
+    }
+  });
+  candidates.sort(
+    (left, right) => left.start - right.start || left.end - right.end || compareText(left.candidate, right.candidate),
+  );
+  diagnostics.sort(compareSourceDiagnostics);
+  return { candidates, diagnostics };
+}
+
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function compareSourceDiagnostics(left: CssxSourceDiagnostic, right: CssxSourceDiagnostic): number {
+  return (left.start ?? -1) - (right.start ?? -1) || compareText(left.message, right.message);
+}
+
+function staticStringNodes(node: Node | undefined): Node[] {
+  if (!node || typeof node !== 'object') {
+    return [];
+  }
+  if (node.type === 'Literal' || node.type === 'StringLiteral') {
+    return typeof node.value === 'string' ? [node] : [];
+  }
+  if (node.type === 'TemplateLiteral') {
+    return (node.expressions?.length ?? 0) === 0 && typeof node.quasis?.[0]?.value?.cooked === 'string' ? [node] : [];
+  }
+  if (node.type === 'ArrayExpression') {
+    return (node.elements ?? []).flatMap((element: Node | null) => staticStringNodes(element ?? undefined));
+  }
+  if (node.type === 'ConditionalExpression') {
+    return [...staticStringNodes(node.consequent), ...staticStringNodes(node.alternate)];
+  }
+  if (node.type === 'LogicalExpression') {
+    return [...staticStringNodes(node.left), ...staticStringNodes(node.right)];
+  }
+  if (
+    node.type === 'ParenthesizedExpression' ||
+    node.type === 'TSAsExpression' ||
+    node.type === 'TSSatisfiesExpression'
+  ) {
+    return staticStringNodes(node.expression);
+  }
+  return [];
+}
+
+function stringValue(node: Node): string | undefined {
+  if ((node.type === 'Literal' || node.type === 'StringLiteral') && typeof node.value === 'string') {
+    return node.value;
+  }
+  if (node.type === 'TemplateLiteral' && node.expressions?.length === 0) {
+    const cooked = node.quasis?.[0]?.value?.cooked;
+    return typeof cooked === 'string' ? cooked : undefined;
+  }
+  return undefined;
 }
 
 function formatSourceWithNativeFormatter(
@@ -544,4 +690,9 @@ export const formatSourceInternals = {
   isFunction,
   identifierName,
   errorMessage,
+  staticStringNodes,
+  stringValue,
+  analyzeCssxSourceWithParser,
+  compareSourceDiagnostics,
+  compareText,
 };

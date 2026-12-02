@@ -16,6 +16,7 @@ export function createPartialReusabilityPlan(
   reusableFragments: readonly (readonly ReusableFragment[])[],
   residualCompositions: readonly (readonly string[])[],
   residualNames: ReadonlyMap<string, string>,
+  directSingletonResiduals = false,
 ): ReusabilityPlan {
   const classNames = new Map<string, string>();
   const fragmentsByComposition = new Map<string, readonly ReusableFragment[]>();
@@ -27,7 +28,11 @@ export function createPartialReusabilityPlan(
     const fragments = reusableFragments[index]!;
     const residualAtoms = residualCompositions[index]!;
     const residualIdentity = compositeIdentity(residualAtoms);
-    const residualClassName = residualIdentity ? residualNames.get(compositeNameIdentity(residualIdentity))! : '';
+    const residualClassName = !residualIdentity
+      ? ''
+      : directSingletonResiduals && residualAtoms.length === 1
+        ? residualAtoms[0]!
+        : residualNames.get(compositeNameIdentity(residualIdentity))!;
     const classParts: string[] = [];
     for (const fragment of fragments) {
       if (fragment.className) {
@@ -41,7 +46,9 @@ export function createPartialReusabilityPlan(
     classNames.set(identity, className);
     fragmentsByComposition.set(identity, [
       ...fragments,
-      ...(residualClassName ? [{ className: residualClassName, atomicClasses: residualAtoms }] : []),
+      ...(residualClassName && !(directSingletonResiduals && residualAtoms.length === 1)
+        ? [{ className: residualClassName, atomicClasses: residualAtoms }]
+        : []),
     ]);
   }
   return { classNames, fragments: fragmentsByComposition };

@@ -1,0 +1,28 @@
+<p><code>cssx-migrate</code> is an optional AST-aware assistant for moving supported Tailwind class expressions into CSSX. It preserves component code and reports inputs it cannot safely transform.</p>
+
+<h2 id="run-a-dry-run">Run a dry run</h2>
+<p>Install <code>@cssxio/formatter</code>, which provides both <code>cssx-format</code> and <code>cssx-migrate</code>. Name the files or directories to inspect. The command defaults to a diff and does not write source files.</p>
+<pre><code>pnpm add -D @cssxio/formatter
+pnpm exec cssx-migrate --from tailwind --dry-run src/components
+pnpm exec cssx-migrate --from tailwind --write src/components/Button.tsx
+pnpm exec cssx-migrate --from tailwind --report json src/components</code></pre>
+<p><code>--write</code> is the only mode that changes source. The CLI does not run a project-wide scan when no path is given. It supports JavaScript and TypeScript source extensions, including JSX and TSX. The JSON report includes changed-file counts, transformation counts, and diagnostics.</p>
+
+<h2 id="supported-inputs">Supported inputs</h2>
+<table>
+  <thead><tr><th>Source form</th><th>Migration</th></tr></thead>
+  <tbody>
+    <tr><td>Static JSX <code>className</code> strings</td><td>Wraps the original string in <code>sx()</code>.</td></tr>
+    <tr><td>Literal branches in conditional expressions and arrays</td><td>Wraps supported strings and boolean conditions in <code>sx()</code>.</td></tr>
+    <tr><td>Standalone import of <code>clsx</code> or <code>classnames</code></td><td>Converts static arguments and static object maps. It removes that import only when every use of the imported binding was converted.</td></tr>
+    <tr><td>Local CVA recipe used only by JSX <code>className</code></td><td>Converts a static base and a plain <code>variants</code>/<code>defaultVariants</code>/<code>compoundVariants</code> object to <code>variants()</code>, then wraps the selected style with <code>props()</code>.</td></tr>
+  </tbody>
+</table>
+<p>For CVA, the recipe must be local and every reference must be a direct JSX <code>className</code> call. Exported recipes, spread config, computed keys, unsupported config properties, and other call sites receive a diagnostic and remain unchanged. A standalone CVA import is removed only when its calls were all converted; keep or clean up imports that also contain other specifiers manually.</p>
+
+<h2 id="unchanged-inputs">Inputs left unchanged</h2>
+<p>Runtime template interpolations, values from unknown identifiers, unknown helper calls (including <code>cn()</code> wrappers), spread arguments, and ambiguous CVA uses are not guessed. Each diagnostic points to a source line and column and suggests a manual follow-up.</p>
+<p>The codemod edits only the <code>className</code> value and imports it adds or removes. It keeps event handlers, component props, roles, accessibility attributes, <code>data-*</code> attributes, test selectors, comments, and unrelated strings as source text. Literal host classes remain inside the string passed to <code>sx()</code>; CSSX passes them through while compiling its supported utility candidates.</p>
+
+<h2 id="validate-the-port">Validate the port</h2>
+<p>Review the dry-run diff, apply it with <code>--write</code>, then run your project type check and browser tests. CSSX still requires its normal Babel plugin or framework integration to extract static utilities. The migrator does not process Tailwind configuration, CSS <code>@apply</code>, plugin output, <code>tailwind-merge</code>, or component behavior. Keep those host responsibilities in the application. See the <a href="/docs/utilities/shadcn-compatibility">shadcn compatibility reference</a> for the pinned utility and theme matrix, and <a href="/docs/utilities/component-recipes">component recipes</a> for manual CVA migration.</p>

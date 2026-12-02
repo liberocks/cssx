@@ -5,4 +5,12 @@ export {
   type IncomingSourceMap,
   type TransformResult,
 } from '@cssxio/unplugin/internal/transform-runtime';
-export { default as esbuild } from './adapters/esbuild';
+export { default as esbuild } from '@cssxio/unplugin/esbuild';
+export { lookupCssxDebugFragment } from './core/debug-report-lookup';
+export type {
+  CssxDebugConflict,
+  CssxDebugContributor,
+  CssxDebugDeclaration,
+  CssxDebugFragment,
+  CssxDebugReport,
+} from './core/create-debug-report';

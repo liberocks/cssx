@@ -1,0 +1,42 @@
+---
+import { Code } from 'astro:components';
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'ja' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
+---
+
+<p>最初の CSSX 設定は<a href={`${docsPath}/getting-started/quick-start`}>クイックスタート</a>を参照してください。</p>
+<p>ルートや遅延読み込みごとにスタイルが異なるアプリでは、Vite の JavaScript チャンクに CSS を関連付けられます。チャンク抽出を有効にしない場合、CSSX は従来どおり 1 つのスタイルシートを出力します。</p>
+<h2 id="choose-a-rendering-mode">レンダリング方式を選ぶ</h2>
+<table>
+  <thead><tr><th>方式</th><th>ビルドとリクエストの処理</th><th>スタイルシートの扱い</th></tr></thead>
+  <tbody>
+    <tr><td>クライアントレンダリング（CSR）</td><td>ブラウザー用のエントリーポイントをビルドし、クライアントルーターでルートを描画します。小さなアプリでは既定の CSSX バンドルを、ルートや遅延 import ごとに分ける場合は Vite のチャンク抽出を使います。</td><td>HTML エントリーからエントリー CSS を読み込みます。チャンク抽出を使うと、Vite はエントリー CSS を読み込み、遅延 JavaScript チャンクの要求時にその CSS も読み込みます。サーバー側でルートを検索する必要はありません。</td></tr>
+    <tr><td>サーバーレンダリング（SSR）</td><td>Vite の SSR ビルドでリクエストを描画し、そのルートで使った変換済みソースモジュールを記録します。</td><td>記録したモジュール ID と同じビルドの CSSX チャンクマニフェストを下記ヘルパーに渡します。HTML を返す前にリンクを追加し、初回表示をスタイル済みにします。</td></tr>
+    <tr><td>静的生成（SSG）</td><td>ビルド時に各ルートを描画し、使用した変換済みソースモジュールを記録します。</td><td>返された CSS リンクを各ルートの HTML に書き込みます。HTML、マニフェスト、ハッシュ付きアセットを同じビルドから一緒にデプロイします。</td></tr>
+  </tbody>
+</table>
+<p><a href="https://github.com/liberocks/cssx/tree/main/examples/vite/hybrid">Vite ハイブリッドフィクスチャ</a>は、SSR の株価ページ、ビルド時に生成する Markdown ページ、ブラウザーで描画するダッシュボードで 3 方式を示します。本番ブラウザーテストでは、JavaScript 無効時のスタイル、初回表示、ハイドレーション、クライアントナビゲーション、ルート CSS リンクを確認します。リポジトリのルートから <code>node tests/scripts/run-framework-test.mjs hybrid production</code> を実行してください。これは CI のデプロイ統合フィクスチャであり、クラウド事業者への実デプロイテストではありません。</p>
+<h2 id="enable-chunk-extraction">チャンク抽出を有効にする</h2>
+<Code code={`import { defineConfig } from 'vite';
+import cssx from '@cssxio/unplugin/vite';
+
+export default defineConfig({
+  plugins: [cssx({ cssExtraction: 'chunks' })],
+  build: { cssCodeSplit: true },
+});`} lang="ts" />
+<p>チャンク抽出は現在 Vite 専用で、<code>build.cssCodeSplit</code> を有効にする必要があります。アプリ全体の CSS は HTML エントリーから読み込みます。共有 preflight と設定済みの package styles は Vite が重複を除き、コンポーネントの CSS は利用するチャンクに関連付けます。遅延 import の CSS は、その import が解決する前に Vite が読み込みます。<code>cssFileName</code> は既定の <code>'bundle'</code> モードに適用され、チャンク CSS のファイル名は Vite が決めます。</p>
+<h2 id="consume-the-build-manifest">ビルドマニフェストを使う</h2>
+<p>ビルド時に <code>formatVersion: 1</code> の <code>cssx-chunks.json</code> を出力します。<code>modules</code> はプロジェクト相対のソース ID と JavaScript チャンクを対応付け、各チャンクには CSS、静的 import、動的 import が記録されます。SSR または SSG では、現在のルートで描画したモジュールをヘルパーに渡します。</p>
+<Code code={`import {
+  collectCssxChunkPreloads,
+  collectCssxChunkStylesheets,
+} from '@cssxio/unplugin/vite';
+
+const routeModules = ['src/pages/account.tsx', 'src/components/header.tsx'];
+const stylesheets = collectCssxChunkStylesheets(chunkManifest, routeModules);
+const preloads = collectCssxChunkPreloads(chunkManifest, routeModules);`} lang="ts" />
+<p>返された CSS ファイルごとにスタイルシートリンクを 1 つ出力し、HTML を返す前に挿入します。Vite の asset base からパスを解決し、返された順序を保って、フレームワークが追加したリンクとの重複を除きます。ヘルパーは静的 import を依存先から順にたどり、動的 import は含めません。そのため、遅延ルートの CSS は最初の HTML に入りません。</p>
+<h2 id="deploy-matching-assets">対応するアセットをデプロイする</h2>
+<p>新しいビルドへトラフィックを切り替える前に、マニフェストと参照先のハッシュ付き CSS / JavaScript をまとめて公開します。キャッシュ済み HTML、開いたままのタブ、Service Worker、ロールバック用ビルドが古いアセットを参照する間は、それらも保持してください。CSSX はファイルを出力しますが、アップロードや CDN の保持期間は管理しません。クリティカル CSS のインライン化は、別途測定する最適化です。</p>

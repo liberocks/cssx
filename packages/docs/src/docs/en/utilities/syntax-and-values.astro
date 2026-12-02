@@ -40,5 +40,22 @@ const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 </tr>
 </tbody>
 </table>
+<h2 id="design-system-policy">Design-system policy</h2>
+<p>Design-system policies are opt-in. The build plugin and CSSX IntelliSense use the same compiler rules, so the same candidate receives the same finding in the editor and during a build. Leave the <code>policy</code> option out to keep existing behavior.</p>
+<pre><code>{`import cssx from '@cssxio/unplugin/vite';
+
+cssx({
+  policy: {
+    rules: {
+      arbitraryColors: 'error',
+      arbitrarySpacing: 'warn',
+      allowedTypography: { severity: 'error', allow: ['text-sm', 'font-semibold'] },
+      allowedZIndex: { severity: 'error', allow: ['z-10', 'z-50'] },
+      deprecatedUtilities: { severity: 'warn', replacements: { 'text-opacity-50': 'text-black/50' } },
+    },
+  },
+});`}</code></pre>
+<p>Color and spacing rules inspect compiler-resolved declarations. A semantic utility backed by a theme token passes; arbitrary raw values can be reported. Named project <code>@utility</code> definitions are treated as semantic abstractions. Typography and z-index rules use explicit utility allowlists. Deprecated names show their replacement even when the current compiler no longer emits that utility.</p>
+<p>Set the same JSON policy in <code>cssxIntelliSense.policy</code> for editor diagnostics. Build findings use <code>warn</code> or <code>error</code> severity; errors fail the build. Exceptions must name an exact rule ID, full candidate, workspace-relative source file, and a reason. CLI and CI integrations can use the shared <code>evaluateCssxPolicy</code> API and its versioned JSON report. Built-in CSSX CLI support is tracked by CSSX-019.</p>
 <h4 id="example">Example</h4>
 <Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />

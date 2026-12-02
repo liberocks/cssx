@@ -1,0 +1,33 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+const codeBlocks = docExamples['utilities/component-recipes'] ?? [];
+---
+
+<p>Use <code>variants()</code> to define a typed component recipe. CSSX compiles each static style branch during the build, then selects branches from the component's runtime props.</p>
+
+<h2 id="declare-a-recipe">Declare a recipe</h2>
+<Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />
+<p>TypeScript infers the recipe's <code>intent</code>, <code>size</code>, and boolean <code>disabled</code> props from the declared options. Unknown axes and values produce type errors.</p>
+
+<h2 id="select-and-compose-styles">Select and compose styles</h2>
+<p>The selector returns compiled style inputs. Pass its result to <code>props()</code> and use the returned <code>className</code> on the element. <code>props()</code> applies CSSX's normal utility conflict rules and keeps unrelated external class strings.</p>
+<ul>
+  <li>An omitted axis uses its <code>defaultVariants</code> value.</li>
+  <li>Passing <code>null</code> for an axis suppresses that branch, including its default.</li>
+  <li>Boolean options use <code>true</code> and <code>false</code> keys.</li>
+  <li>Matching <code>compoundVariants</code> are appended in declaration order after individual axis styles.</li>
+  <li>Selection props named <code>class</code> and <code>className</code> append raw external classes last, in that order.</li>
+</ul>
+
+<h2 id="migrate-from-cva">Migrate from CVA</h2>
+<Code code={codeBlocks[1].code} lang={codeBlocks[1].lang} />
+<p>Keep the recipe declaration static, replace <code>cva()</code> with <code>variants()</code>, and compose the selected style inputs with <code>props()</code>. CSSX recipes return style inputs rather than a ready-made class string, so <code>props()</code> can resolve conflicts between selected utilities.</p>
+
+<h2 id="static-extraction-and-size">Static extraction and size</h2>
+<ul>
+  <li>Declare each recipe at module scope using a static object literal. Utility strings, axis options, defaults, and compound conditions must be statically known; computed properties, spreads, and dynamic utility strings are rejected with a source diagnostic.</li>
+  <li>CSSX compiles the base, each axis option, and each compound class once. The selector combines only the styles chosen at runtime; it does not generate every possible combination.</li>
+  <li>CSSX emits recipe styles when the recipe is used by the module. A recipe with twelve two-option axes stores 24 option branches, not 4,096 combinations.</li>
+</ul>

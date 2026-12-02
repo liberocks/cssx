@@ -1,7 +1,7 @@
 {
   "name": "cssx-intellisense",
   "displayName": "CSSX Utility Assistant",
-  "description": "Completion and hover documentation for CSSX static utility strings.",
+  "description": "Project-aware completions, diagnostics, hover, and quick fixes for CSSX utility strings.",
   "version": "0.4.0",
   "publisher": "cssxio",
   "icon": "icon.png",
@@ -32,7 +32,10 @@
     "onLanguage:vue",
     "onLanguage:svelte"
   ],
-  "main": "./src/extension.js",
+  "main": "./dist/extension.js",
+  "scripts": {
+    "vscode:prepublish": "pnpm --dir ../compiler run build && node ../../scripts/build-intellisense.mjs"
+  },
   "contributes": {
     "configurationDefaults": {
       "[javascript]": {
@@ -90,6 +93,165 @@
           ],
           "markdownDescription": "Additional function names whose quoted arguments should receive CSSX utility completions."
         },
+        "cssxIntelliSense.importSource": {
+          "type": "string",
+          "default": "@cssxio/cssx",
+          "markdownDescription": "CSSX runtime import source used by this project."
+        },
+        "cssxIntelliSense.theme": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "CSSX @theme, @utility, and @custom-variant source used by the compiler."
+        },
+        "cssxIntelliSense.themeFile": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Workspace-relative CSSX theme file. The editor reads this file without executing project JavaScript."
+        },
+        "cssxIntelliSense.extensionFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Workspace-relative JSON files containing versioned, data-only CSSX extension manifests. CSSX reads these files without importing or executing JavaScript."
+        },
+        "cssxIntelliSense.policy": {
+          "type": "object",
+          "default": {},
+          "markdownDescription": "Optional design-system policy evaluated by the same compiler rules used by CSSX builds and the CLI.",
+          "properties": {
+            "rules": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "arbitraryColors": {
+                  "enum": [
+                    "off",
+                    "warn",
+                    "error"
+                  ],
+                  "default": "off",
+                  "description": "Report arbitrary values that resolve to CSS color declarations."
+                },
+                "arbitrarySpacing": {
+                  "enum": [
+                    "off",
+                    "warn",
+                    "error"
+                  ],
+                  "default": "off",
+                  "description": "Report arbitrary values that resolve to spacing or sizing declarations."
+                },
+                "allowedTypography": {
+                  "type": "object",
+                  "required": [
+                    "severity",
+                    "allow"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "allow": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "uniqueItems": true
+                    }
+                  }
+                },
+                "allowedZIndex": {
+                  "type": "object",
+                  "required": [
+                    "severity",
+                    "allow"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "allow": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "uniqueItems": true
+                    }
+                  }
+                },
+                "deprecatedUtilities": {
+                  "type": "object",
+                  "required": [
+                    "severity",
+                    "replacements"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "replacements": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "exceptions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "ruleId",
+                  "candidate",
+                  "source",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ruleId": {
+                    "enum": [
+                      "cssx/arbitrary-colors",
+                      "cssx/arbitrary-spacing",
+                      "cssx/allowed-typography",
+                      "cssx/allowed-z-index",
+                      "cssx/deprecated-utilities"
+                    ]
+                  },
+                  "candidate": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
         "cssxIntelliSense.suggestions": {
           "type": "boolean",
           "default": true,
@@ -102,5 +264,8 @@
         }
       }
     }
+  },
+  "devDependencies": {
+    "@cssxio/compiler": "^0.16.0"
   }
 }

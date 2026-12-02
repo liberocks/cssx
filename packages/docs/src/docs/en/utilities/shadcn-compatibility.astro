@@ -1,0 +1,54 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+const codeBlocks = docExamples['utilities/shadcn-compatibility'] ?? [];
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
+---
+
+<p>CSSX can compile utility styles used by shadcn/ui while the host application keeps its React components, Radix UI or Base UI primitives, event handlers, and accessibility behavior. The compatibility fixture compares CSSX and Tailwind output for representative registry utilities; it does not replace or reimplement those components.</p>
+
+<h2 id="pinned-reference">Pinned reference</h2>
+<p>The checked-in fixture records the shadcn/ui <code>new-york</code> registry references and upstream repository revision <a href="https://github.com/shadcn-ui/ui/tree/3ba91b1cc83e1bbe4ab35a422ff2a694849c5048">3ba91b1cc83e1bbe4ab35a422ff2a694849c5048</a>. The official app manifest at that revision declares React <code>19.2.3</code>, Base UI <code>1.6.0</code>, Radix UI <code>^1.4.3</code>, CVA <code>^0.7.1</code>, <code>cmdk ^1.1.1</code>, <code>cn ^0.2.2</code>, Tailwind <code>^4.3.0</code> and <code>tw-animate-css ^1.4.0</code>. The browser fixture resolves Tailwind <code>4.3.3</code> from this checkout. Registry URLs can change as shadcn publishes updates, so the fixture stores a normalized class inventory and adaptation list rather than fetching at test time. Data Table is a composed example in the upstream docs, not a standalone registry component.</p>
+
+<h2 id="compatibility-matrix">Compatibility matrix</h2>
+<table>
+  <thead><tr><th>Pattern</th><th>CSSX handling</th><th>Porting action</th></tr></thead>
+  <tbody>
+    <tr><td>Supported Tailwind utility candidates in component class strings</td><td>Unchanged styling intent; compiled to CSSX generated selectors.</td><td>Move static utility branches into <code>create()</code>, <code>sx()</code>, or <code>variants()</code>.</td></tr>
+    <tr><td>Button, Badge, Card, Input</td><td>Representative <code>new-york</code> base, variant, and size classes are compiled and compared in the browser.</td><td>Keep the existing React component and its prop forwarding. Replace only its style recipe.</td></tr>
+    <tr><td>Dialog, Select, Dropdown Menu, Popover, Tabs, Sheet, Sidebar, Command, Data Table</td><td>Representative layout, theme, responsive, and <code>data-*</code> state selectors are covered. The fixture checks the semantic/structural markers used by the host primitives.</td><td>Keep Radix/Base UI or other component behavior. Port each static style branch and keep the primitive's emitted attributes.</td></tr>
+    <tr><td>CVA recipes</td><td><code>variants()</code> infers static options and composes only the selected branches.</td><td>Replace <code>cva()</code> with <code>cssx.variants()</code>; pass its result to <code>cssx.props()</code>.</td></tr>
+    <tr><td><code>clsx</code> conditionals</td><td><code>sx()</code> accepts conditional inputs. A raw external class string remains a raw string.</td><td>Keep conditional assembly for external classes, or model static choices as recipe variants.</td></tr>
+    <tr><td><code>tailwind-merge</code> conflict resolution</td><td><code>props()</code> resolves conflicts between compiled CSSX styles. It does not inspect arbitrary class strings.</td><td>Compose CSSX recipe/style inputs with <code>props()</code>. Do not expect CSSX to deduplicate conflicts among external class strings.</td></tr>
+    <tr><td>CSS variables and semantic colors</td><td>Supported through CSSX <code>@theme</code> declarations or a configured <code>themeFile</code>.</td><td>Copy the needed token mapping explicitly. Keep the host's <code>:root</code> and <code>.dark</code> variable values.</td></tr>
+    <tr><td>shadcn radius scale</td><td>CSSX's default named <code>rounded-*</code> values follow the Tailwind defaults, while shadcn derives its radius values from <code>--radius</code>.</td><td>Add explicit <code>@utility rounded-md</code> (and any other used scales) rules that read <code>--radius-md</code> from the host theme.</td></tr>
+    <tr><td>Tailwind CSS 4.3.3 shadow scale</td><td>CSSX's built-in shadow values use the older scale. The reference fixture adapts <code>shadow</code>, <code>shadow-sm</code>, <code>shadow-md</code>, and <code>shadow-lg</code> explicitly while keeping ring composition.</td><td>Copy the pinned shadow values into explicit <code>@utility</code> rules. The fixture includes a <code>shadow-sm</code> rule in its theme example.</td></tr>
+    <tr><td>Radix/Base UI attributes such as <code>data-state</code>, <code>data-side</code>, and <code>aria-expanded</code></td><td>Supported when their selector variants are in the CSSX utility contract.</td><td>Keep the original component primitive and attributes; adapt only unsupported selector spelling using an explicit <code>@custom-variant</code>.</td></tr>
+    <tr><td><code>shadcn/tailwind.css</code>, CSS <code>@apply</code>, Tailwind plugin execution</td><td>Not processed by CSSX's utility compiler. CSSX's <code>themeFile</code> accepts its documented CSSX theme and extension declarations, not arbitrary stylesheet imports.</td><td>Keep host-owned CSS imports in the host build. Copy only needed token definitions into the CSSX theme input.</td></tr>
+    <tr><td><code>tw-animate-css</code> helpers such as <code>animate-in</code> and <code>zoom-in-95</code></td><td>External stylesheet classes pass through as raw class strings; they are not generated by CSSX.</td><td>Import the external stylesheet in the host app and pass those class names separately as <code>className</code> input.</td></tr>
+    <tr><td>Plugin output such as <code>prose</code> and unsupported arbitrary selector syntax such as <code>[hover]:bg-primary</code> without a nesting anchor</td><td>Raw caller classes remain pass-through input, but CSSX does not generate plugin CSS. Arbitrary selector variants must use a supported anchored form such as <code>[&amp;&gt;svg]:</code>.</td><td>Keep plugin output in host CSS or rewrite the selector as a supported static CSSX selector. Never add host-only classes to CSSX extraction candidates.</td></tr>
+    <tr><td>Unsupported arbitrary Tailwind plugins or JavaScript configuration</td><td>Unsupported. CSSX does not execute a Tailwind config or scan a project globally.</td><td>Use a CSSX-supported utility, an explicit static <code>@utility</code>/<code>@custom-variant</code>, or keep the rule in host CSS.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="adapt-a-component">Adapt a component</h2>
+<p>Define the class branches statically. Keep non-CSS state and unknown external classes in the host component. The example sends the animation class through the recipe's raw <code>className</code> field rather than asking CSSX to compile it.</p>
+<Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />
+<p>CSSX applies its own compiled utility composition rules to the selected branches. These rules are input-order based; they do not reproduce every <code>tailwind-merge</code> configuration or merge classes supplied as plain strings.</p>
+
+<h2 id="themes-and-imports">Themes and imports</h2>
+<p>Keep the host application's token values in its normal stylesheet. Add mappings for the semantic utility names that the CSSX recipes use to the plugin's explicit theme input:</p>
+<Code code={codeBlocks[1].code} lang={codeBlocks[1].lang} />
+<p>CSSX does not read <code>@import "shadcn/tailwind.css"</code> or execute <code>@apply</code>. Keep those imports in the Tailwind/host stylesheet and make the CSSX token mapping explicit. The official theme scaffold and token list are in the <a href="https://ui.shadcn.com/docs/theming">shadcn theming guide</a>.</p>
+
+<h2 id="state-and-accessibility">State and accessibility</h2>
+<p>CSSX emits selectors; it does not open a dialog, move focus, close a menu, or change a selected tab. Leave those behaviors with the existing React primitives. Keep roles, labels, focus management, keyboard handling, and the <code>data-state</code>/<code>aria-*</code> markers they provide. The paired browser fixture checks representative open/closed/selected styling, light/dark tokens, focus styles, and those structural markers.</p>
+<p>Use a custom variant only when the source selector spelling is outside the supported built-in contract. Keep that adapter static and local to the project theme; do not change the primitive's actual attributes.</p>
+
+<h2 id="validation-fixture">Validation fixture</h2>
+<p>The source inventory and paired checks live in <code>tests/conformance/shadcn-reference.ts</code> and <code>tests/conformance/shadcn-compat.spec.ts</code>. Run <code>pnpm --dir tests exec playwright test conformance/shadcn-compat.spec.ts --config playwright.config.ts</code> from the repository root. Computed colors are compared exactly in the same browser with zero channel tolerance because both fixtures use the same pinned token values. The fixture intentionally tests representative utility branches and markers, not every component prop or every upstream registry line.</p>
+<p>For a reviewed codemod of supported JSX and local CVA patterns, see the <a href={`${docsPath}/utilities/migration-assistant`}>Tailwind migration assistant</a>.</p>

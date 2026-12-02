@@ -3,6 +3,7 @@ import type { CompileResult } from '../compiler/compile-result';
 import type { CompilerOptions } from '../compiler/compiler-options';
 import { compileUtilities } from '../compiler/utilities';
 import { cssId } from '../css/css-id';
+import { mergeCssxExtensionTheme } from '../extensions';
 import { compileStyleRecords } from './compile-style-records';
 
 /**
@@ -33,7 +34,7 @@ export async function compileStyleMap(
   const compiled = await compileUtilities(
     candidates,
     (candidate) => records.classes[candidate]!,
-    options.theme,
+    mergeCssxExtensionTheme(options.theme, options.extensions),
     createSelectorAliases(records.composites),
     undefined,
     { darkMode: options.darkMode },

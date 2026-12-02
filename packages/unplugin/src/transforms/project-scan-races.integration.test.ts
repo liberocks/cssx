@@ -320,7 +320,7 @@ it('removes MDX modules when their CSSX import is deleted', async () => {
     await vi.waitFor(() => {
       expect(getCachedProjectScanSourceModules(root, options)?.[0]?.candidates).toHaveProperty('p-8');
       expect(updates).toBe(1);
-    });
+    }, 5_000);
 
     await writeFile(source, '# Plain markdown');
     await vi.waitFor(

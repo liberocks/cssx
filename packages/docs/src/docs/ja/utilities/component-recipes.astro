@@ -1,0 +1,33 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+const codeBlocks = docExamples['utilities/component-recipes'] ?? [];
+---
+
+<p><code>variants()</code> で型付きのコンポーネントレシピを定義できます。CSSX はビルド時に静的なスタイル分岐をコンパイルし、実行時の props に応じて分岐を選択します。</p>
+
+<h2 id="declare-a-recipe">レシピを定義する</h2>
+<Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />
+<p>TypeScript は定義した選択肢から <code>intent</code>、<code>size</code>、boolean の <code>disabled</code> props を推論します。未定義の軸や値は型エラーになります。</p>
+
+<h2 id="select-and-compose-styles">スタイルを選択して合成する</h2>
+<p>セレクターはコンパイル済みスタイル入力を返します。その結果を <code>props()</code> に渡し、返された <code>className</code> を要素に設定します。<code>props()</code> が CSSX のユーティリティ競合ルールを適用し、無関係な外部クラス文字列も保持します。</p>
+<ul>
+  <li>軸を省略すると <code>defaultVariants</code> の値が使われます。</li>
+  <li>軸に <code>null</code> を渡すと、既定値を含めてその分岐を抑制します。</li>
+  <li>boolean の選択肢には <code>true</code> と <code>false</code> のキーを使います。</li>
+  <li>一致した <code>compoundVariants</code> は宣言順に、各軸のスタイルの後へ追加されます。</li>
+  <li>選択 props の <code>class</code>、<code>className</code> は最後にこの順番で追加されます。外部クラス文字列として扱われます。</li>
+</ul>
+
+<h2 id="migrate-from-cva">CVA から移行する</h2>
+<Code code={codeBlocks[1].code} lang={codeBlocks[1].lang} />
+<p>レシピ定義を静的なまま保ち、<code>cva()</code> を <code>variants()</code> に置き換え、選択したスタイル入力を <code>props()</code> で合成します。CSSX のレシピは完成済みのクラス文字列ではなくスタイル入力を返すため、選択されたユーティリティ間の競合を <code>props()</code> で解決できます。</p>
+
+<h2 id="static-extraction-and-size">静的抽出とサイズ</h2>
+<ul>
+  <li>各レシピはモジュール直下の静的なオブジェクトで定義します。ユーティリティ文字列、軸の選択肢、既定値、複合条件は静的に判定できる必要があります。計算されたプロパティ、spread、動的なユーティリティ文字列にはソース位置付きの診断を出します。</li>
+  <li>CSSX は base、各軸の選択肢、各 compound のクラスを一度ずつコンパイルします。実行時は選択したスタイルだけを組み合わせるため、すべての組み合わせを生成しません。</li>
+  <li>モジュール内で使われているレシピのスタイルだけを CSSX が出力します。2 個の選択肢を持つ軸が 12 個あっても、保持する選択肢の分岐は 24 個で、4,096 個の組み合わせを生成しません。</li>
+</ul>

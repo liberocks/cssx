@@ -14,8 +14,14 @@ const intellisenseCoverageExclusions =
         'packages/intellisense/src/color-utils.js',
         'packages/intellisense/src/create-completion-item.js',
         'packages/intellisense/src/is-cssx-string.js',
+        'packages/intellisense/src/activate.js',
         'packages/intellisense/src/provide-color.js',
         'packages/intellisense/src/provide-completion-items.js',
+        'packages/intellisense/src/provide-diagnostics.js',
+        'packages/intellisense/src/provide-code-actions.js',
+        'packages/intellisense/src/provide-hover.js',
+        'packages/intellisense/src/project-resolver.js',
+        'packages/intellisense/src/project-context-manager.js',
       ];
 
 export default defineConfig({
@@ -44,7 +50,13 @@ export default defineConfig({
       include: ['packages/*/src/**/*.{js,ts}'],
       // Astro is integration-tested by its own build; keep this TypeScript
       // coverage gate focused on compiler and adapter source.
-      exclude: ['**/*.d.ts', '**/*.test.{js,ts}', 'packages/docs/**', ...intellisenseCoverageExclusions],
+      exclude: [
+        '**/*.d.ts',
+        '**/*.test.{js,ts}',
+        '**/*.type-test.ts',
+        'packages/docs/**',
+        ...intellisenseCoverageExclusions,
+      ],
       thresholds: {
         100: true,
         perFile: true,

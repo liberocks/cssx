@@ -1,6 +1,10 @@
 export { splitCandidateList } from './candidates/candidate';
 export type { ClassNameAllocator, ClassNameOptions } from './atoms/class-name';
-export type { ClassNameAllocatorSnapshot } from './atoms/class-name';
+export type {
+  ClassNameAllocatorSnapshot,
+  ClassNameAllocatorSnapshotV2,
+  LegacyClassNameAllocatorSnapshot,
+} from './atoms/class-name';
 export { createClassNameAllocator } from './atoms/class-name-allocator';
 export { nextStableCompositeOrdinal } from './atoms/next-stable-composite-ordinal';
 export { stableCompositeName } from './atoms/stable-composite-name';
@@ -29,8 +33,29 @@ export { mergeCompiledStyles } from './composition/merge-compiled-styles';
 export type { ReusabilityBudget } from './composition/reusability';
 export { serializeCss } from './css/serialize-css';
 export type { StyleCompilerOptions } from './compiler/style-compiler';
-export type { CssxTheme, ThemeOutputMode } from './theme/theme';
+export type {
+  CssxCustomVariant,
+  CssxTheme,
+  CssxUtilityDeclaration,
+  CssxUtilityDefinition,
+  CssxUtilitySourceLocation,
+  ThemeOutputMode,
+} from './theme/theme';
 export { parseTheme } from './theme/theme';
+export {
+  CSSX_EXTENSION_API_VERSION,
+  defineCssxExtension,
+  mergeCssxExtensionTheme,
+  resolveCssxExtensions,
+} from './extensions';
+export type {
+  CssxExtension,
+  CssxExtensionDependency,
+  CssxExtensionResolution,
+  CssxExtensionUtility,
+  CssxExtensionVariant,
+} from './extensions';
+export { serializeThemeTokens } from './theme/serialize-theme-tokens';
 export {
   compileSourceUtilities,
   compileUtilities,
@@ -47,3 +72,23 @@ export type {
 } from './compiler/utilities';
 export type { UtilityConflictRecord } from './utilities/registry/utility-conflict-record';
 export type { DarkMode } from './variants/apply-variants';
+export { evaluateCssxPolicy } from './policy/evaluate-cssx-policy';
+export { assertCssxPolicy } from './policy/assert-cssx-policy';
+export { cssxPolicyRuleId } from './policy/cssx-policy-rule-id';
+export { validateCssxPolicy } from './policy/validate-cssx-policy';
+export type {
+  CssxPolicyAllowRule,
+  CssxPolicyCandidate,
+  CssxPolicyDeprecatedRule,
+  CssxPolicyDiagnostic,
+  CssxPolicyException,
+  CssxPolicyLocation,
+  CssxPolicyOptions,
+  CssxPolicyReport,
+  CssxPolicyRuleId,
+  CssxPolicyRuleKey,
+  CssxPolicySeverity,
+  CssxPolicySuppression,
+  EvaluateCssxPolicyOptions,
+} from './policy/policy-types';
+export type { CssxPolicyConfigIssue } from './policy/validate-cssx-policy';

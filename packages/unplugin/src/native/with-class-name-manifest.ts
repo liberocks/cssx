@@ -140,11 +140,13 @@ async function removeAbandonedLock(lockPath: string): Promise<boolean> {
 async function readAllocator(path: string, options: ClassNameOptions): Promise<ClassNameAllocator> {
   try {
     const snapshot = JSON.parse(await readFile(path, 'utf8')) as ClassNameAllocatorSnapshot;
+    const allocator = restoreClassNameAllocator(snapshot);
+    const actual = snapshotClassNameAllocator(allocator).options;
     const expected = snapshotClassNameAllocator(createClassNameAllocator(options)).options;
-    if (JSON.stringify(snapshot.options) !== JSON.stringify(expected)) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       throw new Error('CSSX class-name manifest options do not match the active compiler options.');
     }
-    return restoreClassNameAllocator(snapshot);
+    return allocator;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return createClassNameAllocator(options);

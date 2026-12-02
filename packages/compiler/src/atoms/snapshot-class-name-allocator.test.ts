@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import { COMPILER_ABI } from '../compiler/compiler-abi';
 import { createClassNameAllocator } from './class-name-allocator';
 import { restoreClassNameAllocator } from './restore-class-name-allocator';
 import { snapshotClassNameAllocator } from './snapshot-class-name-allocator';
@@ -23,6 +24,7 @@ it('restores serial assignments, reservations, and the next serial number', () =
     ]),
   );
   expect(restored.allocate(['new']).get('new')).not.toBe('outside');
+  expect(snapshotClassNameAllocator(restored)).toMatchObject({ version: 2, compilerAbi: COMPILER_ABI });
 });
 
 it('rejects snapshots of custom allocators', () => {

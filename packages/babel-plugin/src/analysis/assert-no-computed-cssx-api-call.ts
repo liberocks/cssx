@@ -27,7 +27,10 @@ export function assertNoComputedCssxApiCall(
     return;
   }
   if (
-    (callee.property.value === 'create' || callee.property.value === 'props' || callee.property.value === 'sx') &&
+    (callee.property.value === 'create' ||
+      callee.property.value === 'props' ||
+      callee.property.value === 'sx' ||
+      callee.property.value === 'variants') &&
     importedNamespaceBinding(path, callee.object.name, importSource)
   ) {
     throw diagnosticError(path, 'CSSX API calls must use dot notation, for example cssx.create(...).');

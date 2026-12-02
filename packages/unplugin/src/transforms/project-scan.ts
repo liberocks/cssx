@@ -1,4 +1,4 @@
-import { createClassNameAllocator } from '@cssxio/compiler';
+import { createClassNameAllocator, restoreClassNameAllocator, snapshotClassNameAllocator } from '@cssxio/compiler';
 import { watch, type FSWatcher } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
@@ -7,12 +7,24 @@ import { compileNextMdx } from '../adapters/next-mdx';
 import { canonicalPathSync } from '../core/canonical-path';
 import type { CssxPluginOptions } from '../core/options';
 import { effectiveClassNameOptions } from '../core/options';
+import { sourceSignature } from '../core/source-signature';
 import { stableModuleFileName } from '../core/stable-module-file-name';
 import type { CssxSourceModule } from '../native/stylesheet';
 import { withClassNameManifest } from '../native/with-class-name-manifest';
 import { findProjectSourceFiles, isIgnoredProjectSourcePath } from './find-project-source-files';
 import { scanNativeStaticSxModule } from './native-static-sx';
+import { createProjectScanCacheContext, readProjectScanCache, writeProjectScanCache } from './project-scan-cache';
+import type { ProjectScanCacheContext, ProjectScanCacheEntry } from './project-scan-cache';
 import { transformCssxModule } from './transform';
+
+/** Loads precompiled package modules only when package styles are explicitly enabled. */
+async function loadPackageStyleModules(root: string, packageStyles: readonly string[] | undefined) {
+  if (!packageStyles?.length) {
+    return [];
+  }
+  const { loadCssxPackageStyleModules } = await import('@cssxio/unplugin/internal/package-styles-runtime');
+  return loadCssxPackageStyleModules(root, packageStyles);
+}
 
 /**
  * Collects CSSX source metadata directly from a project tree.
@@ -30,14 +42,14 @@ export async function scanProjectCssxSourceModules(
   options: CssxPluginOptions,
 ): Promise<readonly CssxSourceModule[]> {
   const canonicalRoot = canonicalPathSync(root);
-  const files = await findProjectSourceFiles(
-    canonicalRoot,
-    options.sourceRoots?.map((path) => canonicalPathSync(resolve(canonicalRoot, path))),
-  );
+  const additionalRoots = options.sourceRoots?.map((path) => canonicalPathSync(resolve(canonicalRoot, path))) ?? [];
+  const files = await findProjectSourceFiles(canonicalRoot, additionalRoots);
   const transformOptions = { ...options };
   delete transformOptions.coordination;
   delete transformOptions.manifestPath;
   delete transformOptions.classNameAllocator;
+  delete transformOptions.persistentCache;
+  delete transformOptions.cacheDirectory;
   const collect = async (allocator: import('@cssxio/compiler').ClassNameAllocator) => {
     const modules: CssxSourceModule[] = [];
     for (const fileName of files) {
@@ -77,7 +89,6 @@ export async function scanProjectCssxSourceModules(
           ...(stable ? { stableClassNameFileName: stableFileName } : {}),
         },
         undefined,
-        { compileCss: false },
       );
       if (!transformed) {
         continue;
@@ -86,14 +97,17 @@ export async function scanProjectCssxSourceModules(
         id: fileName,
         candidates: transformed.candidates,
         composites: transformed.composites,
+        compositionCandidates: transformed.compositionCandidates,
         atomicClasses: transformed.atomicClasses,
         origins: transformed.origins,
+        ...(transformed.precompiledCss !== undefined ? { precompiledCss: transformed.precompiledCss } : {}),
       });
     }
     return modules;
   };
   if (options.coordination === 'manifest') {
-    return withClassNameManifest(options.manifestPath!, effectiveClassNameOptions(options), collect);
+    const modules = await withClassNameManifest(options.manifestPath!, effectiveClassNameOptions(options), collect);
+    return [...modules, ...(await loadPackageStyleModules(canonicalRoot, options.packageStyles))];
   }
   const key = projectScanKey(canonicalRoot, options);
   const state = getOrCreateProjectScanState(root, options);
@@ -103,7 +117,44 @@ export async function scanProjectCssxSourceModules(
     return scanProjectCssxSourceModules(root, options);
   }
   const scan = (async () => {
+    const allocatorForAbi = options.classNameAllocator
+      ? createClassNameAllocator(effectiveClassNameOptions(options))
+      : state.allocator;
+    const compilerAbi = snapshotClassNameAllocator(allocatorForAbi).compilerAbi;
+    const cacheContext = await createProjectScanCacheContext(
+      canonicalRoot,
+      options,
+      compilerAbi,
+      files.some((fileName) => /\.(?:md|mdx)$/i.test(fileName)),
+    );
+    const cacheConfigurationChanged = cacheContext !== undefined && state.cacheFingerprint !== cacheContext.fingerprint;
+    const modules = cacheConfigurationChanged ? new Map<string, CssxSourceModule>() : new Map(state.modules);
+    const signatures = cacheConfigurationChanged ? new Map<string, string>() : new Map(state.signatures);
+    const contentHashes = cacheConfigurationChanged ? new Map<string, string>() : new Map(state.contentHashes);
+    let allocator =
+      !state.allocatorRequested && !options.classNameAllocator
+        ? cacheConfigurationChanged
+          ? createClassNameAllocator(effectiveClassNameOptions(options))
+          : restoreClassNameAllocator(snapshotClassNameAllocator(state.allocator))
+        : state.allocator;
+    if (
+      cacheContext?.enabled &&
+      cacheContext.fingerprint !== state.cacheLoadedFingerprint &&
+      !state.allocatorRequested
+    ) {
+      const cached = await readProjectScanCache(cacheContext, canonicalRoot, [canonicalRoot, ...additionalRoots]);
+      if (cached) {
+        allocator = cached.allocator;
+        for (const [fileName, entry] of cached.entries) {
+          contentHashes.set(fileName, entry.sourceHash);
+          if (entry.module) {
+            modules.set(fileName, { id: fileName, ...entry.module });
+          }
+        }
+      }
+    }
     const seen = new Set<string>();
+    const metrics = { files: files.length, cacheHits: 0, transformedFiles: 0 };
     for (const fileName of files) {
       let info;
       try {
@@ -112,13 +163,15 @@ export async function scanProjectCssxSourceModules(
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
           throw error;
         }
-        state.signatures.delete(fileName);
-        state.modules.delete(fileName);
+        signatures.delete(fileName);
+        modules.delete(fileName);
+        contentHashes.delete(fileName);
         continue;
       }
       const signature = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
-      if (state.signatures.get(fileName) === signature) {
+      if (signatures.get(fileName) === signature) {
         seen.add(fileName);
+        metrics.cacheHits++;
         continue;
       }
       let source: string;
@@ -128,18 +181,27 @@ export async function scanProjectCssxSourceModules(
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
           throw error;
         }
-        state.signatures.delete(fileName);
-        state.modules.delete(fileName);
+        signatures.delete(fileName);
+        modules.delete(fileName);
+        contentHashes.delete(fileName);
         continue;
       }
       seen.add(fileName);
+      const sourceHash = sourceSignature(source);
+      if (contentHashes.get(fileName) === sourceHash) {
+        signatures.set(fileName, signature);
+        metrics.cacheHits++;
+        continue;
+      }
       const isMdx = /\.(?:md|mdx)$/i.test(fileName);
       const hasCssx = source.includes(options.importSource ?? '@cssxio/cssx');
       if (isMdx && !hasCssx) {
-        state.modules.delete(fileName);
-        state.signatures.set(fileName, signature);
+        modules.delete(fileName);
+        signatures.set(fileName, signature);
+        contentHashes.set(fileName, sourceHash);
         continue;
       }
+      metrics.transformedFiles++;
       const code = isMdx ? await compileNextMdx(source, canonicalRoot, options.mdx) : source;
       const stable = options.stableClassNames || options.naming === 'source';
       const stableFileName = stable
@@ -151,16 +213,17 @@ export async function scanProjectCssxSourceModules(
           fileName,
           canonicalRoot,
           options,
-          state.allocator,
+          allocator,
           stableFileName ?? fileName,
         );
         if (nativeScan.handled) {
           if (nativeScan.module) {
-            state.modules.set(fileName, nativeScan.module);
+            modules.set(fileName, nativeScan.module);
           } else {
-            state.modules.delete(fileName);
+            modules.delete(fileName);
           }
-          state.signatures.set(fileName, signature);
+          signatures.set(fileName, signature);
+          contentHashes.set(fileName, sourceHash);
           continue;
         }
       }
@@ -169,7 +232,7 @@ export async function scanProjectCssxSourceModules(
         isMdx ? `${fileName}.tsx` : fileName,
         {
           ...transformOptions,
-          classNameAllocator: state.allocator,
+          classNameAllocator: allocator,
           stableClassNames: stable,
           ...(stable ? { stableClassNameFileName: stableFileName } : {}),
         },
@@ -177,25 +240,43 @@ export async function scanProjectCssxSourceModules(
         { compileCss: false },
       );
       if (transformed) {
-        state.modules.set(fileName, {
+        modules.set(fileName, {
           id: fileName,
           candidates: transformed.candidates,
           composites: transformed.composites,
+          compositionCandidates: transformed.compositionCandidates,
           atomicClasses: transformed.atomicClasses,
           origins: transformed.origins,
+          ...(transformed.precompiledCss !== undefined ? { precompiledCss: transformed.precompiledCss } : {}),
         });
       } else {
-        state.modules.delete(fileName);
+        modules.delete(fileName);
       }
-      state.signatures.set(fileName, signature);
+      signatures.set(fileName, signature);
+      contentHashes.set(fileName, sourceHash);
     }
-    for (const fileName of state.signatures.keys()) {
+    for (const fileName of contentHashes.keys()) {
       if (!seen.has(fileName)) {
-        state.signatures.delete(fileName);
-        state.modules.delete(fileName);
+        signatures.delete(fileName);
+        modules.delete(fileName);
+        contentHashes.delete(fileName);
       }
     }
-    return [...state.modules.values()].sort((left, right) => left.id.localeCompare(right.id));
+    state.modules = modules;
+    state.signatures = signatures;
+    state.contentHashes = contentHashes;
+    state.allocator = allocator;
+    state.metrics = metrics;
+    state.cacheFingerprint = cacheContext?.fingerprint;
+    state.cacheLoadedFingerprint = cacheContext?.fingerprint;
+    state.cacheContext = cacheContext;
+    if (cacheContext?.enabled) {
+      await persistProjectScanCache(canonicalRoot, state, cacheContext).catch((error: unknown) => {
+        console.warn(`CSSX: development cache write failed: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
+    state.packageModules = await loadPackageStyleModules(canonicalRoot, options.packageStyles);
+    return getCachedProjectScanSourceModules(canonicalRoot, options)!;
   })();
   projectScanInFlight.set(key, scan);
   try {
@@ -210,7 +291,17 @@ export function getProjectScanClassNameAllocator(
   root: string,
   options: CssxPluginOptions,
 ): import('@cssxio/compiler').ClassNameAllocator {
-  return getOrCreateProjectScanState(root, options).allocator;
+  const state = getOrCreateProjectScanState(root, options);
+  state.allocatorRequested = true;
+  return state.allocator;
+}
+
+/** Returns the work counters from the most recent completed project scan. */
+export function getProjectScanCacheMetrics(
+  root: string,
+  options: CssxPluginOptions,
+): Readonly<ProjectScanMetrics> | undefined {
+  return projectScanCache.get(projectScanKey(root, options))?.metrics;
 }
 
 /** Updates one cached source record from the transform already run by a bundler. */
@@ -235,9 +326,11 @@ export async function updateProjectScanModule(
   }
   const canonicalFileName = canonicalPathSync(fileName);
   let signature: string;
+  let source: string;
   try {
     const info = await stat(canonicalFileName, { bigint: true });
-    if (sourceText !== undefined && (await readFile(canonicalFileName, 'utf8')) !== sourceText) {
+    source = await readFile(canonicalFileName, 'utf8');
+    if (sourceText !== undefined && source !== sourceText) {
       return false;
     }
     signature = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
@@ -245,7 +338,9 @@ export async function updateProjectScanModule(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       const state = projectScanCache.get(key);
       state?.signatures.delete(canonicalFileName);
-      return state?.modules.delete(canonicalFileName) ?? false;
+      state?.contentHashes.delete(canonicalFileName);
+      const removed = state?.modules.delete(canonicalFileName) ?? false;
+      return removed;
     }
     throw error;
   }
@@ -255,13 +350,16 @@ export async function updateProjectScanModule(
       id: canonicalFileName,
       candidates: transformed.candidates,
       composites: transformed.composites,
+      compositionCandidates: transformed.compositionCandidates,
       atomicClasses: transformed.atomicClasses,
       origins: transformed.origins,
+      ...(transformed.precompiledCss !== undefined ? { precompiledCss: transformed.precompiledCss } : {}),
     });
   } else {
     state.modules.delete(canonicalFileName);
   }
   state.signatures.set(canonicalFileName, signature);
+  state.contentHashes.set(canonicalFileName, sourceSignature(source));
   return previous || transformed !== null;
 }
 
@@ -271,7 +369,11 @@ export function getCachedProjectScanSourceModules(
   options: CssxPluginOptions,
 ): readonly CssxSourceModule[] | undefined {
   const state = projectScanCache.get(projectScanKey(root, options));
-  return state ? [...state.modules.values()].sort((left, right) => left.id.localeCompare(right.id)) : undefined;
+  return state
+    ? [...state.modules.values(), ...(state.packageModules ?? [])].sort((left, right) =>
+        left.id.localeCompare(right.id),
+      )
+    : undefined;
 }
 
 /** Marks a project metadata snapshot as owned by an active development coordinator. */
@@ -293,7 +395,8 @@ function projectScanKey(root: string, options: CssxPluginOptions): string {
   delete transformOptions.coordination;
   delete transformOptions.manifestPath;
   delete transformOptions.classNameAllocator;
-  return `${canonicalPathSync(root)}\u0000${JSON.stringify(transformOptions)}`;
+  const allocatorMode = options.classNameAllocator ? 'custom-allocator' : 'built-in-allocator';
+  return `${canonicalPathSync(root)}\u0000${allocatorMode}\u0000${JSON.stringify(transformOptions)}`;
 }
 
 /** Creates or returns the cached project state for one transform configuration. */
@@ -301,10 +404,14 @@ function getOrCreateProjectScanState(root: string, options: CssxPluginOptions) {
   const key = projectScanKey(root, options);
   let state = projectScanCache.get(key);
   if (!state) {
+    const allocator = options.classNameAllocator ?? createClassNameAllocator(effectiveClassNameOptions(options));
     state = {
-      allocator: options.classNameAllocator ?? createClassNameAllocator(effectiveClassNameOptions(options)),
+      allocator,
       modules: new Map<string, CssxSourceModule>(),
       signatures: new Map<string, string>(),
+      contentHashes: new Map<string, string>(),
+      allocatorRequested: false,
+      metrics: { files: 0, cacheHits: 0, transformedFiles: 0 },
     };
     projectScanCache.set(key, state);
     pruneInactiveProjectScans(key);
@@ -327,15 +434,55 @@ function pruneInactiveProjectScans(preserveKey: string): void {
   }
 }
 
+/** Work counts recorded for the latest completed project scan. */
+export interface ProjectScanMetrics {
+  readonly files: number;
+  readonly cacheHits: number;
+  readonly transformedFiles: number;
+}
+
+/** In-memory records, signatures, allocator, and persistent cache state for one project. */
+interface ProjectScanState {
+  allocator: import('@cssxio/compiler').ClassNameAllocator;
+  modules: Map<string, CssxSourceModule>;
+  packageModules?: readonly CssxSourceModule[];
+  signatures: Map<string, string>;
+  contentHashes: Map<string, string>;
+  allocatorRequested: boolean;
+  metrics: ProjectScanMetrics;
+  cacheFingerprint?: string;
+  cacheLoadedFingerprint?: string;
+  cacheContext?: ProjectScanCacheContext;
+}
+
 /** Metadata and file signatures retained for each in-memory project scan. */
-const projectScanCache = new Map<
-  string,
-  {
-    readonly allocator: import('@cssxio/compiler').ClassNameAllocator;
-    readonly modules: Map<string, CssxSourceModule>;
-    readonly signatures: Map<string, string>;
+const projectScanCache = new Map<string, ProjectScanState>();
+
+/** Persists only CSSX source metadata and its built-in allocator snapshot. */
+async function persistProjectScanCache(
+  root: string,
+  state: ProjectScanState,
+  context: ProjectScanCacheContext,
+): Promise<void> {
+  const entries = new Map<string, ProjectScanCacheEntry>();
+  for (const [fileName, sourceHash] of state.contentHashes) {
+    const module = state.modules.get(fileName);
+    if (module) {
+      const metadata: Omit<CssxSourceModule, 'id'> = {
+        candidates: module.candidates,
+        ...(module.composites !== undefined ? { composites: module.composites } : {}),
+        ...(module.compositionCandidates !== undefined ? { compositionCandidates: module.compositionCandidates } : {}),
+        ...(module.atomicClasses !== undefined ? { atomicClasses: module.atomicClasses } : {}),
+        ...(module.origins !== undefined ? { origins: module.origins } : {}),
+        ...(module.precompiledCss !== undefined ? { precompiledCss: module.precompiledCss } : {}),
+      };
+      entries.set(fileName, { sourceHash, module: metadata });
+    } else {
+      entries.set(fileName, { sourceHash, module: null });
+    }
   }
->();
+  await writeProjectScanCache(context, root, state.allocator, entries);
+}
 
 /** In-flight scan by project and transform options to avoid duplicate work. */
 const projectScanInFlight = new Map<string, Promise<readonly CssxSourceModule[]>>();
@@ -521,7 +668,11 @@ export async function watchProjectCssxSourceModules(
     fullScanPending = false;
     changedDuringScan = false;
     try {
-      if (fullScan) {
+      const themeChanged = Boolean(
+        options.themeFile &&
+        paths.some((path) => canonicalPathSync(path) === canonicalPathSync(resolve(projectRoot, options.themeFile!))),
+      );
+      if (fullScan || themeChanged) {
         const modules = await scanProjectCssxSourceModules(projectRoot, options);
         if (stopped) {
           projectScanCache.delete(key);
@@ -534,18 +685,15 @@ export async function watchProjectCssxSourceModules(
       } else {
         let updated = changedWhileScanPending;
         for (const changedPath of paths) {
-          if (
-            options.themeFile &&
-            canonicalPathSync(changedPath) === canonicalPathSync(resolve(projectRoot, options.themeFile))
-          ) {
-            updated = true;
-          } else {
-            updated = (await updateProjectScanSourceFile(projectRoot, changedPath, options)) || updated;
-          }
+          updated = (await updateProjectScanSourceFile(projectRoot, changedPath, options)) || updated;
         }
         if (updated && !stopped) {
           const modules = getCachedProjectScanSourceModules(projectRoot, options)!;
           await onUpdate(modules);
+          const state = projectScanCache.get(key);
+          if (!stopped && state?.cacheContext?.enabled) {
+            await persistProjectScanCache(projectRoot, state, state.cacheContext);
+          }
         }
       }
     } catch (error) {
@@ -613,10 +761,12 @@ async function updateProjectScanSourceFile(
       return priorSignature !== signature;
     }
     const source = await readFile(absoluteFileName, 'utf8');
+    const contentHash = sourceSignature(source);
     const isMdx = /\.(?:md|mdx)$/i.test(absoluteFileName);
     if (isMdx && !source.includes(options.importSource ?? '@cssxio/cssx')) {
       state.modules.delete(absoluteFileName);
       state.signatures.set(absoluteFileName, signature);
+      state.contentHashes.set(absoluteFileName, contentHash);
       return previous;
     }
     const code = isMdx ? await compileNextMdx(source, root, options.mdx) : source;
@@ -640,6 +790,7 @@ async function updateProjectScanSourceFile(
           state.modules.delete(absoluteFileName);
         }
         state.signatures.set(absoluteFileName, signature);
+        state.contentHashes.set(absoluteFileName, contentHash);
         return previous || nativeScan.module !== undefined;
       }
     }
@@ -647,6 +798,8 @@ async function updateProjectScanSourceFile(
     delete transformOptions.coordination;
     delete transformOptions.manifestPath;
     delete transformOptions.classNameAllocator;
+    delete transformOptions.persistentCache;
+    delete transformOptions.cacheDirectory;
     const transformed = await transformCssxModule(
       code,
       isMdx ? `${absoluteFileName}.tsx` : absoluteFileName,
@@ -664,17 +817,21 @@ async function updateProjectScanSourceFile(
         id: absoluteFileName,
         candidates: transformed.candidates,
         composites: transformed.composites,
+        compositionCandidates: transformed.compositionCandidates,
         atomicClasses: transformed.atomicClasses,
         origins: transformed.origins,
+        ...(transformed.precompiledCss !== undefined ? { precompiledCss: transformed.precompiledCss } : {}),
       });
     } else {
       state.modules.delete(absoluteFileName);
     }
     state.signatures.set(absoluteFileName, signature);
+    state.contentHashes.set(absoluteFileName, contentHash);
     return previous || transformed !== null;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       state.signatures.delete(absoluteFileName);
+      state.contentHashes.delete(absoluteFileName);
       state.modules.delete(absoluteFileName);
       return previous || wasPreviouslyPresent;
     }

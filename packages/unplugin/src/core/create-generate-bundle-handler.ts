@@ -4,6 +4,7 @@ import type { ModuleCssxData } from '../transforms/module-cssx-data';
 import { dataFromMetadata } from './data-from-metadata';
 import { moduleId, resolveCssFileName } from './options';
 import { developmentPluginOptions, isDevelopmentMode, type CssxPluginOptions } from './options';
+import { includePackageStyleModulesIfConfigured } from './package-style-integration';
 
 /** Rollup-compatible context used to read metadata and emit final assets. */
 export interface RollupLikeContext {
@@ -53,6 +54,8 @@ export interface GenerateBundleHandlerOptions {
   readonly rollupDataById: Map<string, ModuleCssxData>;
   /** Loads the active theme source. */
   readonly getTheme: () => Promise<string | undefined>;
+  /** Returns the active project root used for configured package styles. */
+  readonly getProjectRoot?: () => string;
 }
 
 /**
@@ -67,6 +70,9 @@ export function createGenerateBundleHandler(configuration: GenerateBundleHandler
     const outputOptions = isDevelopmentMode(options, { watchMode: this.meta?.watchMode })
       ? developmentPluginOptions(options)
       : options;
+    if (framework === 'vite' && outputOptions.cssExtraction === 'chunks') {
+      return;
+    }
     const liveIds = new Set(
       Object.values(bundle)
         .flatMap((output) => (output.type === 'chunk' ? Object.keys(output.modules ?? {}) : []))
@@ -79,10 +85,10 @@ export function createGenerateBundleHandler(configuration: GenerateBundleHandler
         }
       }
     }
-    const data: readonly CssxSourceModule[] =
+    const sourceData: readonly CssxSourceModule[] =
       outputOptions.coordination === 'manifest'
         ? await import('../transforms/project-scan').then(({ scanProjectCssxSourceModules }) =>
-            scanProjectCssxSourceModules(process.cwd(), outputOptions),
+            scanProjectCssxSourceModules(configuration.getProjectRoot?.() ?? process.cwd(), outputOptions),
           )
         : framework === 'vite'
           ? [...rollupDataById.values()]
@@ -90,6 +96,11 @@ export function createGenerateBundleHandler(configuration: GenerateBundleHandler
               const metadata = dataFromMetadata(this.getModuleInfo(id)?.meta);
               return Object.keys(metadata.candidates).length > 0 ? metadata : (rollupDataById.get(id) ?? metadata);
             });
+    const data = await includePackageStyleModulesIfConfigured(
+      configuration.getProjectRoot?.() ?? process.cwd(),
+      outputOptions.packageStyles,
+      sourceData,
+    );
     const compiled = await compileCssxStylesheet(
       data,
       await getTheme(),
@@ -97,6 +108,7 @@ export function createGenerateBundleHandler(configuration: GenerateBundleHandler
       sourceMap,
       outputOptions.darkMode,
       outputOptions.preflight,
+      configuration.getProjectRoot?.() ?? process.cwd(),
     );
     if (!compiled.css) {
       return;

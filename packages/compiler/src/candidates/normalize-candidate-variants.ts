@@ -18,6 +18,8 @@ const COMMUTATIVE_VARIANTS = new Set([
   'odd',
   'open',
   'required',
+  'rtl',
+  'ltr',
   'target',
   'visited',
 ]);

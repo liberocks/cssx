@@ -15,7 +15,15 @@ export interface ModuleCssxData extends CssxSourceModule {
 
 /** Creates an empty CSSX module data record. */
 export function emptyModuleCssxData(): ModuleCssxData {
-  return { id: '', rules: [], candidates: {}, composites: {}, origins: {}, cssOnlySignature: '' };
+  return {
+    id: '',
+    rules: [],
+    candidates: {},
+    composites: {},
+    compositionCandidates: {},
+    origins: {},
+    cssOnlySignature: '',
+  };
 }
 
 /** Returns whether transformed module metadata contributes rules or runtime selectors. */

@@ -53,6 +53,8 @@ export interface TransformHandlerOptions {
   readonly cssFileName: string;
   /** Reads the current esbuild working directory. */
   readonly getEsbuildWorkingDirectory: () => string;
+  /** Returns the resolved project root used by file-scoped policy exceptions. */
+  readonly getPolicyRoot?: () => string;
   /** Notifies an active Vite server that its stylesheet changed. */
   readonly notifyViteStyles: () => void | Promise<void>;
   /** Gets the Rollup development stylesheet transport after watch mode is detected. */
@@ -80,6 +82,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
       esbuildDataById,
       cssFileName,
       getEsbuildWorkingDirectory,
+      getPolicyRoot,
       notifyViteStyles,
       getDevelopmentHmrConnection,
       notifyDevelopmentStyles,
@@ -132,6 +135,10 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
     const compilerOptions = { ...transformOptions };
     delete compilerOptions.coordination;
     delete compilerOptions.manifestPath;
+    const policyTransformOptions = {
+      ...(development ? { compileCss: false } : {}),
+      policyRoot: projectRoot ?? getPolicyRoot?.() ?? process.cwd(),
+    };
     const transformed =
       !development && options.coordination === 'manifest'
         ? await import('../native/with-class-name-manifest').then(({ withClassNameManifest }) =>
@@ -141,16 +148,11 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
                 id,
                 { ...compilerOptions, classNameAllocator: allocator },
                 sourceMapFromContext(this, id),
+                policyTransformOptions,
               ),
             ),
           )
-        : await transformCssxModule(
-            code,
-            id,
-            transformOptions,
-            sourceMapFromContext(this, id),
-            development ? { compileCss: false } : {},
-          );
+        : await transformCssxModule(code, id, transformOptions, sourceMapFromContext(this, id), policyTransformOptions);
     if (!development) {
       for (const diagnostic of transformed?.diagnostics ?? []) {
         this.warn?.({
@@ -160,11 +162,24 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
         });
       }
     }
+    for (const diagnostic of transformed?.policyReport?.diagnostics ?? []) {
+      if (diagnostic.severity !== 'warning') {
+        continue;
+      }
+      this.warn?.({
+        message: `CSSX policy ${diagnostic.ruleId}: ${diagnostic.message}`,
+        id,
+        ...(diagnostic.location?.line !== undefined
+          ? { loc: { line: diagnostic.location.line + 1, column: diagnostic.location.column ?? 0 } }
+          : {}),
+      });
+    }
     const data: ModuleCssxData = {
       id: moduleId(id),
       rules: transformed?.rules ?? [],
       candidates: transformed?.candidates ?? {},
       composites: transformed?.composites ?? {},
+      compositionCandidates: transformed?.compositionCandidates ?? {},
       atomicClasses: transformed?.atomicClasses ?? [],
       origins: transformed?.origins ?? {},
       cssOnlySignature: transformed?.cssOnlySignature ?? '',
@@ -223,6 +238,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
                 JSON.stringify({
                   candidates: transformed.candidates,
                   composites: transformed.composites,
+                  compositionCandidates: transformed.compositionCandidates,
                   atomicClasses: transformed.atomicClasses,
                 }),
               ),

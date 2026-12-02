@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { moduleId } from '../core/options';
 import type { CssxPluginOptions } from '../core/options';
 import { developmentPluginOptions } from '../core/options';
+import { includePackageStyleModulesIfConfigured } from '../core/package-style-integration';
 import { sourceSignature } from '../core/source-signature';
 import { compileCssxStylesheet, cssWithSourceMapComment } from '../native/stylesheet';
 import type { ModuleCssxData } from '../transforms/module-cssx-data';
@@ -24,6 +25,8 @@ const MAX_PENDING_ROLLUP_UPDATES = 256;
 export interface RollupDevelopmentNotifierOptions {
   /** CSS asset filename used for the source map comment. */
   readonly cssFileName: string;
+  /** Project root used to resolve published package style artifacts. */
+  readonly root?: string;
   /** Reads the active theme source. */
   readonly getTheme: () => Promise<string | undefined>;
   /** Returns the active stylesheet transport after startup. */
@@ -60,13 +63,19 @@ export function createRollupDevelopmentNotifier(configuration: RollupDevelopment
               return;
             }
             const options = developmentPluginOptions(configuration.options);
-            const stylesheet = await compileCssxStylesheet(
+            const sourceData = await includePackageStyleModulesIfConfigured(
+              configuration.root ?? process.cwd(),
+              options.packageStyles,
               [...configuration.dataById.values()],
+            );
+            const stylesheet = await compileCssxStylesheet(
+              sourceData,
               await configuration.getTheme(),
               options.layer,
               configuration.sourceMap,
               options.darkMode,
               options.preflight,
+              configuration.root ?? process.cwd(),
             );
             const css = cssWithSourceMapComment(stylesheet, configuration.cssFileName);
             if (css !== publishedStylesheet) {

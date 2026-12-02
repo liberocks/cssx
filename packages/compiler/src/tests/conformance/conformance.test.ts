@@ -79,6 +79,7 @@ const CANDIDATES = [
   'border-x-2',
   'border-red-500',
   'outline-dashed',
+  'ring-1',
   'ring-2',
   'ring-offset-blue-500',
   'shadow-md',
@@ -127,6 +128,9 @@ const CANDIDATES = [
   '[mask-type:luminance]',
   'sm:hover:bg-red-500',
   'group-focus:text-white',
+  'peer-checked:text-blue-500',
+  'aria-expanded:bg-blue-500',
+  'data-[state=open]:underline',
   'state-[open]:shadow-xl',
   'has-checked:ring-2',
   'not-supports-[display:grid]:flex',
@@ -162,6 +166,8 @@ const INVALID_CANDIDATES = [
   ['scrolling', 'snap-forever'],
   ['SVG', 'stroke-width-2'],
   ['arbitrary property', '[mask-type:luminance;display:block]'],
+  ['malformed variant separator', 'sm::hover:p-4'],
+  ['unsupported variant utility', 'focus:unknown-utility'],
 ] as const;
 
 describe('CSSX compiler/conformance matrix', () => {

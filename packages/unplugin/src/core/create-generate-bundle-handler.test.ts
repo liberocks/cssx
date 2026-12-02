@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -44,6 +44,37 @@ it('uses live metadata, prunes stale module data, and emits the compiled stylesh
   expect(records[0]?.fileName).toBe('cssx.css');
   expect(records[0]?.source).toMatch(/\.padding\{padding:calc\(0\.25rem \* 4\);?\}/);
   expect(rollupDataById.has(staleData.id)).toBe(false);
+});
+
+it('leaves Vite chunk stylesheet emission to the CSS module graph', async () => {
+  const sourceData: ModuleCssxData = {
+    id: '/project/app.ts',
+    rules: [],
+    candidates: { 'p-4': 'padding' },
+    composites: {},
+    origins: {},
+    cssOnlySignature: '',
+  };
+  const emitted: string[] = [];
+  const handler = createGenerateBundleHandler({
+    framework: 'vite',
+    options: { cssExtraction: 'chunks', preflight: false },
+    cssFileName: 'cssx.css',
+    sourceMap: false,
+    rollupDataById: new Map([[sourceData.id, sourceData]]),
+    getTheme: async () => undefined,
+  });
+
+  await handler.call(
+    {
+      getModuleInfo: () => null,
+      emitFile: (asset) => emitted.push(asset.fileName),
+    },
+    {},
+    { 'app.js': { type: 'chunk', modules: { '/project/app.ts': {} } } },
+  );
+
+  expect(emitted).toEqual([]);
 });
 
 it('does not emit an empty stylesheet and rejects output filename collisions', async () => {
@@ -110,6 +141,63 @@ it('scans sources through the persisted manifest for Rollup output', async () =>
     expect(records[0]?.source).toMatch(/\.s0x\{padding:calc\(0\.25rem \* 4\);?\}/);
   } finally {
     process.chdir(previousCwd);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('includes explicitly selected package styles in the normal Rollup bundle output', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-rollup-package-styles-'));
+  const packageRoot = join(root, 'node_modules', '@fixture', 'ui');
+  const records: Array<{ readonly fileName: string; readonly source: string }> = [];
+  try {
+    await mkdir(packageRoot, { recursive: true });
+    await writeFile(
+      join(packageRoot, 'package.json'),
+      JSON.stringify({ name: '@fixture/ui', version: '1.0.0', cssx: { manifest: 'cssx.styles.json' } }),
+    );
+    await writeFile(join(packageRoot, 'styles.css'), '.ui-button{color:red;}');
+    await writeFile(
+      join(packageRoot, 'cssx.styles.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        package: { name: '@fixture/ui', version: '1.0.0' },
+        namespace: 'ui-',
+        tokens: {},
+        styleDependencies: [],
+        classes: { 'ui-button': 'a'.repeat(64) },
+        recipes: { button: ['ui-button'] },
+        styles: ['styles.css'],
+      }),
+    );
+    const appData: ModuleCssxData = {
+      id: join(root, 'src/app.tsx'),
+      rules: [],
+      candidates: { 'p-4': 'padding' },
+      composites: {},
+      origins: {},
+      cssOnlySignature: '',
+    };
+    const handler = createGenerateBundleHandler({
+      framework: 'rollup',
+      options: { packageStyles: ['@fixture/ui'], preflight: false },
+      cssFileName: 'cssx.css',
+      sourceMap: false,
+      rollupDataById: new Map([[appData.id, appData]]),
+      getTheme: async () => undefined,
+      getProjectRoot: () => root,
+    });
+    const context: RollupLikeContext = {
+      getModuleInfo: () => ({ meta: { [RULES_METADATA_KEY]: appData } }),
+      emitFile(asset) {
+        records.push(asset);
+      },
+    };
+
+    await handler.call(context, {}, { 'app.js': { type: 'chunk', modules: { [appData.id]: {} } } });
+
+    expect(records[0]?.source).toContain('.ui-button{color:red;}');
+    expect(records[0]?.source).toContain('padding:');
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });

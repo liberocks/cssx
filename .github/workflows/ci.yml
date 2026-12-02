@@ -317,6 +317,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir examples/astro install --frozen-lockfile
       - run: pnpm test:release
+      - run: pnpm --dir tests exec playwright install --with-deps chromium
+      - run: pnpm --dir tests test:conformance
+      - run: pnpm --dir examples/vite install --frozen-lockfile
+      - run: node tests/scripts/run-framework-test.mjs hybrid production
       - run: pnpm benchmark:dev-hmr
       - run: rustup toolchain install 1.99.1 --profile minimal
       - run: cargo +1.99.1 build --locked --manifest-path packages/compiler/native/Cargo.toml --release --jobs 2 -p cssx-compiler-node
@@ -324,3 +328,13 @@ jobs:
           mkdir -p packages/compiler-native/native
           cp packages/compiler/native/target/release/libcssx_compiler_node.so packages/compiler-native/native/cssx_compiler_node.linux-x64.node
       - run: pnpm benchmark
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cssx-benchmark-results-${{ github.sha }}
+          path: |
+            docs/roadmap/benchmark-results-*.json
+            docs/roadmap/benchmark-parity.json
+            docs/roadmap/benchmark-artifacts/
+          if-no-files-found: ignore
+          retention-days: 30

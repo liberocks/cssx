@@ -1,0 +1,45 @@
+<p>The <code>cssx</code> command provides read-only validation and inspection for local agents and CI. The commands run without prompts and never evaluate JavaScript configuration.</p>
+
+<h2 id="install-and-run">Install and run</h2>
+<p>Install <code>@cssxio/formatter</code> as a development dependency. The package provides <code>cssx</code>, <code>cssx-format</code>, and <code>cssx-migrate</code>.</p>
+<pre><code>pnpm add -D @cssxio/formatter
+pnpm exec cssx validate --json
+pnpm exec cssx explain 'hover:bg-primary/90' --json
+pnpm exec cssx tokens --json --theme src/theme.css
+pnpm exec cssx inspect src/components/Button.tsx --json --theme src/theme.css
+pnpm exec cssx analyze --json src</code></pre>
+<p><code>validate</code> and <code>analyze</code> scan the project source tree when no path is supplied. You may pass files, directories, or glob patterns. <code>inspect</code> requires one source file. All commands are read-only.</p>
+
+<h2 id="project-inputs">Project inputs</h2>
+<p>The CLI follows named aliases and namespace imports of <code>sx()</code> from <code>@cssxio/cssx</code>, including nested literal arrays and conditional branches. Locally shadowed functions are ignored. Ordinary JSX <code>className</code> values, runtime values, interpolated templates, other helper functions, and dynamic CSS are outside the scan. Use <code>--import-source &lt;specifier&gt;</code> when the project uses another runtime import path.</p>
+<p>The built-in theme and an empty policy are used by default. Pass <code>--theme path/to/theme.css</code> to use one standalone CSSX theme file. Pass <code>--policy path/to/policy.json</code> to use the CSSX-018 policy format. The CLI reads source files and these explicit inputs; it does not load or execute Vite, Next.js, or other bundler configuration.</p>
+
+<h2 id="json-contract">JSON contract</h2>
+<p>Add <code>--json</code> to write one JSON value to stdout. No progress or diagnostic text is mixed into JSON stdout. Each command report has <code>schemaVersion: 1</code> and its shape is defined in the published <code>schemas/cli-report-v1.schema.json</code>. The report includes stable diagnostic codes, severity, messages, candidate names, zero-based source ranges, and suggestions when the shared policy supplies a replacement. Diagnostic order is file, source position, code, then candidate; file and token lists also have deterministic ordering.</p>
+<table>
+  <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>0</code></td><td>No blocking finding. Policy warnings do not fail the command.</td></tr>
+    <tr><td><code>1</code></td><td>A source parse error, unsupported utility, or policy error was reported.</td></tr>
+    <tr><td><code>2</code></td><td>Command usage, path access, theme parsing, or policy configuration failed.</td></tr>
+  </tbody>
+</table>
+<p>An unsupported utility is reported as a warning because CSSX passes its runtime class through without generating CSS. It still returns exit code <code>1</code> so a CI job or agent can choose to block on it. Policy severity is controlled by the shared policy configuration.</p>
+
+<h2 id="command-guarantees">Command guarantees and limits</h2>
+<ul>
+  <li><code>validate</code> checks static <code>sx()</code> candidates against the selected compiler theme, then evaluates policy with the same compiler-owned evaluator used by builds and IntelliSense.</li>
+  <li><code>explain</code> returns compiler-resolved declarations and shared resources for one candidate. It does not predict the final browser cascade.</li>
+  <li><code>tokens</code> returns sorted token names and values from the selected theme. With no theme path it lists built-in theme tokens.</li>
+  <li><code>inspect</code> returns candidates, source ranges, validity, and declarations for one source file.</li>
+  <li><code>analyze</code> counts repeated static candidates and unsupported candidates. It is a frequency heuristic and does not estimate transfer size or runtime savings.</li>
+</ul>
+<p>These commands do not edit source, generate CSS, or create a repair patch. Agents should review the file, range, and diagnostic code, make a separately reviewed source edit, then rerun <code>cssx validate --json</code> to confirm the correction.</p>
+
+<h2 id="existing-tools">Existing tools</h2>
+<p>The existing formatter and migration workflows remain available through <code>cssx</code> subcommands and their original executable names.</p>
+<pre><code>pnpm exec cssx format src --check
+pnpm exec cssx format src --write
+pnpm exec cssx migrate --from tailwind --dry-run src/components
+pnpm exec cssx migrate --from tailwind --write src/components/Button.tsx</code></pre>
+<p><code>cssx format</code> defaults to a non-writing check. The migrator defaults to a dry-run. Only explicit <code>--write</code> options change source files.</p>

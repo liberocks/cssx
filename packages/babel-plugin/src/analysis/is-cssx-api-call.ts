@@ -19,7 +19,7 @@ export function isCssxApiCall(
   path: NodePath<import('@babel/types').CallExpression>,
   t: typeof babelTypes,
   importSource: string,
-  api: 'create' | 'props' | 'sx',
+  api: 'create' | 'props' | 'sx' | 'variants',
 ): boolean {
   const callee = path.node.callee;
   if (t.isIdentifier(callee)) {

@@ -45,6 +45,80 @@ it('fails clearly when the persisted naming settings change', async () => {
   }
 });
 
+it('upgrades a valid version 1 manifest without changing saved class assignments', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-class-manifest-migration-'));
+  const path = join(root, 'classes.json');
+  try {
+    await writeFile(
+      path,
+      `${JSON.stringify({
+        version: 1,
+        options: {},
+        serialCounter: 1,
+        assignments: [['legacy-style', 's0x']],
+        reserved: [],
+      })}\n`,
+      'utf8',
+    );
+
+    const result = await withClassNameManifest(path, {}, async (allocator) =>
+      allocator.allocate(['legacy-style', 'new-style']),
+    );
+    const snapshot = JSON.parse(await readFile(path, 'utf8')) as {
+      version: number;
+      compilerAbi: string;
+      assignments: readonly (readonly string[])[];
+    };
+
+    expect(result.get('legacy-style')).toBe('s0x');
+    expect(snapshot).toMatchObject({ version: 2, compilerAbi: 'cssx-utility-compiler-v3' });
+    expect(snapshot.assignments).toContainEqual(['legacy-style', 's0x']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('rejects a manifest from a different compiler ABI before running a transform', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-class-manifest-abi-'));
+  const path = join(root, 'classes.json');
+  const transform = vi.fn();
+  try {
+    await writeFile(
+      path,
+      `${JSON.stringify({
+        version: 2,
+        compilerAbi: 'cssx-utility-compiler-v2',
+        options: {},
+        serialCounter: 0,
+        assignments: [],
+        reserved: [],
+      })}\n`,
+      'utf8',
+    );
+
+    await expect(withClassNameManifest(path, {}, transform)).rejects.toThrow('incompatible compiler ABI');
+    expect(transform).not.toHaveBeenCalled();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('rejects malformed manifest structure with a CSSX diagnostic', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-class-manifest-shape-'));
+  const path = join(root, 'classes.json');
+  try {
+    await writeFile(
+      path,
+      JSON.stringify({ version: 1, options: {}, serialCounter: 0, assignments: null, reserved: [] }),
+    );
+    await expect(withClassNameManifest(path, {}, async () => undefined)).rejects.toThrow(
+      'unsupported or invalid format',
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('fails clearly for corrupt manifest data', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cssx-class-manifest-corrupt-'));
   const path = join(root, 'classes.json');

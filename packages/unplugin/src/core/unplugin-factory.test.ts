@@ -86,3 +86,55 @@ it('rejects custom allocator conflicts before creating build hooks', () => {
     } as never),
   ).toThrow('classNameAllocator owns naming');
 });
+
+it('installs Vite chunk CSS hooks and rejects unsupported adapters or CSS splitting settings', () => {
+  const plugin = unpluginFactory({ cssExtraction: 'chunks' }, {
+    framework: 'vite',
+    versions: {},
+  } as never) as unknown as {
+    readonly vite: {
+      readonly configResolved: (config: unknown) => void;
+      readonly resolveId: unknown;
+      readonly load: unknown;
+    };
+  };
+  expect(plugin.vite.resolveId).toBeTypeOf('function');
+  expect(plugin.vite.load).toBeTypeOf('function');
+  expect(() =>
+    plugin.vite.configResolved({ command: 'build', root: '/project', build: { cssCodeSplit: false } }),
+  ).toThrow('requires Vite build.cssCodeSplit to be enabled');
+  expect(() => unpluginFactory({ cssExtraction: 'chunks' }, { framework: 'rollup', versions: {} } as never)).toThrow(
+    'supported by the Vite adapter only',
+  );
+});
+
+it('rejects a collision with the generated Vite chunk manifest', async () => {
+  const plugin = unpluginFactory({ cssExtraction: 'chunks' }, {
+    framework: 'vite',
+    versions: {},
+  } as never) as unknown as {
+    readonly vite: {
+      readonly generateBundle: {
+        readonly handler: (
+          this: {
+            readonly emitFile: (asset: {
+              readonly type: 'asset';
+              readonly fileName: string;
+              readonly source: string;
+            }) => unknown;
+          },
+          outputOptions: unknown,
+          bundle: Readonly<Record<string, unknown>>,
+        ) => Promise<void>;
+      };
+    };
+  };
+
+  await expect(
+    plugin.vite.generateBundle.handler.call(
+      { emitFile: () => undefined },
+      {},
+      { 'cssx-chunks.json': { type: 'asset' } },
+    ),
+  ).rejects.toThrow('CSSX Vite chunk manifest asset collision');
+});

@@ -1,0 +1,43 @@
+name: Feature request
+description: Propose a user problem and a reviewable change to CSSX.
+title: '[Feature]: '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. Focus on the user problem; the implementation can be discussed after the scope is clear.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Who is blocked, and what are they trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe observable behavior or a concrete acceptance example.
+    validations:
+      required: true
+  - type: textarea
+    id: current_workaround
+    attributes:
+      label: Current workaround
+      description: Include the relevant package, framework, or documentation link.
+    validations:
+      required: false
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested approach
+      description: Optional. Include an API sketch only if it helps explain the outcome.
+    validations:
+      required: false
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and migration considerations
+      description: Consider supported frameworks, emitted CSS or manifests, package versions, and upgrade steps.
+    validations:
+      required: false

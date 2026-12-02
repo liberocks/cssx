@@ -1,6 +1,7 @@
 import type { CssxPluginOptions } from '../core/options';
 import type { IncomingSourceMap } from '../source-map/source-map-from-context';
 import { createClassNameAllocator } from './class-name-allocator';
+import { containsCssxVariantsCall } from './contains-cssx-variants-call';
 import { loadNativeAnalyzer } from './load-native-analyzer';
 import { transformNativeStaticCreateModule } from './native-static-create';
 import type { TransformExecutionOptions, TransformResult } from './transform-cssx-module';
@@ -22,6 +23,7 @@ export async function tryTransformNativeStaticCreateModule(
     options.stableClassNames === true ||
     inputSourceMap !== undefined ||
     transformOptions.compileCss === false ||
+    containsCssxVariantsCall(code, options.importSource ?? '@cssxio/cssx') ||
     !code.includes(options.importSource ?? '@cssxio/cssx')
   ) {
     return null;

@@ -1,0 +1,39 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : '/' + lang + '/docs';
+const example = docExamples['getting-started/troubleshooting'][0]!;
+---
+
+<p>Start with the exact generated input, build mode, and package versions. CSSX is a build-time compiler for explicit static calls, so a class appearing in the DOM does not by itself prove CSSX generated its rule.</p>
+
+<h2 id="check-in-this-order">Check in this order</h2>
+<ol>
+  <li>Confirm the app imports the CSSX runtime from the expected package and the active bundler configuration registers the matching CSSX adapter.</li>
+  <li>Confirm every CSSX-owned utility appears as a complete string in an imported <code>sx()</code>, <code>create()</code>, or <code>variants()</code> call. Caller-owned classes pass through but do not create CSS.</li>
+  <li>Read the build output and browser network panel. Verify that the generated CSS file is emitted and linked by the HTML or loaded by its JavaScript chunk.</li>
+  <li>Record the Node, package-manager, framework, adapter, and CSSX package versions. Reproduce once from the lockfile before changing cache or compiler settings.</li>
+</ol>
+
+<h2 id="common-symptoms">Common symptoms</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Likely cause and next check</th></tr></thead>
+  <tbody>
+    <tr><td>Class is in the DOM, but no generated rule exists</td><td>The class may be an external pass-through string, or the utility may be assembled dynamically. Put each CSSX utility in a complete static branch. Run the read-only validator below and review the compiler diagnostic.</td></tr>
+    <tr><td>Build rejects an unknown utility</td><td>Check spelling and the supported family reference. For a project-owned rule, define a static CSSX <code>@utility</code> in the configured theme file. CSSX does not execute Tailwind plugins or infer their output.</td></tr>
+    <tr><td>SSR or SSG HTML flashes without route styles</td><td>For Vite chunk extraction, use the manifest from the same build, collect transformed module IDs for that route, and emit stylesheet links before the HTML. Deploy HTML, manifest, and hashed assets together. See the <a href={docsPath + '/getting-started/vite-chunk-css'}>CSR/SSR/SSG deployment guide</a>.</td></tr>
+    <tr><td>A later class string does not override an earlier one</td><td>HTML class-token order does not set CSS precedence. Use <code>props()</code> with compiled CSSX styles when input-order composition is intended. External string classes are not merged.</td></tr>
+    <tr><td>IntelliSense shows a different theme or no project utility</td><td>Check the workspace root, <code>themeFile</code>, import source, and configured extension manifest paths. Reload the editor window after changing workspace settings.</td></tr>
+    <tr><td>Native analyzer is unavailable on this machine</td><td>The analyzer package is optional and platform-specific. Confirm the documented platform matrix; CSSX falls back to the JavaScript compiler. Set <code>CSSX_DISABLE_NATIVE_COMPILER=1</code> to reproduce that path deliberately.</td></tr>
+    <tr><td>Next.js development stylesheet does not become ready</td><td>Read the reported startup phase, project root, and loopback port. Check whether another process owns the port, whether the development server can bind loopback, and whether the recovery watcher reports the original scan error.</td></tr>
+  </tbody>
+</table>
+<p>Run the built-in validator against the smallest affected source set:</p>
+<Code code={example.code} lang={example.lang} />
+<p>For utility scope and platform boundaries, read the <a href="https://github.com/liberocks/cssx/blob/main/COMPATIBILITY.md">compatibility contract</a>. For safe Tailwind conversion, use the <a href={docsPath + '/utilities/migration-assistant'}>migration assistant</a> in dry-run mode. For command flags and JSON diagnostics, see the <a href={docsPath + '/utilities/agent-cli'}>agent and CI CLI reference</a>.</p>
+
+<h2 id="report-a-reproducible-issue">Report a reproducible issue</h2>
+<p>Include the CSSX and adapter versions, Node and package-manager versions, operating system, framework and build mode, the smallest source/theme/config fixture, the exact command, the relevant compiler diagnostic, and whether the generated CSS file contains the expected selector. Include a browser console or network error when the file exists but the page does not load it. Remove secrets and private application data before sharing a reproduction.</p>

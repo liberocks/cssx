@@ -4,16 +4,25 @@ A small editor extension for static CSSX utility strings. It shows completion
 and hover help in `cssx.create`, `sx`, and common `class` and `className`
 attributes in supported source files.
 
-Completions are generated from the checked-in compiler utility corpus and
-default theme. The installed extension includes the generated catalog, so it
-does not need the compiler package, a language server, or network access.
+Built-in completions are generated from the checked-in compiler utility
+corpus. The extension also uses the CSSX compiler package to parse and resolve
+an explicitly configured project theme; neither path needs a language server
+or network access.
 
 Completions cover the compiler's spacing and scroll-spacing axes, inset and
 sizing utilities, grid and flex alignment, sibling spacing, text flow and line
 clamping, SVG, visual effects, animation, and responsive or state variants.
 
-To develop it locally, open this folder in VS Code and press `F5` to launch an
-Extension Development Host.
+Build the extension entry point before launching its Extension Development
+Host:
+
+```sh
+pnpm --dir packages/intellisense run vscode:prepublish
+```
+
+Then open `packages/intellisense` in VS Code and press `F5`. The build bundles
+the compiler into `dist/extension.js`, so the published VSIX works when the
+release workflow skips dependency installation.
 
 The extension suggests utilities automatically inside multiline
 `cssx.create(...)` values, `sx(...)` strings, and `class` or `className`
@@ -27,9 +36,45 @@ example `h.div.class(cssx.sx('hover:bg-blue-500'))`. Utility strings inside
 `.class('...')` values are not CSSX utility strings, so use `cssx.sx(...)` for
 utilities that should be compiled by CSSX.
 
-The extension shows a warning on `sx()` tokens absent from its built-in
-catalog. Custom theme utilities can still be valid; production compilation
-checks against the active theme and warns when a token has no CSSX recipe.
+## Project themes
+
+Set one theme source per workspace folder to enable the same custom tokens,
+static utilities, and custom variants accepted by the compiler. The
+`themeFile` setting points at a workspace-relative CSSX theme file and is
+reloaded when that file changes:
+
+```json
+{
+  "cssxIntelliSense.themeFile": "src/theme.css"
+}
+```
+
+For a small project, put the CSSX theme source directly in the setting instead:
+
+```json
+{
+  "cssxIntelliSense.theme": "@theme { --color-brand: #123456; }"
+}
+```
+
+These settings are scoped to each workspace folder, so roots in a multi-root
+workspace can define the same utility name differently. Use the same source
+or file configured as the bundler's CSSX `theme` or `themeFile`. The settings
+are mutually exclusive. The extension reads CSSX theme syntax directly and
+does not execute Vite, Next.js, or other JavaScript configuration. It does not
+follow CSS `@import`; the compiler rejects that syntax as well. The configured
+file itself may contain `@theme`, `@utility`, and `@custom-variant`.
+
+Unknown utilities inside explicit `sx()` calls use compiler validation and
+show a warning with a typo quick fix when a close candidate exists. Hover
+shows resolved declarations and matching theme token references. Ordinary
+external classes and raw class attributes are not treated as compiler-owned
+utility calls. The formatter keeps unrecognized project-specific utilities as
+sorting boundaries so it cannot reorder them across other classes.
+
+Set `cssxIntelliSense.importSource` when the project imports the CSSX runtime
+from a different package specifier. Additional function aliases remain
+available through `cssxIntelliSense.classFunctions`.
 
 Arbitrary values can contain literal spaces. For example, use
 `grid-cols-[13rem minmax(0,1fr)]` or `w-[calc(100vw - 2rem)]` directly; the
@@ -39,3 +84,7 @@ closing bracket or quote is complete.
 Regenerate and check the catalog from the repository root with
 `pnpm generate:intellisense-catalog` and
 `node scripts/generate-intellisense-catalog.mjs --check`.
+
+Run `pnpm benchmark:intellisense` for the synthetic 1,200-call editor latency
+fixture. The script writes a local JSON report under `docs/roadmap/`, which is
+ignored and kept on this computer.

@@ -9,7 +9,8 @@ import { resolveBorderWidthValue } from '../values/utility-resolvers';
  * @returns Ring width declarations, or null when another recipe applies.
  */
 export function compileRingWidthUtility(utility: string): UtilityDeclaration[] | null {
-  const width = utility === 'ring' ? '1px' : resolveBorderWidthValue(/^ring-(.+)$/.exec(utility)?.[1] ?? '');
+  const rawWidth = /^ring-(.+)$/.exec(utility)?.[1] ?? '';
+  const width = utility === 'ring' || rawWidth === '1' ? '1px' : resolveBorderWidthValue(rawWidth);
   if (!width) {
     return null;
   }

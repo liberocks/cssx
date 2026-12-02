@@ -16,6 +16,7 @@ export function mergeTransformResults(code: string, results: readonly TransformR
     rules: results.flatMap((result) => result.rules),
     candidates: Object.assign({}, ...results.map((result) => result.candidates)),
     composites: Object.assign({}, ...results.map((result) => result.composites)),
+    compositionCandidates: Object.assign({}, ...results.map((result) => result.compositionCandidates ?? {})),
     atomicClasses: [...new Set(results.flatMap((result) => result.atomicClasses))],
     origins: Object.assign({}, ...results.map((result) => result.origins)),
     cssOnlySignature: code,

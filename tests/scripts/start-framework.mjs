@@ -99,6 +99,10 @@ if (mode === 'development') {
     case 'effect-ui':
       serve(local('vite', ...host), example);
       break;
+    case 'effect-ui-ssr':
+      throw new Error('The Effect UI SSR deployment fixture is production-only.');
+    case 'hybrid':
+      throw new Error('The hybrid rendering fixture is production-only.');
     case 'remix':
       serve(local('react-router', 'dev', '--host', '127.0.0.1', '--port', String(definition.port)), example);
       break;
@@ -133,6 +137,17 @@ if (mode === 'development') {
       case 'effect-ui':
         await run(local('vite', 'build'), example);
         serve(local('vite', 'preview', ...host), example);
+        break;
+      case 'effect-ui-ssr':
+        await run(local('run', 'build:ssr'), example);
+        serve(local('run', 'serve:ssr'), example, {
+          CSSX_EFFECT_UI_SSR_PORT: String(definition.port),
+          CSSX_EFFECT_UI_STATIC_PORT: '4322',
+        });
+        break;
+      case 'hybrid':
+        await run(['run', 'build:hybrid'], resolve(root, 'examples/vite'));
+        serve(['run', 'serve:hybrid'], resolve(root, 'examples/vite'));
         break;
       case 'remix':
         await run(local('react-router', 'build'), example);

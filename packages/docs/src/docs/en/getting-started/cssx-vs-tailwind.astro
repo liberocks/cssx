@@ -1,0 +1,39 @@
+---
+import { Code } from 'astro:components';
+import { docExamples } from '../../examples.ts';
+
+interface Props { lang: 'en' | 'ja' }
+const { lang = 'en' } = Astro.props;
+const docsPath = lang === 'en' ? '/docs' : '/' + lang + '/docs';
+const examples = docExamples['getting-started/cssx-vs-tailwind'];
+---
+
+<p>CSSX and Tailwind CSS both turn static utility names into CSS during a build. Their build inputs and runtime contracts differ. This guide compares the public behaviors so a team can choose one deliberately or assign each tool a clear part of a hybrid app.</p>
+<p>The repository's conformance fixtures pin Tailwind CSS <code>4.3.3</code>. The upstream reference and update process are listed in <a href="https://github.com/liberocks/cssx/blob/main/UPSTREAM.md">UPSTREAM.md</a>; check that record before treating a pinned comparison as a claim about a newer release.</p>
+
+<h2 id="choose-how-styles-are-discovered">Choose how styles are discovered</h2>
+<p>Tailwind CSS v4 detects complete utility candidates in source files and provides CSS <code>@source</code> controls for registering or excluding paths. CSSX follows imported calls to its explicit APIs, including <code>sx()</code>, <code>create()</code>, and <code>variants()</code>, then compiles the static strings it can prove at build time. Both workflows need complete static utility names; a runtime concatenation does not describe a utility to either compiler. Tailwind documents its <a href="https://tailwindcss.com/docs/detecting-classes-in-source-files">source detection</a> behavior and CSSX documents the <a href={docsPath + '/utilities/syntax-and-values'}>static utility contract</a>.</p>
+<Code code={examples[0]!.code} lang={examples[0]!.lang} />
+<Code code={examples[1]!.code} lang={examples[1]!.lang} />
+<p>CSSX's <code>sx()</code> can join a selected static style with runtime conditions, but a runtime value is only joined as a class string; it does not make a new CSS rule. Caller-owned class names pass through. This lets an app keep host CSS while CSSX owns the generated rules for its explicit inputs.</p>
+
+<h2 id="compare-the-build-contracts">Compare the build contracts</h2>
+<table>
+  <thead><tr><th>Concern</th><th>Tailwind CSS</th><th>CSSX</th></tr></thead>
+  <tbody>
+    <tr><td>Source discovery</td><td>Finds complete utility candidates in configured or automatically detected source files. Use CSS <code>@source</code> when the scan boundary needs adjustment.</td><td>Follows imported explicit CSSX calls and their static strings. Ordinary <code>className</code> strings remain caller-owned.</td></tr>
+    <tr><td>Runtime selection</td><td>Map props to complete candidate strings so source detection can see every branch.</td><td>Select among statically declared <code>sx()</code> strings or typed <code>variants()</code> branches. No runtime scan creates CSS.</td></tr>
+    <tr><td>Theme and custom rules</td><td>Uses CSS theme variables, utilities, variants, and the documented plugin compatibility surface.</td><td>Uses CSSX <code>@theme</code>, static <code>@utility</code> and <code>@custom-variant</code> declarations, plus an explicitly registered data-only extension manifest.</td></tr>
+    <tr><td>Existing plugins and directives</td><td>Use Tailwind's own documented integration for the selected version.</td><td>Does not execute Tailwind plugins, load Tailwind configuration, process Tailwind <code>@apply</code>, or follow CSS <code>@import</code>. Keep those rules in the host stylesheet.</td></tr>
+    <tr><td>Conflicting classes</td><td>Generated stylesheet order determines the winning declaration; class-token order does not.</td><td><code>props()</code> resolves conflicts in input order between compiled CSSX styles. It does not merge arbitrary external strings or reproduce every <code>tailwind-merge</code> configuration.</td></tr>
+    <tr><td>Generated artifacts</td><td>Builds the CSS described by discovered candidates and configured features.</td><td>Can emit compressed CSS, stable class-name manifests, package style manifests, and opt-in Vite chunk CSS manifests.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="choose-or-combine">Choose or combine</h2>
+<ul>
+  <li>Keep Tailwind for an app that depends on its plugins, existing configuration, directives, or established class-based workflow.</li>
+  <li>Choose CSSX when an explicit API, compile-time ownership, typed component recipes, or its versioned style artifacts fit the project's needs. Review the measured scope and limits in <a href={docsPath + '/utilities/shadcn-compatibility'}>shadcn compatibility</a> and the <a href="https://github.com/liberocks/cssx/blob/main/COMPATIBILITY.md">compatibility contract</a>.</li>
+  <li>Use both when different packages or stylesheets have clear owners. Keep Tailwind-generated CSS in its host pipeline, register CSSX explicitly for CSSX-owned sources, and test the combined output in the browser. CSSX does not read the Tailwind stylesheet as its theme input.</li>
+</ul>
+<p>For a staged port, first compare the pinned utility and theme behavior, then use the <a href={docsPath + '/utilities/migration-assistant'}>migration assistant</a> in dry-run mode. Keep unsupported plugin output in the host build and validate each converted screen in a browser.</p>

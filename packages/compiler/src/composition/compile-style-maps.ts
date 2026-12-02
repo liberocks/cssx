@@ -2,6 +2,7 @@ import { createSelectorAliases } from '../atoms/create-selector-aliases';
 import type { CompilerOptions } from '../compiler/compiler-options';
 import { compileUtilities } from '../compiler/utilities';
 import { cssId } from '../css/css-id';
+import { mergeCssxExtensionTheme } from '../extensions';
 import type { CompileMapsResult } from './compile-maps-result';
 import { compileStyleRecordMaps } from './compiled-style-record-maps';
 
@@ -27,7 +28,7 @@ export async function compileStyleMaps(
   const compiled = await compileUtilities(
     candidates,
     (candidate) => records.classes[candidate]!,
-    options.theme,
+    mergeCssxExtensionTheme(options.theme, options.extensions),
     createSelectorAliases(records.composites),
     undefined,
     { darkMode: options.darkMode },

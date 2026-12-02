@@ -9,9 +9,15 @@ import type { ReusableGroup } from './reusability';
  * @returns Negative, zero, or positive when `left` sorts before, with, or after `right`.
  */
 export function compareReusableGroups(left: ReusableGroup, right: ReusableGroup): number {
-  return (
-    right.score - left.score ||
-    right.coverage - left.coverage ||
-    compositeIdentity(left.atomicClasses).localeCompare(compositeIdentity(right.atomicClasses))
-  );
+  const scoreDifference = right.score - left.score;
+  if (scoreDifference !== 0) {
+    return scoreDifference;
+  }
+  const coverageDifference = right.coverage - left.coverage;
+  if (coverageDifference !== 0) {
+    return coverageDifference;
+  }
+  const leftIdentity = compositeIdentity(left.atomicClasses);
+  const rightIdentity = compositeIdentity(right.atomicClasses);
+  return leftIdentity < rightIdentity ? -1 : leftIdentity > rightIdentity ? 1 : 0;
 }

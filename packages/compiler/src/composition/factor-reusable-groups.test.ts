@@ -50,3 +50,22 @@ it('skips a parent without any eligible children', () => {
 
   expect(result.map((group) => group.atomicClasses)).toEqual([['a', 'b'], ['x']]);
 });
+
+it('limits complementary-pair factoring to the 256 highest-ranked groups', () => {
+  const highRanked = Array.from({ length: 256 }, (_, index) =>
+    reusableGroup(
+      [`top-${index}`, `value-${index}`],
+      Array.from({ length: 100 }, (_value, use) => use),
+    ),
+  );
+  const parent = reusableGroup(['a', 'b'], [0, 1, 2, 3]);
+  const left = reusableGroup(['c'], [0, 1]);
+  const right = reusableGroup(['d'], [2, 3]);
+
+  const result = factorReusableGroups([...highRanked, parent, left, right]);
+
+  expect(result).toContain(parent);
+  expect(result).toContain(left);
+  expect(result).toContain(right);
+  expect(result).not.toContainEqual(expect.objectContaining({ atomicClasses: ['a', 'b', 'c'] }));
+});

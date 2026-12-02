@@ -1,5 +1,5 @@
 import type { transformAsync } from '@babel/core';
-import type { ClassNameAllocator, CssxRule } from '@cssxio/compiler';
+import type { ClassNameAllocator, CssxPolicyReport, CssxRule } from '@cssxio/compiler';
 
 import { assertPluginOptions, type CssxPluginOptions } from '../core/options';
 import type { CssxCandidateOrigin } from '../native/stylesheet';
@@ -15,6 +15,8 @@ export interface TransformResult {
   readonly candidates: Readonly<Record<string, string>>;
   /** Maps composite classes to their winning atomic classes. */
   readonly composites: Readonly<Record<string, readonly string[]>>;
+  /** Source utility order retained for static `sx()` compositions used by the inspector. */
+  readonly compositionCandidates?: Readonly<Record<string, readonly string[]>>;
   /** Atomic classes required by compiled styles that survive to runtime. */
   readonly atomicClasses: readonly string[];
   /** Maps utility strings to their locations in the source module. */
@@ -23,6 +25,8 @@ export interface TransformResult {
   readonly cssOnlySignature: string;
   /** Utilities in sx() strings that were preserved as class names without emitted CSS. */
   readonly diagnostics?: readonly { readonly utility: string; readonly line: number; readonly column: number }[];
+  /** Machine-readable policy findings evaluated with the shared compiler rules. */
+  readonly policyReport?: CssxPolicyReport;
   /** Complete CSS for a module handled by the restricted arbitrary-property compiler. */
   readonly precompiledCss?: string;
   /** Source map that continues a map supplied by an earlier transform. */
@@ -33,6 +37,8 @@ export interface TransformResult {
 export interface TransformExecutionOptions {
   /** Skips utility CSS emission when a project or bundler compiles the stylesheet later. */
   readonly compileCss?: boolean;
+  /** Project root used to match exact source-scoped policy exceptions. */
+  readonly policyRoot?: string;
 }
 
 /** Extensions of JavaScript, TypeScript, Astro, and Vue modules handled by this transform. */
@@ -88,6 +94,7 @@ export async function transformCssxModule(
     return transformVueSfcModule(code, id, options, transformCssxModule, transformOptions);
   }
   if (
+    !hasActivePolicy(options.policy) &&
     options.mode === 'development' &&
     options.stableClassNames === true &&
     options.stableClassNameStrategy === 'module-order' &&
@@ -107,6 +114,10 @@ export async function transformCssxModule(
     }
   }
   if (options.mode !== 'development' && transformOptions.compileCss !== false) {
+    if (hasActivePolicy(options.policy)) {
+      const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
+      return transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions);
+    }
     const { tryTransformNativeStaticCreateModule } = await import('./try-transform-native-static-create');
     const nativeStaticCreateTransform = await tryTransformNativeStaticCreateModule(
       code,
@@ -122,4 +133,18 @@ export async function transformCssxModule(
   }
   const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
   return transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions);
+}
+
+/** Indicates whether policy evaluation requires the non-native transform path. */
+function hasActivePolicy(policy: CssxPluginOptions['policy']): boolean {
+  const rules = policy?.rules;
+  return Boolean(
+    (rules?.arbitraryColors && rules.arbitraryColors !== 'off') ||
+    (rules?.arbitrarySpacing && rules.arbitrarySpacing !== 'off') ||
+    (rules?.allowedTypography && rules.allowedTypography.severity !== 'off') ||
+    (rules?.allowedZIndex && rules.allowedZIndex.severity !== 'off') ||
+    (rules?.deprecatedUtilities &&
+      rules.deprecatedUtilities.severity !== 'off' &&
+      Object.keys(rules.deprecatedUtilities.replacements).length > 0),
+  );
 }

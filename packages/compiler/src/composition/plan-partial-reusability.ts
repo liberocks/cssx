@@ -40,6 +40,6 @@ export function planPartialReusability(
   const selectedAtoms = selectedAtomsByComposition(canonicalCompositions, selectedGroups);
   const reusableFragments = reusableFragmentsByComposition(canonicalCompositions.length, selectedGroups, fragmentNames);
   const residualAtoms = residualAtomicClassesByComposition(canonicalCompositions, selectedAtoms);
-  const residualNames = allocator.allocate(residualCompositionIdentities(residualAtoms));
-  return createPartialReusabilityPlan(identities, reusableFragments, residualAtoms, residualNames);
+  const residualNames = allocator.allocate(residualCompositionIdentities(residualAtoms, budget !== 'auto'));
+  return createPartialReusabilityPlan(identities, reusableFragments, residualAtoms, residualNames, budget === 'auto');
 }
