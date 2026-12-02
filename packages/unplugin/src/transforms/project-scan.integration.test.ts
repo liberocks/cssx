@@ -294,6 +294,10 @@ describe('project source scanning', () => {
       preflight: false,
     });
     try {
+      // The release test command forces the JavaScript compiler fallback for
+      // the process. Start this cache invalidation check in the optional-native
+      // target explicitly, then switch to JavaScript below.
+      vi.stubEnv('CSSX_DISABLE_NATIVE_COMPILER', '');
       await mkdir(join(root, 'src'), { recursive: true });
       await writeFile(source, `import { sx } from '@cssxio/cssx'; export const className = sx('bg-brand');`);
       await writeFile(themeFile, '@theme reference { --color-brand: red; }');

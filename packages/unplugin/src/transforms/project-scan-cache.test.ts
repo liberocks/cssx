@@ -67,6 +67,10 @@ describe('project scan persistent cache', () => {
     const custom = await createContext({ classNameAllocator: customAllocator });
     expect(custom?.enabled).toBe(false);
 
+    // This release check runs the whole suite with the JavaScript fallback
+    // forced. Set each target explicitly so this test still covers both
+    // cache fingerprints regardless of the process-level test environment.
+    vi.stubEnv('CSSX_DISABLE_NATIVE_COMPILER', '');
     const nativeTarget = await createContext();
     vi.stubEnv('CSSX_DISABLE_NATIVE_COMPILER', '1');
     const javascriptTarget = await createContext();
