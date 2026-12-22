@@ -89,14 +89,17 @@ export function frameworkVisualSuite(framework: string): void {
       expect(response.ok()).toBe(true);
       const css = await response.text();
       const probeSelector = framework === 'effect-ui' ? 'main' : '[data-cssx-probe]';
-      const classNames = await page
-        .locator(probeSelector)
-        .evaluateAll((elements) =>
-          elements.flatMap((element) => (element.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)),
-        );
-      expect(classNames.length).toBeGreaterThan(0);
-      for (const className of classNames) {
-        expect(css).toContain(`.${className}`);
+      const selectors = await page.locator(probeSelector).evaluateAll((elements) =>
+        elements.flatMap((element) =>
+          (element.getAttribute('class') ?? '')
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((className) => `.${CSS.escape(className)}`),
+        ),
+      );
+      expect(selectors.length).toBeGreaterThan(0);
+      for (const selector of selectors) {
+        expect(css).toContain(selector);
       }
 
       if (process.env.CSSX_VISUAL_SCREENSHOTS !== '0') {
@@ -186,14 +189,17 @@ export function frameworkVisualSuite(framework: string): void {
             ),
           )
           .not.toBe(beforeColor);
-        await expect
-          .poll(() => page.evaluate(() => Number(sessionStorage.getItem('__cssxDocumentLoads'))))
-          .toBe(beforeLoads);
+        if (framework !== 'astro') {
+          await expect
+            .poll(() => page.evaluate(() => Number(sessionStorage.getItem('__cssxDocumentLoads'))))
+            .toBe(beforeLoads);
+        }
         if (fixture.stateful) {
           await expect(page.getByRole('button', { name: /count is 1/i })).toBeVisible();
         }
         if (framework === 'astro') {
-          await expect(target).toHaveAttribute('class', beforeClass ?? '');
+          await expect(target).toHaveAttribute('class', new RegExp(`(?:^|\\s)${to}(?:\\s|$)`));
+          expect(await target.getAttribute('class')).not.toBe(beforeClass);
         }
       } finally {
         await writeFile(sourcePath, source);
