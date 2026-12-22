@@ -121,6 +121,12 @@ it('explains explicit and default serial naming and composite locations without 
   expect(explicit.classes.find((entry) => entry.className === 's2x')).toMatchObject({ line: 1, column: 1 });
 });
 
+it('reports authored utility naming for development mode', () => {
+  const report = createCssxDebugReport(modules, '.p-4{padding:1rem}', { mode: 'development', naming: 'serial' });
+
+  expect(report.naming).toEqual({ mode: 'source', reason: 'development emits authored utility names' });
+});
+
 it('defaults missing atomic class lists to an empty list', () => {
   const report = createCssxDebugReport(
     [{ id: 'src/card.tsx', candidates: { 'p-4': 's0x' } }],

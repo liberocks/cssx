@@ -10,6 +10,8 @@ import { recordCandidateOrigin } from '../state/record-candidate-origin';
 
 /** Context needed to compile and track one static `sx()` source string. */
 export interface CompileSxStringContext {
+  /** Keeps authored utility class names in markup. */
+  readonly sourceClassNames?: boolean;
   /** CSS theme source used by the compiler. */
   readonly theme?: string;
   /** Reusability policy for generated class records. */
@@ -48,6 +50,7 @@ export function compileSxString(
   }
   const compilerOptions = {
     theme: context.theme,
+    sourceClassNames: context.sourceClassNames,
     classNameAllocator: context.state.classNameAllocator,
     reusabilityBudget: context.reusabilityBudget,
   };

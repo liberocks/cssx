@@ -22,7 +22,7 @@ it('consumes a public external extension package in deterministic transforms, CS
       const manifestPath = join(root, '.cssx', 'class-names.json');
       const output = await withClassNameManifest(manifestPath, { variant: 'random' }, async (allocator) => {
         const options = {
-          mode: 'development' as const,
+          mode: 'production' as const,
           extensions: [scrollbarExtension],
           classNameAllocator: allocator,
           sourceMap: false,
@@ -47,7 +47,7 @@ it('consumes a public external extension package in deterministic transforms, CS
         const stylesheet = await compileCssxStylesheet([module], theme, undefined, false, undefined, false);
         const cache = await createProjectScanCacheContext(
           root,
-          options,
+          { ...options, mode: 'development' },
           snapshotClassNameAllocator(allocator).compilerAbi,
           false,
         );

@@ -70,6 +70,10 @@ export interface NativeCompiler {
     readonly watchRun?: {
       tap(name: string, callback: (compiler: NativeCompiler) => void): void;
     };
+    /** Hook run once completed assets can be served. */
+    readonly done?: {
+      tap(name: string, callback: (stats: { hasErrors(): boolean }) => void): void;
+    };
     /** Hook that runs when a watched native compiler stops. */
     readonly watchClose?: {
       tap(name: string, callback: () => void): void;

@@ -73,7 +73,13 @@ test('shows 30 warm Vite style edits with p95 within 100 ms and preserves browse
               return;
             }
             const observer = new MutationObserver(() => check());
-            observer.observe(style, { characterData: true, childList: true, subtree: true });
+            observer.observe(document.documentElement, {
+              characterData: true,
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['class'],
+            });
             const check = () => {
               const element = document.querySelector('main');
               if (element !== null && getComputedStyle(element).backgroundColor === color) {
@@ -92,6 +98,7 @@ test('shows 30 warm Vite style edits with p95 within 100 ms and preserves browse
       await writeFile(sourcePath, source);
       const saved = Date.now();
       await visible;
+      expect((await page.locator(selector).getAttribute('class'))?.split(/\s+/)).toContain(`bg-${to}`);
       measurements.push(Date.now() - saved);
       const result = await page.evaluate(() => {
         const state = window as Window & {

@@ -19,7 +19,7 @@ export async function runCssxBenchmark(variant = 'large') {
         configFile: false,
         filename: 'components.js',
         parserOpts: { sourceType: 'module' },
-        plugins: [cssxPlugin],
+        plugins: [[cssxPlugin, { mode: 'production' }]],
       });
       if (!result?.code) {
         throw new Error('CSSX Babel transform returned no code.');

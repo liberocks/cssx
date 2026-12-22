@@ -50,6 +50,25 @@ export function configureNativeCompiler({
   let coordinatorStartup: Promise<() => void> | undefined;
   if (development) {
     let compilationRuns = 0;
+    let previousBundleSignature: string | undefined;
+    compiler.hooks?.done?.tap('@cssxio/unplugin', (stats) => {
+      const connection = sharedNativeState.developmentHmr;
+      if (!connection || stats.hasErrors()) {
+        return;
+      }
+      const signature = JSON.stringify(
+        [...sharedNativeState.transformedDataById]
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([id, data]) => [id, data.cssOnlySignature]),
+      );
+      const previous = previousBundleSignature;
+      previousBundleSignature = signature;
+      if (previous !== undefined && previous !== signature) {
+        void import('@cssxio/unplugin/internal/development-runtime').then(({ reloadDevelopmentBrowsers }) => {
+          reloadDevelopmentBrowsers(connection);
+        });
+      }
+    });
     compiler.hooks?.watchRun?.tap('@cssxio/unplugin', (watchingCompiler) => {
       compilationRuns++;
       for (const fileName of watchingCompiler.removedFiles ?? []) {
@@ -94,6 +113,7 @@ export function configureNativeCompiler({
                   compilationOptions.darkMode,
                   compilationOptions.preflight,
                   compiler.context,
+                  compilationOptions.mode === 'development',
                 );
                 const css = cssWithSourceMapComment(stylesheet, 'generated.css');
                 if (

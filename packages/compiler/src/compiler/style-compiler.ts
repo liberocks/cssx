@@ -4,6 +4,8 @@ import type { CssxExtension } from '../extensions';
 
 /** Options for creating compiled style records. */
 export interface StyleCompilerOptions {
+  /** Keeps authored utilities as HTML class tokens for web development. */
+  readonly sourceClassNames?: boolean;
   /** CSS theme input used when generating class names. */
   readonly theme?: string;
   /** Explicit declarative extension manifests that add static utilities and custom variants. */

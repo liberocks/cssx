@@ -35,6 +35,7 @@ export default function cssxBabelPlugin(
   api.assertVersion(7);
   const t = api.types;
   const importSource = options.importSource ?? DEFAULT_IMPORT_SOURCE;
+  let fileOptions = options;
   let state = createPluginFileState(options);
   let fileName = '';
   let foldedProps: FoldedPropsCall[] = [];
@@ -44,6 +45,10 @@ export default function cssxBabelPlugin(
     visitor: {
       Program: {
         enter(_path, babelState) {
+          fileOptions =
+            (options.mode ?? babelState.file.opts.envName) === 'development'
+              ? { ...options, mode: 'development', stableClassNames: false }
+              : options;
           const sourceFileName = babelState.file.opts.filename ?? '';
           fileName =
             options.stableClassNameFileName ??
@@ -58,7 +63,7 @@ export default function cssxBabelPlugin(
         },
       },
       CallExpression(path) {
-        transformCssxCall({ path, types: t, importSource, state, options, fileName, foldedProps });
+        transformCssxCall({ path, types: t, importSource, state, options: fileOptions, fileName, foldedProps });
       },
     },
   };

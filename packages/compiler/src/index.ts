@@ -24,6 +24,7 @@ export type { CompiledStyleRecordMap, CompiledStyleRecordMaps } from './composit
 export { compileStyleRecordMaps } from './composition/compiled-style-record-maps';
 export type { CompiledUtility } from './atoms/compiled-utility';
 export type { CompilerOptions } from './compiler/compiler-options';
+export { packedAtomicClasses } from './atoms/packed-atomic-classes';
 export { composeCompiledStyles } from './composition/compose-compiled-styles';
 export type { StyleComposition } from './composition/compose-compiled-styles';
 export { createSelectorAliases } from './atoms/create-selector-aliases';

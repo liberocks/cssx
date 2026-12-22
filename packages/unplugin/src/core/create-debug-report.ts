@@ -91,19 +91,22 @@ export function createCssxDebugReport(
   root = process.cwd(),
 ): CssxDebugReport {
   const mode =
-    options.naming ??
+    (options.mode === 'development' ? 'source' : options.naming) ??
     (options.stableClassNames
       ? 'source'
       : options.className?.variant === 'random'
         ? 'hash'
         : (options.className?.variant ?? 'serial'));
-  const reason = options.stableClassNames
-    ? 'stableClassNames compatibility option selects source-addressed composites'
-    : options.naming
-      ? 'explicit naming option'
-      : options.className?.variant
-        ? 'className.variant option'
-        : 'default serial naming';
+  const reason =
+    options.mode === 'development'
+      ? 'development emits authored utility names'
+      : options.stableClassNames
+        ? 'stableClassNames compatibility option selects source-addressed composites'
+        : options.naming
+          ? 'explicit naming option'
+          : options.className?.variant
+            ? 'className.variant option'
+            : 'default serial naming';
   const entries = new Map<string, { module: string; utilities: Set<string>; line: number; column: number }>();
   const mappings = new Map<string, Set<string>>();
   const fragments = new Map<string, MutableFragment>();

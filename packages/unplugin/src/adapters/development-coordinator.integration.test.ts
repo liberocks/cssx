@@ -70,6 +70,12 @@ it('writes a cached Next stylesheet atomically while preserving the last success
     expect(initialStylesheet).toContain('padding:calc(0.25rem * 4)');
     expect(initialStylesheet).toContain('sourceMappingURL=generated.css.map');
     await expect(readFile(`${styleSheetFile}.map`, 'utf8')).resolves.toContain('"file":"generated.css"');
+    const cachedModules = await scanProjectCssxSourceModules(root, options);
+    await writeNextDevelopmentStylesheet(root, styleSheetFile, options, cachedModules, true);
+    await writeNextDevelopmentStylesheet(root, styleSheetFile, options, cachedModules, true);
+    await expect(readFile(`${styleSheetFile}.map`, 'utf8').then((map) => JSON.parse(map).mappings)).resolves.toMatch(
+      /^;/u,
+    );
     await writeNextDevelopmentStylesheet(
       root,
       styleSheetFile,

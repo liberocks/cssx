@@ -36,7 +36,7 @@ export async function createParityFixture() {
     configFile: false,
     filename: 'benchmark-parity.tsx',
     parserOpts: { sourceType: 'module' },
-    plugins: [cssxPlugin],
+    plugins: [[cssxPlugin, { mode: 'production' }]],
   });
   if (!transformed?.code) {
     throw new Error('CSSX parity fixture transform returned no code.');

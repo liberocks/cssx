@@ -71,6 +71,7 @@ export function transformCssxCall({
   if (isSxCall(path, types, importSource)) {
     const context = {
       theme: options.theme,
+      sourceClassNames: options.mode === 'development',
       reusabilityBudget: options.reusabilityBudget,
       stableClassNames: options.stableClassNames,
       stableClassNameStrategy: options.stableClassNameStrategy,

@@ -672,16 +672,16 @@ void props;
       gzip: 210_000,
       brotli: 118_000,
     });
-    // Static recipe parsing and branch extraction are included in the compiler transform artifact.
+    // Standalone Babel mode selection adds a small build-time branch for readable development output.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
       raw: 21_500,
-      gzip: 6_600,
-      brotli: 5_900,
+      gzip: 6_675,
+      brotli: 6_050,
     });
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.cjs', {
       raw: 22_300,
       gzip: 6_900,
-      brotli: 6_100,
+      brotli: 6_250,
     });
     await expectArtifactWithinBudget(`packages/unplugin/dist/${adapterChunk}`, {
       raw: 36_500,
@@ -689,8 +689,8 @@ void props;
       brotli: 12_400,
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
-      // Development scanning and the shared policy diagnostics stay within the adapter release budgets.
-      raw: 78_000,
+      // Development naming and static-watch refresh add a small adapter control path.
+      raw: 79_000,
       gzip: 26_000,
       brotli: 23_000,
     });

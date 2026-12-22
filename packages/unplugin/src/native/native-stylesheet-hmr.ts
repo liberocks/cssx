@@ -13,7 +13,7 @@ export function nativeStylesheetHmr(
   connection?: NextDevelopmentHmrConnection,
 ): string {
   if (connection) {
-    return nextDevelopmentStylesheetHmr(connection, cssFileName);
+    return nextDevelopmentStylesheetHmr(connection, cssFileName, undefined, undefined, true);
   }
   return `/* CSSX development stylesheet revision: ${styleRevision} */
 if (typeof document !== "undefined" && typeof module !== "undefined" && module.hot) {

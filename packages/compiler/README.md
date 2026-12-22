@@ -15,6 +15,12 @@ const css = serializeCss(result.rules, { layer: 'cssx' });
 
 ## Class names
 
+When using `compileStyleRecords()` in a development transform, set
+`sourceClassNames: true` to retain authored class tokens. Pass the resulting
+candidates to `compileSourceUtilities()`. Supply the class mapping entries for
+utilities with literal whitespace as aliases so those utilities can be
+represented by one HTML class token.
+
 The style-map compiler APIs accept `className`. By default CSSX uses compact,
 collision-free serial names: `s0x`, `s1x`, and so on.
 

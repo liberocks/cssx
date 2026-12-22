@@ -8,6 +8,7 @@ import type { CompiledStyle } from '../shared/compiled-style';
 import { parseTheme } from '../theme/theme';
 import { structuralUtilityName } from '../utilities/registry/structural-utility-name';
 import { collectStyleMapCandidates } from './collect-style-map-candidates';
+import { compileSourceStyleRecordMaps } from './compile-source-style-record-maps';
 import { createStyleMapCompositionRecords } from './create-style-map-composition-records';
 import { planReusability } from './plan-reusability';
 import { projectStyleRecordMaps } from './project-style-record-maps';
@@ -50,6 +51,9 @@ export function compileStyleRecordMaps(
   const { byMap: candidatesByMap, all: allCandidates } = collectStyleMapCandidates(inputs);
   const theme = parseTheme(mergeCssxExtensionTheme(options.theme, options.extensions));
   const compiledCandidates = compileCandidates(allCandidates, theme);
+  if (options.sourceClassNames) {
+    return compileSourceStyleRecordMaps(candidatesByMap, compiledCandidates);
+  }
   const allocator = options.classNameAllocator ?? createClassNameAllocator(options.className);
   // Keep atoms symbolic while planning so emitted composites get compact serial
   // names ahead of atomic classes that may be pruned from the final stylesheet.

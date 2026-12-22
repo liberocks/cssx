@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe('compileStaticSxCalls', () => {
-  it('matches Babel metadata for static sx calls using stable development names', async () => {
+  it('matches Babel metadata for static sx calls using authored development names', async () => {
     const babelAllocator = createClassNameAllocator({ variant: 'random' });
     const nativeAllocator = createClassNameAllocator({ variant: 'random' });
     const babelResult = await transformCssxModule(
@@ -21,9 +21,6 @@ describe('compileStaticSxCalls', () => {
       stableFileName,
       {
         mode: 'development',
-        stableClassNames: true,
-        stableClassNameStrategy: 'module-order',
-        stableClassNameFileName: stableFileName,
         classNameAllocator: babelAllocator,
         reusabilityBudget: 0,
       },
@@ -43,6 +40,7 @@ describe('compileStaticSxCalls', () => {
       stableFileName,
       undefined,
       nativeAllocator,
+      [],
     );
 
     expect(nativeResult).toEqual({
@@ -93,6 +91,18 @@ describe('compileStaticSxCalls', () => {
     expect(result?.candidates).toHaveProperty('p-4');
     expect(Object.keys(result?.composites ?? {})).toHaveLength(2);
     expect(result?.origins?.['p-4']).toEqual({ line: 1, column: 0 });
+  });
+
+  it('ignores unfilled emitted class slots', () => {
+    const result = compileStaticSxCalls(
+      [{ entryPoint: 'sx', line: 1, column: 0, staticSx: true, utilities: ['  '] }],
+      stableFileName,
+      undefined,
+      createClassNameAllocator({ variant: 'random' }),
+      [undefined],
+    );
+
+    expect(result?.atomicClasses).toEqual([]);
   });
 
   it('falls back when compilation fails or yields no atomic selectors', () => {
@@ -267,10 +277,7 @@ export const value = [button({ intent: 'primary' }), sx('p-4')];`;
 
   it('rejects options that do not use stable module-order selectors', async () => {
     const native = { findCssxCalls: vi.fn(() => [call]) };
-    for (const candidateOptions of [
-      { ...options, stableClassNames: false },
-      { ...options, stableClassNameStrategy: 'source-location' as const },
-    ]) {
+    for (const candidateOptions of [{ ...options, stableClassNameStrategy: 'source-location' as const }]) {
       await expect(
         scanNativeStaticSxModule(
           source,

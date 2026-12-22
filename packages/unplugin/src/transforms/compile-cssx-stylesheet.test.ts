@@ -532,3 +532,31 @@ describe('compileCssxStylesheet', () => {
     expect(stylesheet.css).toContain('.s0x{');
   });
 });
+
+it('compiles development markup using the same authored tokens as the stylesheet', async () => {
+  const { transformCssxModule } = await import('./transform-cssx-module');
+  const source = `
+    import { create, props, sx } from '@cssxio/cssx';
+    const styles = create({ base: 'size-4 p-4', override: 'w-2 px-2' });
+    export const className = sx('p-2 p-4 hover:bg-blue-600');
+    export const composed = props(styles.base, styles.override);
+  `;
+  const transformed = await transformCssxModule(source, '/app/demo.ts', { mode: 'development' }, undefined, {
+    compileCss: false,
+  });
+  expect(transformed?.code).toContain('"p-4 hover:bg-blue-600"');
+  expect(transformed?.code).toContain('"size-4 p-4 w-2 px-2"');
+  const stylesheet = await compileCssxStylesheet(
+    [{ id: '/app/demo.ts', candidates: transformed!.candidates }],
+    undefined,
+    undefined,
+    false,
+    undefined,
+    false,
+    '/app',
+    true,
+  );
+  expect(stylesheet.css).toContain('.hover\\:bg-blue-600:hover');
+  expect(stylesheet.css.indexOf('.size-4{')).toBeLessThan(stylesheet.css.indexOf('.w-2{'));
+  expect(stylesheet.css.indexOf('.p-4{')).toBeLessThan(stylesheet.css.indexOf('.px-2{'));
+});

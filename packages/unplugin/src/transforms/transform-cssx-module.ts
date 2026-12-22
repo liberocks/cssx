@@ -93,19 +93,13 @@ export async function transformCssxModule(
     const { transformVueSfcModule } = await import('../adapters/transform-vue-sfc');
     return transformVueSfcModule(code, id, options, transformCssxModule, transformOptions);
   }
-  if (
-    !hasActivePolicy(options.policy) &&
-    options.mode === 'development' &&
-    options.stableClassNames === true &&
-    options.stableClassNameStrategy === 'module-order' &&
-    transformOptions.compileCss === false
-  ) {
+  if (!hasActivePolicy(options.policy) && options.mode === 'development' && transformOptions.compileCss === false) {
     const { tryTransformNativeStaticSxModule } = await import('./try-transform-native-static-sx');
     const nativeTransform = await tryTransformNativeStaticSxModule(
       code,
       id,
       sourceId,
-      options,
+      { ...options, stableClassNames: false },
       inputSourceMap,
       transformOptions,
     );

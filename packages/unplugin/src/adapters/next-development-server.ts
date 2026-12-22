@@ -345,6 +345,16 @@ export async function publishNextDevelopmentStylesheet(
   return publishRemotely(connection, css);
 }
 
+/** Tells browsers attached to a static watch build to load the newly written bundle. */
+export function reloadDevelopmentBrowsers(connection: NextDevelopmentHmrConnection): void {
+  const state = developmentServersByConnection.get(connectionKey(connection));
+  if (state?.binding === 'owner') {
+    for (const client of state.clients) {
+      writeNextDevelopmentEvent(state, client, 'event: cssx-reload\ndata: {}\n\n');
+    }
+  }
+}
+
 /** Publishes CSS through the verified owner using bounded HTTP retries. */
 async function publishRemotely(connection: NextDevelopmentHmrConnection, css?: string): Promise<void> {
   const url = `http://127.0.0.1:${connection.port}/${connection.token}/publish`;

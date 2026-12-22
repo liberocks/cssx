@@ -8,6 +8,7 @@ export function nextDevelopmentStylesheetHmr(
   stylesheetName?: string,
   initialRevision?: number,
   initialStylesheetHash?: string,
+  nativeHmr = false,
 ): string {
   const baseUrl = JSON.stringify(`http://127.0.0.1:${connection.port}/${connection.token}`);
   const stylesheetSuffix = JSON.stringify(stylesheetName ? `/${basename(stylesheetName)}` : '');
@@ -49,32 +50,17 @@ export function nextDevelopmentStylesheetHmr(
           state.stylesheetHash = pushedHash;
           return;
         }
-        const removeGeneratedRules = (owner) => {
-          let removed = false;
+        const removeOwnedRules = (owner) => {
           const rules = owner.cssRules;
           for (let index = rules.length - 1; index >= 0; index--) {
             const rule = rules[index];
-            if (rule.selectorText && /\\.(?:d[a-z0-9]+|s[a-z0-9]+x)\\b/.test(rule.selectorText)) {
+            if (rule.cssRules?.[0]?.style?.getPropertyValue("--cssx-dev-stylesheet-hash")) {
               owner.deleteRule(index);
-              removed = true;
             } else if (rule.cssRules) {
-              removed = removeGeneratedRules(rule) || removed;
+              removeOwnedRules(rule);
             }
           }
-          return removed;
         };
-        const generatedSheets = state.generatedSheets;
-        const stylesheetCount = document.styleSheets.length - (state.style?.isConnected ? 1 : 0);
-        const sheetsChanged = generatedSheets !== undefined && (
-          stylesheetCount !== state.stylesheetCount ||
-          generatedSheets.some((sheet) => sheet.ownerNode && !sheet.ownerNode.isConnected)
-        );
-        const shouldScanSheets = generatedSheets === undefined || sheetsChanged;
-        const sheetsToClean = shouldScanSheets ? [...document.styleSheets] : generatedSheets;
-        if (generatedSheets === undefined || sheetsChanged) {
-          state.generatedSheets = [];
-          state.stylesheetCount = stylesheetCount;
-        }
         if (state.style?.isConnected) {
           state.style.textContent = css;
         } else {
@@ -93,10 +79,11 @@ export function nextDevelopmentStylesheetHmr(
           }
           state.style = style;
         }
-        for (const sheet of sheetsToClean) {
-          if (sheet.ownerNode?.dataset?.cssxDevelopmentStylesheet !== undefined) continue;
+        if (${initialRevision === undefined} && state.stylesheetLink?.isConnected) state.stylesheetLink.disabled = true;
+        for (const sheet of document.styleSheets) {
+          if (sheet.ownerNode === state.style) continue;
           try {
-            if (removeGeneratedRules(sheet) && shouldScanSheets) state.generatedSheets.push(sheet);
+            removeOwnedRules(sheet);
           } catch {}
         }
         state.revision = revision;
@@ -116,6 +103,10 @@ export function nextDevelopmentStylesheetHmr(
       }
     };
     state.events = new EventSource(${eventStreamUrl});
+    state.events.addEventListener("cssx-reload", () => {
+      ${nativeHmr ? 'if (typeof module !== "undefined" && module.hot) return;' : ''}
+      location.reload();
+    });
     state.events.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);

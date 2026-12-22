@@ -683,3 +683,16 @@ describe('CSSX Babel plugin', () => {
     }
   });
 });
+
+it('uses the Babel environment for readable class names and honors an explicit production mode', () => {
+  const source = `import { sx } from '@cssxio/cssx'; export const cls = sx('p-2 p-4 hover:bg-blue-600');`;
+  const transformWithMode = (mode?: 'production') =>
+    transformSync(source, {
+      babelrc: false,
+      configFile: false,
+      envName: 'development',
+      plugins: [[cssxBabelPlugin, { mode }]],
+    })?.code;
+  expect(transformWithMode()).toContain('"p-4 hover:bg-blue-600"');
+  expect(transformWithMode('production')).toMatch(/cls = "s[0-9a-z]+x"/);
+});

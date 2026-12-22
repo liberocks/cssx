@@ -7,6 +7,7 @@ import { nextDevelopmentStylesheetHmr } from './next-development-hmr';
 import {
   publishNextDevelopmentStylesheet,
   readNextDevelopmentStylesheetStatus,
+  reloadDevelopmentBrowsers,
   startNextDevelopmentServer,
   stopNextDevelopmentServer,
   waitForNextDevelopmentServerBinding,
@@ -45,6 +46,10 @@ it('serves the latest sheet and pushes atomic file replacements over an event st
     const duplicateReader = duplicateEvents.body!.getReader();
     expect(new TextDecoder().decode((await duplicateReader.read()).value)).toContain('"revision":1');
     await duplicateReader.cancel();
+    const reload = readUntil(reader, 'event: cssx-reload');
+    reloadDevelopmentBrowsers(connection);
+    await expect(reload).resolves.toContain('event: cssx-reload');
+    reloadDevelopmentBrowsers({ ...connection, token: 'unregistered' });
     const stylesheet = await fetch(`${base}/stylesheet?revision=1`);
 
     expect(stylesheet.status).toBe(200);
@@ -121,15 +126,15 @@ it('serves the latest sheet and pushes atomic file replacements over an event st
     expect(bridgeWithoutHash).toContain(`/events?revision=7`);
     expect(bridgeWithoutHash).not.toContain('stylesheetHash=');
     expect(bridgeWithInvalidRevision).toContain('revision: -1');
-    expect(generatedBridge).toContain('state.generatedSheets');
-    expect(generatedBridge).toContain('ownerNode?.dataset?.cssxDevelopmentStylesheet');
+    expect(generatedBridge).toContain('removeOwnedRules');
+    expect(generatedBridge).toContain('sheet.ownerNode === state.style');
     expect(generatedBridge).toContain('state.style.textContent = css');
     expect(generatedBridge).toContain('state.stylesheetLink = stylesheetLink');
     expect(generatedBridge).toContain('owner.deleteRule(index)');
     expect(generatedBridge.indexOf('state.style.textContent = css')).toBeLessThan(
-      generatedBridge.indexOf('for (const sheet of sheetsToClean)'),
+      generatedBridge.indexOf('for (const sheet of document.styleSheets)'),
     );
-    expect(generatedBridge).not.toMatch(/setInterval|location\.reload/);
+    expect(generatedBridge).not.toMatch(/setInterval/);
   } finally {
     stopNextDevelopmentServer(root);
     await rm(root, { recursive: true, force: true });

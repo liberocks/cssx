@@ -13,6 +13,7 @@ export { createViteDevelopmentRuntime } from './adapters/vite-development-runtim
 export { nextDevelopmentStylesheetHmr } from './adapters/next-development-hmr';
 export {
   publishNextDevelopmentStylesheet,
+  reloadDevelopmentBrowsers,
   startNextDevelopmentServer,
   stopNextDevelopmentServer,
   readNextDevelopmentStylesheetStatus,

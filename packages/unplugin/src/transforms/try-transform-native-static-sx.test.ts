@@ -107,7 +107,6 @@ describe('tryTransformNativeStaticSxModule', () => {
     const inputSourceMap = { version: 3 as const, sources: ['input.tsx'], names: [], mappings: 'AAAA', file: 'out.js' };
     const cases = [
       [{ ...options, mode: 'production' as const }, undefined, transformOptions],
-      [{ ...options, stableClassNames: false }, undefined, transformOptions],
       [{ ...options, stableClassNameStrategy: 'source-location' as const }, undefined, transformOptions],
       [options, inputSourceMap, transformOptions],
       [options, undefined, {}],

@@ -250,6 +250,7 @@ async function writeNextStylesheet(
     options.darkMode,
     options.preflight,
     root,
+    options.mode === 'development',
   );
   if (options.debug) {
     const debugReportModule = '@cssxio/unplugin/internal/debug-report';

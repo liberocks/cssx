@@ -48,6 +48,7 @@ export function transformCreateCall({ path, types, state, options, fileName }: T
   try {
     result = compileStyleRecords(input, {
       theme: options.theme,
+      sourceClassNames: options.mode === 'development',
       classNameAllocator: state.classNameAllocator,
       reusabilityBudget: options.reusabilityBudget,
     });

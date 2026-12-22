@@ -8,6 +8,8 @@ import type {
 
 /** Options that control how the CSSX compiler plugin finds and compiles calls. */
 export interface CssxPluginOptions {
+  /** Uses readable development output or optimized production output. */
+  readonly mode?: 'development' | 'production';
   /** Module specifier that exports the CSSX runtime. */
   readonly importSource?: string;
   /** CSS text containing the theme used to compile utilities. */

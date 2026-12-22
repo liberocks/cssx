@@ -23,8 +23,7 @@ export async function tryTransformNativeStaticSxModule(
 ): Promise<TransformResult | null> {
   if (
     options.mode !== 'development' ||
-    options.stableClassNames !== true ||
-    options.stableClassNameStrategy !== 'module-order' ||
+    (options.stableClassNames === true && options.stableClassNameStrategy !== 'module-order') ||
     inputSourceMap !== undefined ||
     transformOptions.compileCss !== false
   ) {

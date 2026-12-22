@@ -76,6 +76,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
       let latestDevelopmentRevision = -1;
       let latestDevelopmentTheme: string | undefined;
       let nativeSourceWatcher: ReturnType<typeof createViteNativeSourceWatcher> | undefined;
+      let previousBuildSignature: string | undefined;
       const cssOnlySignatures = new Map<string, string>();
       const sourceDataSignatures = new WeakMap<CssxSourceModule, string>();
       const preparedResults = new Map<
@@ -182,6 +183,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
                   options.darkMode,
                   options.preflight,
                   workingDirectory,
+                  true,
                 );
                 latestDevelopmentStylesheet = stylesheet;
                 latestDevelopmentRevision = publishedRevision;
@@ -363,6 +365,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
                 options.darkMode,
                 options.preflight,
                 workingDirectory,
+                development,
               );
           latestDevelopmentStylesheet = compiled;
           latestDevelopmentRevision = stylesheetRevision;
@@ -394,6 +397,18 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           build.initialOptions,
           resolveCssFileName(options.cssFileName ?? 'cssx.css', compiled.css),
         );
+        const reloadAfterWrite = async () => {
+          if (!developmentHmr || build.initialOptions.write === false) {
+            return;
+          }
+          const signature = JSON.stringify([...cssOnlySignatures].sort(([left], [right]) => left.localeCompare(right)));
+          const previous = previousBuildSignature;
+          previousBuildSignature = signature;
+          if (previous !== undefined && previous !== signature) {
+            const runtime = await developmentRuntimeStartup;
+            runtime?.reloadDevelopmentBrowsers(developmentHmr);
+          }
+        };
         if (!compiled.css) {
           if (emittedAsset) {
             await unlink(emittedAsset).catch(() => undefined);
@@ -403,6 +418,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           }
           emittedAsset = undefined;
           emittedMapAsset = undefined;
+          await reloadAfterWrite();
           return;
         }
         const css = compiled.map ? `${compiled.css}\n/*# sourceMappingURL=${basename(assetPath)}.map */` : compiled.css;
@@ -428,6 +444,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
         }
         emittedAsset = assetPath;
         emittedMapAsset = map ? mapPath : undefined;
+        await reloadAfterWrite();
       });
     },
   };
@@ -442,7 +459,7 @@ async function transformEsbuildSource(
   development: boolean,
   classNameAllocator: ReturnType<typeof createClassNameAllocator>,
 ): Promise<TransformResult | null> {
-  const stable = development || options.stableClassNames || options.naming === 'source';
+  const stable = !development && (options.stableClassNames || options.naming === 'source');
   const developmentOptions = development ? developmentPluginOptions(options) : undefined;
   const transformOptions = {
     ...(developmentOptions ?? options),

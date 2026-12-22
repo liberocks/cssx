@@ -19,6 +19,11 @@ CSSX supports two allocation needs: deterministic names for independent builds, 
 5. Shortened hash names are collision-checked. CSSX probes alternate fragments to preserve uniqueness; for intentionally shortened hashes, allocation order determines which colliding identity receives the first fragment. Full hash length remains the default and is the mode covered by cross-build traversal determinism.
 6. The `[hash]` CSS asset template is based on emitted CSS content. Deployments that keep old HTML alive must also retain the matching immutable CSS assets for the same lifetime.
 
+In web development, the compiler emits authored utility names and escapes them
+for CSS selectors. Utilities containing literal whitespace use a deterministic
+alias. A change to the rendered class list requires an updated application
+module. The persisted production allocator remains independent of this path.
+
 ## Compatibility and migration
 
 | Stored manifest                                                                          | Current behavior                                                                    |

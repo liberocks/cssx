@@ -32,6 +32,7 @@ export function transformVariantsCall({ path, types, state, options, fileName }:
   try {
     compiled = compileStyleRecords(parsed.styles, {
       theme: options.theme,
+      sourceClassNames: options.mode === 'development',
       classNameAllocator: state.classNameAllocator,
       reusabilityBudget: options.reusabilityBudget,
     });

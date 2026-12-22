@@ -273,7 +273,7 @@ function transformReference(source, filename) {
     configFile: false,
     filename,
     parserOpts: { sourceType: 'module' },
-    plugins: [cssxPlugin],
+    plugins: [[cssxPlugin, { mode: 'production' }]],
   });
   if (!result?.code) throw new Error('Babel reference transform returned no output.');
   return result;
