@@ -75,6 +75,7 @@ export async function transformBabelCssxModule(
         {
           importSource,
           mode: options.mode ?? 'production',
+          buildId: options.buildId,
           classNameAllocator: options.classNameAllocator,
           theme,
           reusabilityBudget: options.reusabilityBudget,

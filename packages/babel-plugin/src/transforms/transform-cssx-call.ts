@@ -75,6 +75,7 @@ export function transformCssxCall({
       reusabilityBudget: options.reusabilityBudget,
       stableClassNames: options.stableClassNames,
       stableClassNameStrategy: options.stableClassNameStrategy,
+      buildId: options.buildId,
       fileName,
       state,
     };

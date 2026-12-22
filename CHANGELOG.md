@@ -8,6 +8,9 @@ published commits.
 
 ### Changed
 
+- Production CSSX class names now include a fresh build scope across naming
+  strategies. Set `buildId` or `CSSX_BUILD_ID` to share the scope across
+  independently run server, browser, and prerender builds.
 - CSSX development builds render source utility names in HTML. Changes to the
   rendered class list use framework HMR or a browser refresh after a static
   watch build. Existing production naming options still apply in production.

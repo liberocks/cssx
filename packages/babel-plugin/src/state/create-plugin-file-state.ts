@@ -1,5 +1,6 @@
 import { createClassNameAllocator } from '@cssxio/compiler';
 
+import { resolveCssxBuildId, scopeClassNameAllocator } from '../classes/class-name-build-scope';
 import type { CssxPluginOptions, FileState } from './plugin-types';
 
 /**
@@ -9,9 +10,13 @@ import type { CssxPluginOptions, FileState } from './plugin-types';
  * @returns Fresh maps and sets with the configured class-name allocator.
  */
 export function createPluginFileState(options: CssxPluginOptions): FileState {
+  const allocator = options.classNameAllocator ?? createClassNameAllocator(options.className);
   return {
     dev: options.mode === 'development',
-    classNameAllocator: options.classNameAllocator ?? createClassNameAllocator(options.className),
+    classNameAllocator:
+      options.mode === 'development'
+        ? allocator
+        : scopeClassNameAllocator(allocator, resolveCssxBuildId(options.buildId)),
     styles: new Map(),
     styleCandidates: new Map(),
     styleClasses: new Map(),

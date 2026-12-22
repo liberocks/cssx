@@ -2,6 +2,7 @@ import type { PluginObj, PluginPass } from '@babel/core';
 import type * as babelTypes from '@babel/types';
 import { relative, resolve, sep } from 'node:path';
 
+import { resolveCssxBuildId } from './classes/class-name-build-scope';
 import { createPluginFileState } from './state/create-plugin-file-state';
 import { finalizePluginFile } from './state/finalize-plugin-file';
 import type { CssxPluginOptions } from './state/plugin-types';
@@ -39,23 +40,25 @@ export default function cssxBabelPlugin(
   let state = createPluginFileState(options);
   let fileName = '';
   let foldedProps: FoldedPropsCall[] = [];
+  let buildId: string | undefined;
 
   return {
     name: '@cssxio/babel-plugin',
     visitor: {
       Program: {
         enter(_path, babelState) {
-          fileOptions =
-            (options.mode ?? babelState.file.opts.envName) === 'development'
-              ? { ...options, mode: 'development', stableClassNames: false }
-              : options;
+          const development = (options.mode ?? babelState.file.opts.envName) === 'development';
+          buildId = development ? undefined : resolveCssxBuildId(options.buildId);
+          fileOptions = development
+            ? { ...options, mode: 'development', stableClassNames: false, buildId: undefined }
+            : { ...options, mode: 'production', buildId };
           const sourceFileName = babelState.file.opts.filename ?? '';
           fileName =
             options.stableClassNameFileName ??
             (options.stableClassNames && sourceFileName
               ? relative(process.cwd(), resolve(sourceFileName)).replaceAll(sep, '/')
               : sourceFileName);
-          state = createPluginFileState(fileOptions);
+          state = createPluginFileState({ ...fileOptions, buildId });
           foldedProps = [];
         },
         exit(path, babelState) {

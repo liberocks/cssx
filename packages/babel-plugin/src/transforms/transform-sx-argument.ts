@@ -24,7 +24,7 @@ export function transformSxArgument(
     return undefined;
   }
   if (types.isStringLiteral(node)) {
-    if (!context.sourceClassNames && isGeneratedClassNames(node.value)) {
+    if (!context.sourceClassNames && isGeneratedClassNames(node.value, context.buildId)) {
       return node;
     }
     return types.stringLiteral(compileSxString(node.value, context, node.loc?.start));

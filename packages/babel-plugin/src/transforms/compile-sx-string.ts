@@ -8,6 +8,7 @@ import {
 } from '@cssxio/compiler';
 
 import { atomicClassesForStyle } from '../classes/atomic-classes-for-style';
+import { scopeClassName } from '../classes/class-name-build-scope';
 import { markEmittedClassNames } from '../classes/mark-emitted-class-names';
 import { stableCompositeName } from '../classes/stable-composite-name';
 import { structuralClassesForStyle } from '../classes/structural-classes-for-style';
@@ -26,6 +27,8 @@ export interface CompileSxStringContext {
   readonly stableClassNames?: boolean;
   /** Selects stable identities independent of utility literal lengths. */
   readonly stableClassNameStrategy?: 'source-location' | 'module-order';
+  /** Production build identifier appended to generated class names. */
+  readonly buildId?: string;
   /** Stable file identity used for development composite names. */
   readonly fileName: string;
   /** Stable identity for this `sx()` call when development uses module-order naming. */
@@ -101,12 +104,12 @@ export function compileSxString(
   }
   const compositeClassName = context.stableClassNames
     ? context.stableClassNameIdentity
-      ? stableCompositeName(
+      ? scopeStableCompositeName(
           context.fileName,
-          undefined,
           `${context.stableClassNameIdentity}:segment:${context.stableClassNameSegment!.value++}`,
+          context.buildId,
         )
-      : stableCompositeName(context.fileName, location, 'sx')
+      : scopeStableCompositeNameAtLocation(context.fileName, location, context.buildId)
     : result.classNames.inline!;
   const className = context.stableClassNames
     ? [compositeClassName, ...structuralClassesForStyle(result.styles.inline!), ...unknown].filter(Boolean).join(' ')
@@ -125,6 +128,22 @@ export function compileSxString(
   }
   markEmittedClassNames(className, context.state);
   return className;
+}
+
+/** Appends the production build identifier to a source-addressed composite. */
+function scopeStableCompositeName(fileName: string, kind: string, buildId: string | undefined): string {
+  const className = stableCompositeName(fileName, undefined, kind);
+  return buildId ? scopeClassName(className, buildId) : className;
+}
+
+/** Appends the production build identifier to a source-addressed `sx()` class. */
+function scopeStableCompositeNameAtLocation(
+  fileName: string,
+  location: { readonly line: number; readonly column: number } | undefined,
+  buildId: string | undefined,
+): string {
+  const className = stableCompositeName(fileName, location, 'sx');
+  return buildId ? scopeClassName(className, buildId) : className;
 }
 
 /** Whether a failure means an individual sx token cannot produce CSS. */

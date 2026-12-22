@@ -635,17 +635,18 @@ void props;
       const classValues = [...htmlText.matchAll(/class="([^"]*)"/g)].map((match) => match[1] ?? '');
       const cssxClassValues = classValues.filter(
         (classNames) =>
-          classNames.length > 0 && classNames.split(' ').every((className) => /^s[0-9A-Za-z]+x?$/.test(className)),
+          classNames.length > 0 &&
+          classNames.split(' ').every((className) => /^s[0-9A-Za-z]+x?-b[A-Za-z0-9_-]{1,64}$/.test(className)),
       );
 
       expect(cssxClassValues.length).toBeGreaterThan(0);
       expect(
         cssxClassValues.every((classNames) =>
-          classNames.split(' ').every((className) => /^s[0-9A-Za-z]+x?$/.test(className)),
+          classNames.split(' ').every((className) => /^s[0-9A-Za-z]+x?-b[A-Za-z0-9_-]{1,64}$/.test(className)),
         ),
       ).toBe(true);
       expect(htmlText).not.toContain('class="rounded-md');
-      expect(gzipSync(html).byteLength + gzipSync(css).byteLength).toBeLessThan(2_210);
+      expect(gzipSync(html).byteLength + gzipSync(css).byteLength).toBeLessThan(2_300);
     } finally {
       if (createdExampleLink) {
         await rm(exampleNodeModules, { force: true });
@@ -672,16 +673,16 @@ void props;
       gzip: 211_000,
       brotli: 118_000,
     });
-    // Development source traces add a small compiler path while raw and Brotli sizes stay within budget.
+    // Per-build scopes add generated ID resolution and allocator wrapping to production transforms.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
-      raw: 21_500,
-      gzip: 6_700,
-      brotli: 6_050,
+      raw: 23_500,
+      gzip: 7_700,
+      brotli: 6_900,
     });
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.cjs', {
-      raw: 22_300,
-      gzip: 6_910,
-      brotli: 6_250,
+      raw: 24_200,
+      gzip: 7_900,
+      brotli: 7_100,
     });
     await expectArtifactWithinBudget(`packages/unplugin/dist/${adapterChunk}`, {
       raw: 36_500,
@@ -689,10 +690,10 @@ void props;
       brotli: 12_400,
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
-      // Development traces and multi-app HMR coordination add a small adapter control path.
-      raw: 79_600,
-      gzip: 26_500,
-      brotli: 23_200,
+      // Development traces, multi-app HMR coordination, and per-build scopes share this adapter path.
+      raw: 82_000,
+      gzip: 27_000,
+      brotli: 24_000,
     });
   }, 30_000);
 

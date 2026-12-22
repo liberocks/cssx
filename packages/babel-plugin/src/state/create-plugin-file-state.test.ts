@@ -6,7 +6,9 @@ import { createPluginFileState } from './create-plugin-file-state';
 it('uses a configured shared class allocator', () => {
   const classNameAllocator = createClassNameAllocator();
 
-  expect(createPluginFileState({ classNameAllocator }).classNameAllocator).toBe(classNameAllocator);
+  expect(createPluginFileState({ classNameAllocator, mode: 'development' }).classNameAllocator).toBe(
+    classNameAllocator,
+  );
 });
 
 it('creates independent per-file collections when no allocator is supplied', () => {

@@ -16,6 +16,8 @@ export interface CssxPluginOptions {
   readonly theme?: string;
   /** Options that control generated class names. */
   readonly className?: ClassNameOptions;
+  /** Shared production class-name scope for independently run build processes. */
+  readonly buildId?: string;
   /** Shared allocator used by a bundler to name classes across source modules. */
   readonly classNameAllocator?: ClassNameAllocator;
   /** Controls how aggressively static styles share generated class fragments. */

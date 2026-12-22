@@ -235,5 +235,10 @@ export function compileStaticSxCalls(
 
 /** Checks whether the value contains only previously generated CSSX class names. */
 function isGeneratedClassNames(value: string): boolean {
-  return /^(?:s[0-9A-Za-z]+x|d[0-9a-z]+x)(?:\s+(?:s[0-9A-Za-z]+x|d[0-9a-z]+x))*$/.test(value);
+  return (
+    Boolean(value) &&
+    value
+      .split(/\s+/)
+      .every((className) => /^(?:s[0-9A-Za-z]+x|d[0-9a-z]+x)(?:-b[A-Za-z0-9_-]{1,64})?$/.test(className))
+  );
 }

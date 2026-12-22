@@ -94,6 +94,8 @@ export interface CssxPluginOptions {
   readonly reusabilityBudget?: ReusabilityBudget;
   /** Options that control generated class names. */
   readonly className?: ClassNameOptions;
+  /** Shared production class-name scope for independently run build processes. */
+  readonly buildId?: string;
   /** Allocator shared across transforms in this process. Cannot be serialized. */
   readonly classNameAllocator?: import('@cssxio/compiler').ClassNameAllocator;
   /** Generated composite naming strategy. Defaults to allocated serial names. */

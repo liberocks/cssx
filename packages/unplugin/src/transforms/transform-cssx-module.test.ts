@@ -22,6 +22,36 @@ it('compiles CSSX source into transformed JavaScript and utility rules', async (
   expect(result?.candidates).toHaveProperty('p-4');
 });
 
+it.each(['serial', 'hash', 'source'] as const)(
+  'changes %s production class names for each build and keeps each stylesheet in sync',
+  async (naming) => {
+    const source = `import { sx } from '@cssxio/cssx'; export const className = sx('p-4 bg-blue-500');`;
+    const first = await transformCssxModule(source, '/project/styles.ts', {
+      mode: 'production',
+      naming,
+      buildId: 'release-one',
+      sourceMap: false,
+    });
+    const second = await transformCssxModule(source, '/project/styles.ts', {
+      mode: 'production',
+      naming,
+      buildId: 'release-two',
+      sourceMap: false,
+    });
+
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(first?.code).toContain('-brelease-one');
+    expect(second?.code).toContain('-brelease-two');
+    expect(first?.code).not.toBe(second?.code);
+    expect(serializeCss(first?.rules ?? [])).toContain('-brelease-one');
+    expect(serializeCss(second?.rules ?? [])).toContain('-brelease-two');
+    expect(serializeCss(first?.rules ?? []).replaceAll('-brelease-one', '-bBUILD')).toBe(
+      serializeCss(second?.rules ?? []).replaceAll('-brelease-two', '-bBUILD'),
+    );
+  },
+);
+
 it('evaluates policy rules for static candidates inside nested expressions and retains a machine report', async () => {
   const result = await transformCssxModule(
     `import { sx } from '@cssxio/cssx';\nexport const className = sx(enabled ? 'bg-[#ff0000]' : 'bg-[#0000ff]');`,

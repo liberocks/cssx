@@ -131,7 +131,9 @@ describe('CSSX Babel plugin', () => {
     expect(result?.code).not.toContain('@cssxio/cssx');
     expect(result?.code).toContain('className');
     expect(Object.keys(metadata.candidates)).toHaveLength(2);
-    expect(Object.values(metadata.candidates).every((className) => /^s[0-9A-Za-z]+x$/.test(className))).toBe(true);
+    expect(
+      Object.values(metadata.candidates).every((className) => /^s[0-9A-Za-z]+x-b[A-Za-z0-9_-]+$/.test(className)),
+    ).toBe(true);
   });
 
   it('interns repeated static props output without retaining the runtime import', () => {
@@ -238,7 +240,8 @@ describe('CSSX Babel plugin', () => {
       );
     const first = transform('p-4');
     const second = transform('px-8 py-3');
-    const classNames = (result: NonNullable<typeof first>) => result.code?.match(/d[a-z0-9]+/g) ?? [];
+    const classNames = (result: NonNullable<typeof first>) =>
+      result.code?.match(/\bd[a-z0-9]+x(?:-b[A-Za-z0-9_-]+)?\b/g) ?? [];
 
     expect(classNames(first!)).toEqual(classNames(second!));
   });
@@ -256,7 +259,8 @@ describe('CSSX Babel plugin', () => {
       );
     const first = transform('p-4');
     const second = transform('px-8 py-3');
-    const classNames = (result: NonNullable<typeof first>) => result.code?.match(/d[a-z0-9]+/g) ?? [];
+    const classNames = (result: NonNullable<typeof first>) =>
+      result.code?.match(/\bd[a-z0-9]+x(?:-b[A-Za-z0-9_-]+)?\b/g) ?? [];
 
     expect(classNames(first!)).toHaveLength(2);
     expect(classNames(second!)).toEqual(classNames(first!));
@@ -748,5 +752,5 @@ it('uses the Babel environment for readable class names and honors an explicit p
       plugins: [[cssxBabelPlugin, { mode }]],
     })?.code;
   expect(transformWithMode()).toContain('"p-4 hover:bg-blue-600"');
-  expect(transformWithMode('production')).toMatch(/cls = "s[0-9a-z]+x"/);
+  expect(transformWithMode('production')).toMatch(/cls = "s[0-9a-z]+x-b[A-Za-z0-9_-]+"/);
 });

@@ -56,10 +56,11 @@ describe('project source scanning', () => {
         naming: 'serial',
         coordination: 'manifest',
         manifestPath,
+        buildId: 'project-build',
       });
       const [module] = modules;
       expect(module).toBeDefined();
-      expect(Object.keys(module!.composites ?? {})).toEqual(['s0x']);
+      expect(Object.keys(module!.composites ?? {})).toEqual(['s0x-bproject-build']);
       expect(await readFile(manifestPath, 'utf8')).toContain('s0x');
       await expect(
         updateProjectScanModule(
@@ -73,7 +74,7 @@ describe('project source scanning', () => {
         ),
       ).resolves.toBe(false);
       const stylesheet = await compileCssxStylesheet(modules, undefined, undefined, false);
-      expect(stylesheet.css).toContain('.s0x');
+      expect(stylesheet.css).toContain('.s0x-bproject-build');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -660,11 +661,15 @@ describe('project source scanning', () => {
         "import { sx } from '@cssxio/cssx';\n\n<div className={sx('p-4')}>Styled</div>",
       );
 
-      const modules = await scanProjectCssxSourceModules(root, { sourceMap: false, preflight: false });
+      const modules = await scanProjectCssxSourceModules(root, {
+        sourceMap: false,
+        preflight: false,
+        buildId: 'project-build',
+      });
 
       expect(modules).toHaveLength(1);
       expect(modules[0]?.candidates).toHaveProperty('p-4');
-      expect(modules[0]?.candidates['p-4']).toBe('s0x');
+      expect(modules[0]?.candidates['p-4']).toBe('s0x-bproject-build');
       expect(modules[0]?.composites).toEqual({});
     } finally {
       await rm(root, { recursive: true, force: true });
