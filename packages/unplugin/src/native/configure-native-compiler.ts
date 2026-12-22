@@ -48,6 +48,7 @@ export function configureNativeCompiler({
   const compilationOptions = development ? developmentPluginOptions(options) : options;
   const compilationSourceMap = compilationOptions.sourceMap ?? sourceMap;
   let coordinatorStartup: Promise<() => void> | undefined;
+  let developmentStylesheetFile: string | undefined;
   if (development) {
     let compilationRuns = 0;
     let previousBundleSignature: string | undefined;
@@ -78,6 +79,7 @@ export function configureNativeCompiler({
         return;
       }
       const styleSheetFile = resolve(compiler.context, '.cssx/native.css');
+      developmentStylesheetFile = styleSheetFile;
       let developmentHmr: typeof sharedNativeState.developmentHmr;
       let notifyRevision = 0;
       let notifyPending: Promise<void> | undefined;
@@ -149,13 +151,13 @@ export function configureNativeCompiler({
         async (stop) => {
           stop();
           const runtime = await import('@cssxio/unplugin/internal/development-runtime');
-          runtime.stopNextDevelopmentServer(compiler.context);
+          runtime.stopNextDevelopmentServer(compiler.context, developmentStylesheetFile);
           sharedNativeState.developmentHmr = undefined;
           sharedNativeState.developmentStylesheet = undefined;
         },
         async () => {
           const runtime = await import('@cssxio/unplugin/internal/development-runtime');
-          runtime.stopNextDevelopmentServer(compiler.context);
+          runtime.stopNextDevelopmentServer(compiler.context, developmentStylesheetFile);
           sharedNativeState.developmentHmr = undefined;
           sharedNativeState.developmentStylesheet = undefined;
         },

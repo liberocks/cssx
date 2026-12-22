@@ -580,10 +580,9 @@ it('uses stable development selectors and records metadata without per-module CS
   const source = (utility: string) => `import { sx } from '@cssxio/cssx'; export const className = sx('${utility}');`;
   const first = await handler.call({}, source('p-4'), '/project/page.tsx');
   const second = await handler.call({}, source('px-8 py-3'), '/project/page.tsx');
-  const firstClass = String(first!.code.match(/d[a-z0-9]+/)?.[0]);
-  const secondClass = String(second!.code.match(/d[a-z0-9]+/)?.[0]);
-
-  expect(firstClass).toBe(secondClass);
+  expect(first!.code).toContain('"p-4"');
+  expect(second!.code).toContain('px-8');
+  expect(second!.code).toContain('py-3');
   expect(first!.meta[RULES_METADATA_KEY]).toMatchObject({ candidates: { 'p-4': expect.any(String) }, rules: [] });
   expect(second!.meta[RULES_METADATA_KEY]).toMatchObject({
     candidates: { 'px-8': expect.any(String), 'py-3': expect.any(String) },

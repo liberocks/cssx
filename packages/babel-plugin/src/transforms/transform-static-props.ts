@@ -1,6 +1,6 @@
 import type { NodePath } from '@babel/core';
 import type * as babelTypes from '@babel/types';
-import { composeCompiledStyles, packedAtomicClasses } from '@cssxio/compiler';
+import { composeCompiledStyles, composeSource } from '@cssxio/compiler';
 
 import { resolveStyleArgument } from '../analysis/resolve-style-argument';
 import { markEmittedClassNames } from '../classes/mark-emitted-class-names';
@@ -58,7 +58,7 @@ export function transformStaticProps({
     }
   }
   if (options.mode === 'development') {
-    const className = [...new Set(packedAtomicClasses(styles.flatMap((style) => style._)))].join(' ');
+    const className = composeSource(styles, state);
     markEmittedClassNames(className, state);
     foldedProps.push({ path, className });
     return;

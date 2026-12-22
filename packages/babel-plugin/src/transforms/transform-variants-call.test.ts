@@ -109,6 +109,17 @@ it('uses stable anchors for named and inline recipes in both development strateg
   expect(moduleOrder?.metadata).toBeDefined();
 });
 
+it('records authored class compositions for development variant recipes', () => {
+  const result = transform(
+    `import { variants } from '@cssxio/cssx'; export const button = variants({ base: 'p-4', variants: { size: { compact: 'px-2' } } });`,
+    { mode: 'development' },
+  );
+  const metadata = result?.metadata as
+    { readonly cssx?: { readonly traces: readonly { readonly candidates: readonly string[] }[] } } | undefined;
+
+  expect(metadata?.cssx?.traces).toEqual(expect.arrayContaining([expect.objectContaining({ candidates: ['p-4'] })]));
+});
+
 it('uses zero-valued source coordinates when a transformed AST has no locations', () => {
   const call = types.callExpression(types.identifier('variants'), [
     types.objectExpression([

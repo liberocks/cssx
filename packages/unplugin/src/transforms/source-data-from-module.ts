@@ -13,12 +13,14 @@ export function sourceDataFromModule(module: ModuleWithCssxRules, metadataKey: s
   if (!value || typeof value !== 'object') {
     return undefined;
   }
-  const { id, candidates, composites, compositionCandidates, atomicClasses, origins } = value as StoredCssxSourceModule;
+  const { id, candidates, composites, compositionCandidates, compositionTraces, atomicClasses, origins } =
+    value as StoredCssxSourceModule;
   return {
     id: typeof id === 'string' ? id : '',
     candidates: candidates && typeof candidates === 'object' ? candidates : {},
     composites: composites && typeof composites === 'object' ? composites : {},
     ...(compositionCandidates && typeof compositionCandidates === 'object' ? { compositionCandidates } : {}),
+    ...(Array.isArray(compositionTraces) ? { compositionTraces } : {}),
     ...(Array.isArray(atomicClasses) ? { atomicClasses } : {}),
     origins: origins && typeof origins === 'object' ? origins : {},
   };

@@ -672,15 +672,15 @@ void props;
       gzip: 210_000,
       brotli: 118_000,
     });
-    // Standalone Babel mode selection adds a small build-time branch for readable development output.
+    // Development source traces add a small compiler path while raw and Brotli sizes stay within budget.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
       raw: 21_500,
-      gzip: 6_675,
+      gzip: 6_700,
       brotli: 6_050,
     });
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.cjs', {
       raw: 22_300,
-      gzip: 6_900,
+      gzip: 6_910,
       brotli: 6_250,
     });
     await expectArtifactWithinBudget(`packages/unplugin/dist/${adapterChunk}`, {
@@ -689,10 +689,10 @@ void props;
       brotli: 12_400,
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
-      // Development naming and static-watch refresh add a small adapter control path.
-      raw: 79_000,
+      // Development traces and multi-app HMR coordination add a small adapter control path.
+      raw: 79_600,
       gzip: 26_000,
-      brotli: 23_000,
+      brotli: 23_200,
     });
   }, 30_000);
 

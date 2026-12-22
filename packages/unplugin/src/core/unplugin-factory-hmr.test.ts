@@ -279,7 +279,7 @@ it('starts and closes the Rollup development coordinator only in watch mode', as
     );
     await plugin.rollup.closeWatcher();
     expect(stop).toHaveBeenCalledOnce();
-    expect(mocks.stopServer).toHaveBeenCalledWith(projectRoot);
+    expect(mocks.stopServer).toHaveBeenCalledWith(projectRoot, join(projectRoot, '.cssx/rollup.css'));
 
     plugin.rollup.buildStart.call({ meta: { watchMode: true } });
     await vi.waitFor(() => expect(warning).toHaveBeenCalledWith(expect.stringContaining('Rollup coordinator failed')));

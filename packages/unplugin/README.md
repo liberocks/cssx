@@ -381,10 +381,10 @@ splits class tokens at whitespace. If another stylesheet defines the same
 utility selector, normal CSS cascade rules apply.
 
 The development stylesheet stream updates CSS independently of JavaScript.
-Edits that change a class string also need JavaScript HMR. Static watch builds refresh the browser after writing changed bundles when the
-CSSX browser bridge is connected. Keep the
-generated stylesheet in the initial document so CSS is available before the
-first update.
+Edits that change a class string also need JavaScript HMR. After a successful
+static watch build, CSSX refreshes browsers connected to that output when its
+CSSX source signature changes. Keep the generated stylesheet in the initial
+document so CSS is available before the first update.
 
 CSS source maps are off by default during development to reduce stylesheet compilation time and memory use. Set `sourceMap: true` when you need to debug generated CSS mappings; production keeps the default source map behavior.
 

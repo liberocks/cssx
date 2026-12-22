@@ -71,7 +71,12 @@ for (const adapter of adapters) {
         await expect(page.locator('#target')).toHaveCSS('padding-top', expected);
         await expect(page.locator('#unchanged')).toHaveClass('p-2');
         await expect(page.locator('#unchanged')).toHaveCSS('padding-top', '8px');
-        const refreshedAt = await page.evaluate(() => performance.timeOrigin);
+        const refreshedAt = await page.evaluate(
+          () =>
+            new Promise<number>((resolve) =>
+              requestAnimationFrame(() => resolve(performance.timeOrigin + performance.now())),
+            ),
+        );
         measurements.push(refreshedAt - savedAt);
         const nextDocumentLoads = await page.evaluate(() => Number(sessionStorage.getItem('__cssxDocumentLoads')));
         expect(nextDocumentLoads).toBeGreaterThan(documentLoads);

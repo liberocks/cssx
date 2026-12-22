@@ -254,7 +254,7 @@ it('starts and stops the shared coordinator around a native development watch', 
     onWatchRun?.(watchedCompiler);
     onWatchClose?.();
     await vi.waitFor(() => expect(stopCoordinator).toHaveBeenCalledOnce());
-    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project');
+    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project', '/project/.cssx/native.css');
   } finally {
     if (previousNodeEnv === undefined) {
       delete process.env.NODE_ENV;
@@ -402,7 +402,9 @@ it('stops the development server when coordinator startup fails', async () => {
     const notify = (mocks.nativeBuildState.mock.results[0]?.value as NativeBuildState).notifyDevelopmentStylesheet!;
     await expect(notify()).resolves.toBeUndefined();
     onWatchClose?.();
-    await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project'));
+    await vi.waitFor(() =>
+      expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project', '/project/.cssx/native.css'),
+    );
   } finally {
     warning.mockRestore();
     if (previousNodeEnv === undefined) {

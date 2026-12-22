@@ -125,13 +125,16 @@ it('starts and disposes the development coordinator and uses manifest project me
     await expect(developmentHooks.getDevelopmentHmrConnection()).resolves.toBe(connection);
     expect(mocks.startDevelopmentCoordinator).toHaveBeenCalledWith(
       root,
-      join(root, '.cssx/esbuild.css'),
+      expect.stringMatching(/\.cssx\/esbuild\/[a-f\d]{64}\.css$/u),
       expect.objectContaining({ mode: 'development', coordination: 'memory' }),
       connection,
     );
     onDispose?.();
     await vi.waitFor(() => expect(stopCoordinator).toHaveBeenCalledOnce());
-    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith(root);
+    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith(
+      root,
+      expect.stringMatching(/\.cssx\/esbuild\/[a-f\d]{64}\.css$/u),
+    );
 
     const scanRoot = join(root, 'manifest');
     const manifestHooks = createUniversalEsbuildHooks({

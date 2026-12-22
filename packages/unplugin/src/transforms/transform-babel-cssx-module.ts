@@ -29,6 +29,11 @@ interface CssxMetadata {
   readonly composites: Readonly<Record<string, readonly string[]>>;
   /** Source utility order retained for static `sx()` compositions. */
   readonly compositionCandidates?: Readonly<Record<string, readonly string[]>>;
+  /** Full source order for a development composition, separate from per-selector contributors. */
+  readonly traces?: ReadonlyArray<{
+    readonly classNames: readonly string[];
+    readonly candidates: readonly string[];
+  }>;
   /** Atomic classes required by compiled styles that survive to runtime. */
   readonly atomicClasses: readonly string[];
   /** Source with CSSX utility literals removed. */
@@ -84,8 +89,16 @@ export async function transformBabelCssxModule(
     ...(inputSourceMap ? { inputSourceMap } : {}),
   }))!;
   const metadata = transformed.metadata as unknown as { readonly cssx: CssxMetadata };
-  const { candidates, origins, composites, compositionCandidates, atomicClasses, cssOnlySignature, diagnostics } =
-    metadata.cssx;
+  const {
+    candidates,
+    origins,
+    composites,
+    compositionCandidates,
+    traces: compositionTraces,
+    atomicClasses,
+    cssOnlySignature,
+    diagnostics,
+  } = metadata.cssx;
   const candidateNames = Object.keys(candidates);
   const policySource = policySourcePath(sourceId, transformOptions.policyRoot ?? process.cwd());
   const policyReport = options.policy
@@ -127,7 +140,9 @@ export async function transformBabelCssxModule(
               candidateNames,
               theme,
               { darkMode: options.darkMode },
-              Object.fromEntries(Object.entries(candidates).filter(([candidate]) => /\s/u.test(candidate))),
+              Object.fromEntries(
+                Object.entries(candidates).filter(([candidate, classNames]) => candidate !== classNames),
+              ),
             )
           ).css
         : (
@@ -147,6 +162,7 @@ export async function transformBabelCssxModule(
     candidates,
     composites,
     compositionCandidates,
+    compositionTraces,
     atomicClasses,
     origins,
     cssOnlySignature: options.mode === 'development' ? sourceSignature(transformed.code!) : cssOnlySignature,

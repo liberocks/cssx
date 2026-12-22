@@ -57,9 +57,11 @@ export function compileUtilityCandidate(options: CompileUtilityCandidateOptions)
     };
   }
 
-  const generatedClasses = escapeSourceSelectors
-    ? [className(candidate)]
-    : readGeneratedClassNames(candidate, className(candidate));
+  const allocatedClassName = className(candidate);
+  const generatedClasses =
+    escapeSourceSelectors && allocatedClassName === candidate
+      ? [candidate]
+      : readGeneratedClassNames(candidate, allocatedClassName);
   const compiledClassName = generatedClasses.join(' ');
   const liveClasses = selectLiveGeneratedClasses(generatedClasses, includedClasses, selectorAliases);
   if (liveClasses.length === 0) {

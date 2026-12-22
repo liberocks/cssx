@@ -187,6 +187,7 @@ export function createCssxDebugReport(
   for (const module of [...modules].sort((left, right) => left.id.localeCompare(right.id))) {
     const moduleSource = normalizeSourceId(module.id, root);
     const utilitiesByAtom = new Map<string, string[]>();
+    const tracedSourceClasses = new Set<string>();
     for (const [candidate, classValue] of Object.entries(module.candidates)) {
       const classNames = classValue.split(/\s+/).filter(Boolean);
       classesByCandidate.set(`${module.id}\0${candidate}`, classNames);
@@ -273,7 +274,76 @@ export function createCssxDebugReport(
       }
       entries.set(className, existing);
     }
+    for (const composition of module.compositionTraces ?? []) {
+      const trace = traceComposition(
+        composition.candidates,
+        (candidate) => recipeFor(candidate),
+        (candidate) => classNamesForCandidate(candidate, module.id),
+      );
+      for (const className of composition.classNames) {
+        const contributesCss = composition.candidates.some((candidate) =>
+          classNamesForCandidate(candidate, module.id).includes(className),
+        );
+        if (!contributesCss) {
+          continue;
+        }
+        tracedSourceClasses.add(className);
+        const fragment = fragmentFor(className);
+        for (const candidate of composition.candidates) {
+          const sourceOrigin = module.origins?.[candidate];
+          const contributor: CssxDebugContributor = {
+            candidate,
+            source: moduleSource,
+            line: (sourceOrigin?.line ?? 0) + 1,
+            column: (sourceOrigin?.column ?? 0) + 1,
+          };
+          const candidateClasses = classNamesForCandidate(candidate, module.id);
+          const atomCount = recipeFor(candidate)?.atoms.length ?? 0;
+          for (let index = 0; index < atomCount; index++) {
+            const atomClassName = candidateClasses[index] ?? className;
+            const supersededByClass = trace.conflicts.some(
+              (conflict) =>
+                conflict.supersededCandidate === candidate &&
+                conflict.supersededClassName === atomClassName &&
+                conflict.winningClassName === className,
+            );
+            if (atomClassName !== className && !supersededByClass) {
+              continue;
+            }
+            addContributors(fragment, candidate, contributor);
+            addDeclarations(
+              fragment,
+              candidate,
+              atomClassName,
+              index,
+              recipeFor(candidate),
+              /* v8 ignore next -- traceComposition records an outcome for every resolved recipe atom. */
+              trace.outcomeByAtom.get(`${candidate}\0${index}`) ?? 'unresolved',
+            );
+          }
+        }
+        for (const conflict of trace.conflicts) {
+          if (conflict.winningClassName === className) {
+            fragment.conflicts.set(conflictKey(conflict), conflict);
+          }
+        }
+        const firstCandidate = composition.candidates[0]!;
+        const existing = entries.get(className) ?? {
+          module: moduleSource,
+          utilities: new Set<string>(),
+          line: module.origins?.[firstCandidate]?.line ?? 0,
+          column: module.origins?.[firstCandidate]?.column ?? 0,
+        };
+        for (const candidate of composition.candidates) {
+          existing.utilities.add(candidate);
+        }
+        entries.set(className, existing);
+      }
+    }
     for (const [className, candidates] of Object.entries(module.compositionCandidates ?? {})) {
+      if (tracedSourceClasses.has(className)) {
+        continue;
+      }
       if (Object.hasOwn(module.composites ?? {}, className)) {
         continue;
       }

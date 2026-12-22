@@ -9,6 +9,7 @@ it('normalizes malformed and valid CSSX metadata values', () => {
     candidates: {},
     composites: {},
     compositionCandidates: {},
+    compositionTraces: [],
     origins: {},
     cssOnlySignature: '',
   });

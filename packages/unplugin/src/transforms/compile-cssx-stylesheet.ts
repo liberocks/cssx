@@ -149,9 +149,7 @@ export async function compileCssxStylesheet(
         names,
         theme,
         { darkMode },
-        Object.fromEntries(
-          Object.entries(candidates).filter(([candidate, name]) => candidate !== name && /\s/u.test(candidate)),
-        ),
+        Object.fromEntries(Object.entries(candidates).filter(([candidate, name]) => candidate !== name)),
       )
     : await compileUtilities(
         names,

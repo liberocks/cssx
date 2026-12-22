@@ -11,6 +11,7 @@ export interface CompiledCandidate {
   readonly classification: UtilityConflictRecord;
   readonly atoms: ReturnType<typeof getUtilityAtoms>;
   readonly atomSemantics: readonly UtilityConflictRecord[];
+  readonly fallbackCss?: string;
 }
 
 /**
@@ -36,6 +37,7 @@ export function compileCandidates(
       classification,
       atoms: recipe.atoms,
       atomSemantics: recipe.atoms.map((atom) => atomSemantics(atom, classification)),
+      ...(recipe.fallbackCss !== undefined ? { fallbackCss: recipe.fallbackCss } : {}),
     });
   }
   return compiled;

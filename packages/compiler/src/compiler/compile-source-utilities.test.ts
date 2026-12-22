@@ -27,10 +27,10 @@ it('uses an optional safe source class selector for a candidate', async () => {
   expect(result.css).not.toContain('.grid-cols-');
 });
 
-it('rejects unsafe or multiple source aliases', async () => {
-  await expect(compileSourceUtilities(['p-1'], '', {}, { 'p-1': 'safe bad' })).rejects.toThrow(
-    'exactly one safe class name',
-  );
+it('accepts multiple safe atom aliases and rejects unsafe source aliases', async () => {
+  const atomized = await compileSourceUtilities(['size-4'], '', {}, { 'size-4': 'size-width size-height' });
+  expect(atomized.css).toContain('.size-width{width:calc(0.25rem * 4);}');
+  expect(atomized.css).toContain('.size-height{height:calc(0.25rem * 4);}');
   await expect(compileSourceUtilities(['p-1'], '', {}, { 'p-1': 'bad!name' })).rejects.toThrow(
     'unsafe generated class name',
   );

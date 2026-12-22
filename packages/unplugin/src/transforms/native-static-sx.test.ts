@@ -47,6 +47,7 @@ describe('compileStaticSxCalls', () => {
       candidates: babelResult?.candidates,
       composites: babelResult?.composites,
       compositionCandidates: expect.any(Object),
+      compositionTraces: babelResult?.compositionTraces,
       atomicClasses: babelResult?.atomicClasses,
       origins: babelResult?.origins,
     });

@@ -54,6 +54,60 @@ describe('CSSX Babel plugin', () => {
     expect(candidates).toEqual(['p-4', 'p-8']);
   });
 
+  it('keeps authored development names and separates selector contributors from the full trace', () => {
+    const result = transform(`import { sx } from '@cssxio/cssx'; export const className = sx('size-4 w-2');`, {
+      mode: 'development',
+    });
+    const metadata = (
+      result?.metadata as unknown as {
+        readonly cssx: {
+          readonly compositionCandidates: Readonly<Record<string, readonly string[]>>;
+          readonly traces: readonly {
+            readonly classNames: readonly string[];
+            readonly candidates: readonly string[];
+          }[];
+        };
+      }
+    ).cssx;
+    const output = result?.code ?? '';
+
+    expect(output).toContain('size-4');
+    expect(output).toContain('w-2');
+    expect(output).toContain('cssx-dev-atom-');
+    expect(metadata.compositionCandidates['w-2']).toEqual(['w-2']);
+    expect(metadata.traces).toContainEqual(expect.objectContaining({ candidates: ['size-4', 'w-2'] }));
+  });
+
+  it('does not add development composition traces to production metadata', () => {
+    const result = transform(`import { sx } from '@cssxio/cssx'; export const className = sx('p-4 p-8');`, {
+      mode: 'production',
+    });
+    const metadata = (result?.metadata as unknown as { readonly cssx: Readonly<Record<string, unknown>> }).cssx;
+
+    expect(metadata).not.toHaveProperty('traces');
+  });
+
+  it('keeps create selectors mapped only to their own contributors', () => {
+    const result = transform(
+      `import * as cssx from '@cssxio/cssx'; const styles = cssx.create({ root: 'p-4 p-8' }); export const props = cssx.props(styles.root);`,
+      { mode: 'development' },
+    );
+    const metadata = (
+      result?.metadata as unknown as {
+        readonly cssx: {
+          readonly compositionCandidates: Readonly<Record<string, readonly string[]>>;
+          readonly traces: readonly {
+            readonly classNames: readonly string[];
+            readonly candidates: readonly string[];
+          }[];
+        };
+      }
+    ).cssx;
+
+    expect(metadata.compositionCandidates['p-8']).toEqual(['p-8']);
+    expect(metadata.traces).toContainEqual(expect.objectContaining({ candidates: ['p-4', 'p-8'] }));
+  });
+
   it('extracts create styles and folds fully static props calls', () => {
     const result = transformSync(
       `

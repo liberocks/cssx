@@ -23,11 +23,7 @@ export async function compileSourceUtilities(
       return candidate;
     }
     const sourceClassName = sourceClassNames[candidate]!;
-    const classNames = readGeneratedClassNames(candidate, sourceClassName);
-    if (classNames.length !== 1) {
-      throw new Error(`CSSX source aliases must contain exactly one safe class name for utility "${candidate}".`);
-    }
-    return classNames[0]!;
+    return readGeneratedClassNames(candidate, sourceClassName).join(' ');
   };
   return compileUtilityList(candidates, className, themeCss, {}, undefined, variantOptions, true);
 }

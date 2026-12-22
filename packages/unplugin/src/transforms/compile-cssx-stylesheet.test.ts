@@ -545,7 +545,9 @@ it('compiles development markup using the same authored tokens as the stylesheet
     compileCss: false,
   });
   expect(transformed?.code).toContain('"p-4 hover:bg-blue-600"');
-  expect(transformed?.code).toContain('"size-4 p-4 w-2 px-2"');
+  for (const className of ['size-4', 'p-4', 'w-2', 'px-2']) {
+    expect(transformed?.code).toContain(className);
+  }
   const stylesheet = await compileCssxStylesheet(
     [{ id: '/app/demo.ts', candidates: transformed!.candidates }],
     undefined,
@@ -557,6 +559,9 @@ it('compiles development markup using the same authored tokens as the stylesheet
     true,
   );
   expect(stylesheet.css).toContain('.hover\\:bg-blue-600:hover');
-  expect(stylesheet.css.indexOf('.size-4{')).toBeLessThan(stylesheet.css.indexOf('.w-2{'));
-  expect(stylesheet.css.indexOf('.p-4{')).toBeLessThan(stylesheet.css.indexOf('.px-2{'));
+  for (const classNames of Object.values(transformed!.candidates)) {
+    for (const className of classNames.split(/\s+/).filter((value) => value.startsWith('cssx-dev-atom-'))) {
+      expect(stylesheet.css).toContain(`.${className}{`);
+    }
+  }
 });

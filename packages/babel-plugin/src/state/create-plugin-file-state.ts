@@ -10,6 +10,7 @@ import type { CssxPluginOptions, FileState } from './plugin-types';
  */
 export function createPluginFileState(options: CssxPluginOptions): FileState {
   return {
+    dev: options.mode === 'development',
     classNameAllocator: options.classNameAllocator ?? createClassNameAllocator(options.className),
     styles: new Map(),
     styleCandidates: new Map(),
@@ -20,6 +21,7 @@ export function createPluginFileState(options: CssxPluginOptions): FileState {
     liveCandidates: new Set(),
     composites: new Map(),
     compositionCandidates: new Map(),
+    traces: [],
     liveComposites: new Set(),
     liveFallbackClasses: new Set(),
     cssRanges: [],

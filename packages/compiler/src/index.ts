@@ -27,6 +27,14 @@ export type { CompilerOptions } from './compiler/compiler-options';
 export { packedAtomicClasses } from './atoms/packed-atomic-classes';
 export { composeCompiledStyles } from './composition/compose-compiled-styles';
 export type { StyleComposition } from './composition/compose-compiled-styles';
+export { composeSource } from './composition/source-class-composition';
+export { liveTraces } from './composition/live-source-traces';
+export { recordComposition } from './composition/record-class-composition';
+export type {
+  LiveSourceCompositionState,
+  SourceCompositionState,
+  SourceCompositionTrace,
+} from './composition/source-composition-types';
 export { createSelectorAliases } from './atoms/create-selector-aliases';
 export { cssId } from './css/css-id';
 export type { CssxRule } from './css/cssx-rule';

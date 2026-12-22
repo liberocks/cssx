@@ -9,14 +9,19 @@ export function nextDevelopmentStylesheetHmr(
   initialRevision?: number,
   initialStylesheetHash?: string,
   nativeHmr = false,
+  reloadScope?: string,
 ): string {
   const baseUrl = JSON.stringify(`http://127.0.0.1:${connection.port}/${connection.token}`);
-  const stylesheetSuffix = JSON.stringify(stylesheetName ? `/${basename(stylesheetName)}` : '');
+  const stylesheetPathPattern = JSON.stringify(stylesheetName ? stylesheetPattern(stylesheetName) : '');
+  const scopeQuery =
+    reloadScope === undefined
+      ? ''
+      : `${initialRevision === undefined ? '?' : '&'}scope=${encodeURIComponent(reloadScope)}`;
   const eventStreamUrl =
     initialRevision === undefined
-      ? `${baseUrl} + "/events"`
+      ? `${baseUrl} + ${JSON.stringify(`/events${scopeQuery}`)}`
       : JSON.stringify(
-          `http://127.0.0.1:${connection.port}/${connection.token}/events?revision=${initialRevision}${initialStylesheetHash === undefined ? '' : `&stylesheetHash=${encodeURIComponent(initialStylesheetHash)}`}`,
+          `http://127.0.0.1:${connection.port}/${connection.token}/events?revision=${initialRevision}${initialStylesheetHash === undefined ? '' : `&stylesheetHash=${encodeURIComponent(initialStylesheetHash)}`}${scopeQuery}`,
         );
   const revision = Number.isSafeInteger(initialRevision) && initialRevision! >= 0 ? initialRevision : -1;
   const stylesheetHash = JSON.stringify(initialStylesheetHash ?? null);
@@ -68,18 +73,17 @@ export function nextDevelopmentStylesheetHmr(
           style.dataset.cssxDevelopmentStylesheet = "";
           style.textContent = css;
           const cachedLink = state.stylesheetLink;
-          const stylesheetLink = ${stylesheetSuffix} ? (cachedLink?.isConnected ? cachedLink : [...document.querySelectorAll('link[rel="stylesheet"]')].find((link) =>
-            new URL(link.href, document.baseURI).pathname.endsWith(${stylesheetSuffix}),
-          )) : undefined;
+          const isCssxStylesheetLink = (link) => new RegExp(${stylesheetPathPattern}).test(new URL(link.href, document.baseURI).pathname);
+          const stylesheetLink = ${stylesheetPathPattern} ? (cachedLink?.isConnected && isCssxStylesheetLink(cachedLink) ? cachedLink : [...document.querySelectorAll('link[rel="stylesheet"]')].find(isCssxStylesheetLink)) : undefined;
           if (stylesheetLink) {
             state.stylesheetLink = stylesheetLink;
+            stylesheetLink.disabled = true;
             stylesheetLink.after(style);
           } else {
             document.head.append(style);
           }
           state.style = style;
         }
-        if (${initialRevision === undefined} && state.stylesheetLink?.isConnected) state.stylesheetLink.disabled = true;
         for (const sheet of document.styleSheets) {
           if (sheet.ownerNode === state.style) continue;
           try {
@@ -127,4 +131,18 @@ export function nextDevelopmentStylesheetHmr(
     };
   }
 }`;
+}
+
+/** Creates an end-anchored URL pattern for the configured CSSX asset template. */
+function stylesheetPattern(stylesheetName: string): string {
+  const normalized = stylesheetName.replaceAll('\\', '/');
+  const nextAssetIndex = normalized.lastIndexOf('/.next/');
+  const assetPath =
+    nextAssetIndex >= 0
+      ? normalized.slice(nextAssetIndex + '/.next'.length)
+      : normalized.startsWith('/')
+        ? `/${basename(normalized)}`
+        : `/${normalized.replace(/^\.\//u, '')}`;
+  const escaped = assetPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\[hash\\]', '[^/]+');
+  return `${escaped}$`;
 }

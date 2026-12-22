@@ -1,6 +1,6 @@
 import type { NodePath } from '@babel/core';
 import type * as babelTypes from '@babel/types';
-import { compileStyleRecords } from '@cssxio/compiler';
+import { compileStyleRecords, recordComposition } from '@cssxio/compiler';
 import type { CompiledStyleRecordMap } from '@cssxio/compiler';
 
 import { readVariantRecipe } from '../analysis/read-variant-recipe';
@@ -60,9 +60,7 @@ export function transformVariantsCall({ path, types, state, options, fileName }:
     state.composites.set(className, atomicClasses);
   }
   for (const [styleKey, className] of Object.entries(compiled.classNames)) {
-    for (const generatedClass of className.split(/\s+/).filter(Boolean)) {
-      state.compositionCandidates.set(generatedClass, compiled.candidates[styleKey]!);
-    }
+    recordComposition(className, compiled.candidates[styleKey]!, state);
   }
 
   /** Resolves a parsed style key to the compiled object expected by variants(). */

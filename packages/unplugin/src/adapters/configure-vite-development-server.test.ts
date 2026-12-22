@@ -200,6 +200,7 @@ it('scans the project when development CSS uses manifest coordination', async ()
       harness.server,
       configuration({
         options: {
+          mode: 'development',
           naming: 'serial',
           coordination: 'manifest',
           manifestPath: join(root, '.cssx', 'classnames.json'),
@@ -219,6 +220,7 @@ it('scans the project when development CSS uses manifest coordination', async ()
         cwdHarness.server,
         configuration({
           options: {
+            mode: 'development',
             naming: 'serial',
             coordination: 'manifest',
             manifestPath: join(root, '.cssx', 'classnames.json'),

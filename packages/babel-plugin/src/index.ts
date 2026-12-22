@@ -55,7 +55,7 @@ export default function cssxBabelPlugin(
             (options.stableClassNames && sourceFileName
               ? relative(process.cwd(), resolve(sourceFileName)).replaceAll(sep, '/')
               : sourceFileName);
-          state = createPluginFileState(options);
+          state = createPluginFileState(fileOptions);
           foldedProps = [];
         },
         exit(path, babelState) {

@@ -1,6 +1,6 @@
 import type { NodePath } from '@babel/core';
 import type * as babelTypes from '@babel/types';
-import { compileStyleRecords } from '@cssxio/compiler';
+import { compileStyleRecords, recordComposition } from '@cssxio/compiler';
 
 import { readStyleMap } from '../analysis/read-style-map';
 import { nextStableCompositeOrdinal } from '../classes/stable-composite-name';
@@ -74,9 +74,7 @@ export function transformCreateCall({ path, types, state, options, fileName }: T
     state.composites.set(className, atomicClasses);
   }
   for (const [styleKey, className] of Object.entries(result.classNames)) {
-    for (const generatedClass of className.split(/\s+/).filter(Boolean)) {
-      state.compositionCandidates.set(generatedClass, result.candidates[styleKey]!);
-    }
+    recordComposition(className, result.candidates[styleKey]!, state);
   }
 
   if (parent.isVariableDeclarator() && types.isIdentifier(parent.node.id)) {

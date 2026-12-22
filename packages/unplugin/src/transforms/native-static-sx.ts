@@ -168,6 +168,7 @@ export function compileStaticSxCalls(
     string,
     readonly string[]
   >;
+  const compositionTraces: { readonly classNames: readonly string[]; readonly candidates: readonly string[] }[] = [];
   const origins: Record<string, { readonly line: number; readonly column: number }> = Object.create(null) as Record<
     string,
     { readonly line: number; readonly column: number }
@@ -193,7 +194,16 @@ export function compileStaticSxCalls(
     }
     if (emittedClasses) {
       emittedClasses[ordinal] = compiled.classNames.inline!;
-      compositionCandidates[compiled.classNames.inline!] = compiled.candidates.inline!;
+      const classNames = compiled.classNames.inline!.split(/\s+/).filter(Boolean);
+      for (const className of classNames) {
+        const contributingCandidates = compiled.candidates.inline!.filter((candidate) =>
+          compiled.classes[candidate]!.split(/\s+/).includes(className),
+        );
+        if (contributingCandidates.length > 0) {
+          compositionCandidates[className] = contributingCandidates;
+        }
+      }
+      compositionTraces.push({ classNames, candidates: compiled.candidates.inline! });
       continue;
     }
     const composite = [
@@ -215,6 +225,7 @@ export function compileStaticSxCalls(
     candidates,
     composites,
     compositionCandidates,
+    compositionTraces,
     atomicClasses: emittedClasses
       ? [...new Set(emittedClasses.flatMap((value) => value?.split(/\s+/) ?? []))].sort()
       : [],

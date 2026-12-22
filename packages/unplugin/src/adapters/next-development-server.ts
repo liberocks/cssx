@@ -22,7 +22,9 @@ interface DevelopmentServerState {
   readonly stylesheetFile: string;
   server?: import('node:http').Server;
   readonly clients: Set<import('node:http').ServerResponse>;
+  readonly clientScopes: Map<import('node:http').ServerResponse, string | undefined>;
   readonly blockedClients: Map<import('node:http').ServerResponse, number>;
+  readonly pendingReloadClients: Set<import('node:http').ServerResponse>;
   references: number;
   revision: number;
   ready: boolean;
@@ -49,7 +51,7 @@ export interface NextDevelopmentStylesheetStatus {
   readonly error?: string;
 }
 
-/** Running development transports indexed by absolute project root. */
+/** Running development transports indexed by project root and stylesheet output path. */
 const developmentServers = new Map<string, DevelopmentServerState>();
 /** Running transports keyed for direct coordinator-to-browser publication. */
 const developmentServersByConnection = new Map<string, DevelopmentServerState>();
@@ -59,7 +61,9 @@ const MAX_DEVELOPMENT_CLIENTS = 64;
 /** Starts a loopback-only event stream and stylesheet endpoint for one Next.js app. */
 export function startNextDevelopmentServer(root: string, styleSheetFile: string): NextDevelopmentHmrConnection {
   const projectRoot = resolve(root);
-  const existing = developmentServers.get(projectRoot);
+  const filePath = resolve(styleSheetFile);
+  const serverKey = developmentServerKey(projectRoot, filePath);
+  const existing = developmentServers.get(serverKey);
   if (existing) {
     existing.references++;
     return existing.connection;
@@ -67,7 +71,6 @@ export function startNextDevelopmentServer(root: string, styleSheetFile: string)
 
   const connection = nextDevelopmentHmrConnection(projectRoot, styleSheetFile);
   const clients = new Set<import('node:http').ServerResponse>();
-  const filePath = resolve(styleSheetFile);
   mkdirSync(dirname(filePath), { recursive: true });
   let resolveBinding!: (binding: 'owner' | 'remote') => void;
   let rejectBinding!: (error: Error) => void;
@@ -88,7 +91,9 @@ export function startNextDevelopmentServer(root: string, styleSheetFile: string)
     rejectBinding,
     startupPhase: 'transport binding',
     clients,
+    clientScopes: new Map(),
     blockedClients: new Map(),
+    pendingReloadClients: new Set(),
     references: 1,
   };
   const server = createServer((request, response) => {
@@ -158,6 +163,7 @@ export function startNextDevelopmentServer(root: string, styleSheetFile: string)
         Connection: 'keep-alive',
       });
       clients.add(response);
+      state.clientScopes.set(response, requestUrl.searchParams.get('scope') ?? undefined);
       const revisionParameter = requestUrl.searchParams.get('revision');
       const requestedRevision = revisionParameter === null ? undefined : Number(revisionParameter);
       const requestedStylesheetHash = requestUrl.searchParams.get('stylesheetHash') ?? undefined;
@@ -171,7 +177,9 @@ export function startNextDevelopmentServer(root: string, styleSheetFile: string)
       );
       request.on('close', () => {
         clients.delete(response);
+        state.clientScopes.delete(response);
         state.blockedClients.delete(response);
+        state.pendingReloadClients.delete(response);
       });
       return;
     }
@@ -234,17 +242,25 @@ export function startNextDevelopmentServer(root: string, styleSheetFile: string)
   server.listen(connection.port, '127.0.0.1');
   server.unref();
 
-  developmentServers.set(projectRoot, state);
+  developmentServers.set(serverKey, state);
   developmentServersByConnection.set(connectionKey(connection), state);
   return connection;
 }
 
 /** Stops one project transport. Used by tests and development config reloads. */
-export function stopNextDevelopmentServer(root: string): void {
-  const state = developmentServers.get(resolve(root));
-  if (!state) {
-    return;
+export function stopNextDevelopmentServer(root: string, styleSheetFile?: string): void {
+  const projectRoot = resolve(root);
+  const states = styleSheetFile
+    ? [developmentServers.get(developmentServerKey(projectRoot, resolve(styleSheetFile)))].filter(isState)
+    : [...developmentServers.entries()].filter(([key]) => key.startsWith(`${projectRoot}\0`)).map(([, state]) => state);
+  for (const state of states) {
+    stopDevelopmentServer(state);
   }
+}
+
+/** Releases one output-specific development transport. */
+function stopDevelopmentServer(state: DevelopmentServerState): void {
+  const serverKey = developmentServerKey(state.projectRoot, state.stylesheetFile);
   if (state.references > 1) {
     state.references--;
     return;
@@ -253,20 +269,23 @@ export function stopNextDevelopmentServer(root: string): void {
     client.end();
   }
   state.blockedClients.clear();
+  state.clientScopes.clear();
+  state.pendingReloadClients.clear();
   if (state.binding === 'pending') {
     failBinding(state, new Error(`CSSX development stylesheet transport for ${state.projectRoot} was stopped.`));
   } else {
     closeServer(state.server);
   }
-  developmentServers.delete(resolve(root));
+  developmentServers.delete(serverKey);
   developmentServersByConnection.delete(connectionKey(state.connection));
 }
 
 /** Waits until this worker owns the endpoint or has verified another CSSX worker owns it. */
 export async function waitForNextDevelopmentServerBinding(root: string): Promise<'owner' | 'remote'> {
-  const state = developmentServers.get(resolve(root));
+  const projectRoot = resolve(root);
+  const state = [...developmentServers.entries()].find(([key]) => key.startsWith(`${projectRoot}\0`))?.[1];
   if (!state) {
-    throw new Error(`CSSX development stylesheet transport was not started for ${resolve(root)}.`);
+    throw new Error(`CSSX development stylesheet transport was not started for ${projectRoot}.`);
   }
   return state.bindingPromise;
 }
@@ -277,13 +296,15 @@ export function retryNextDevelopmentServerOwnership(
   styleSheetFile: string,
 ): NextDevelopmentHmrConnection {
   const projectRoot = resolve(root);
-  const state = developmentServers.get(projectRoot);
+  const filePath = resolve(styleSheetFile);
+  const serverKey = developmentServerKey(projectRoot, filePath);
+  const state = developmentServers.get(serverKey);
   if (state && state.binding !== 'remote' && state.binding !== 'failed') {
     return state.connection;
   }
   if (state) {
     closeServer(state.server);
-    developmentServers.delete(projectRoot);
+    developmentServers.delete(serverKey);
     developmentServersByConnection.delete(connectionKey(state.connection));
   }
   return startNextDevelopmentServer(projectRoot, styleSheetFile);
@@ -346,11 +367,18 @@ export async function publishNextDevelopmentStylesheet(
 }
 
 /** Tells browsers attached to a static watch build to load the newly written bundle. */
-export function reloadDevelopmentBrowsers(connection: NextDevelopmentHmrConnection): void {
+export function reloadDevelopmentBrowsers(connection: NextDevelopmentHmrConnection, scope?: string): void {
   const state = developmentServersByConnection.get(connectionKey(connection));
   if (state?.binding === 'owner') {
     for (const client of state.clients) {
-      writeNextDevelopmentEvent(state, client, 'event: cssx-reload\ndata: {}\n\n');
+      if (scope !== undefined && state.clientScopes.get(client) !== scope) {
+        continue;
+      }
+      if (state.blockedClients.has(client)) {
+        state.pendingReloadClients.add(client);
+      } else {
+        writeNextDevelopmentEvent(state, client, 'event: cssx-reload\ndata: {}\n\n');
+      }
     }
   }
 }
@@ -571,7 +599,21 @@ export function writeNextDevelopmentEvent(
     if (state.clients.has(client) && state.revision > blockedRevision) {
       writeLatestEvent(state, client);
     }
+    if (state.clients.has(client) && state.pendingReloadClients.has(client) && !state.blockedClients.has(client)) {
+      state.pendingReloadClients.delete(client);
+      writeNextDevelopmentEvent(state, client, 'event: cssx-reload\ndata: {}\n\n');
+    }
   });
+}
+
+/** Combines the project identity and emitted stylesheet path into one transport key. */
+function developmentServerKey(projectRoot: string, stylesheetFile: string): string {
+  return `${projectRoot}\0${stylesheetFile}`;
+}
+
+/** Narrows a possibly absent transport lookup for array iteration. */
+function isState(state: DevelopmentServerState | undefined): state is DevelopmentServerState {
+  return state !== undefined;
 }
 
 /** Stable lookup key for the loopback endpoint connection. */
