@@ -161,31 +161,35 @@ export function createViteDevelopmentRuntime(
         rerun: false,
         source,
       };
+    inFlightUpdates.set(normalizedId, update);
     update.promise = (async () => {
       let handled = false;
-      do {
-        update.rerun = false;
-        if (!active) {
-          return handled;
+      try {
+        do {
+          update.rerun = false;
+          if (!active) {
+            return handled;
+          }
+          const source = update.source;
+          update.source = undefined;
+          const result = await withTransformSlot(() =>
+            updateCssOnlySourceNow(id, normalizedId, update.sourceId, update.handled ?? true, source),
+          );
+          if (result !== undefined) {
+            update.sourceId = result.sourceId;
+            handled = result.handled;
+            update.handled = result.handled;
+          } else {
+            handled = false;
+          }
+        } while (active && update.rerun);
+        return handled;
+      } finally {
+        if (inFlightUpdates.get(normalizedId) === update) {
+          inFlightUpdates.delete(normalizedId);
         }
-        const source = update.source;
-        update.source = undefined;
-        const result = await withTransformSlot(() =>
-          updateCssOnlySourceNow(id, normalizedId, update.sourceId, update.handled ?? true, source),
-        );
-        if (result !== undefined) {
-          update.sourceId = result.sourceId;
-          handled = result.handled;
-          update.handled = result.handled;
-        } else {
-          handled = false;
-        }
-      } while (active && update.rerun);
-      return handled;
-    })().finally(() => {
-      inFlightUpdates.delete(normalizedId);
-    });
-    inFlightUpdates.set(normalizedId, update);
+      }
+    })();
     return update.promise;
   };
   const close = () => {
