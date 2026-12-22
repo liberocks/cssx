@@ -10,8 +10,8 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# Use the Intel macOS runner in general CI to avoid the ARM64 queue; release
-# builds still produce the darwin-arm64 native package.
+# Use Intel macOS for general CI to avoid the ARM64 queue. Native formatter
+# tests and release builds keep the darwin-arm64 runner for the native package.
 permissions:
   contents: read
 
@@ -185,7 +185,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        os: [ubuntu-latest, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
