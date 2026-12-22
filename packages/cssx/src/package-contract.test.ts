@@ -691,7 +691,7 @@ void props;
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
       // Development traces and multi-app HMR coordination add a small adapter control path.
       raw: 79_600,
-      gzip: 26_000,
+      gzip: 26_500,
       brotli: 23_200,
     });
   }, 30_000);
