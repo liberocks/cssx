@@ -11,6 +11,7 @@ import cssxEsbuild from './esbuild';
 const mocks = vi.hoisted(() => ({
   startNextDevelopmentServer: vi.fn(() => ({ port: 45682, token: 'esbuild-adapter' })),
   stopNextDevelopmentServer: vi.fn(),
+  reloadDevelopmentBrowsers: vi.fn(),
   publishNextDevelopmentStylesheet: vi.fn().mockResolvedValue(undefined),
   nativeSourceChange: undefined as ((id: string) => void | Promise<void>) | undefined,
   watchNativeSource: vi.fn(),
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   closeNativeSourceWatcher: vi.fn(),
   transformCalls: 0,
   transformError: undefined as unknown,
+  transformCssOnlySignatureOverride: undefined as string | undefined,
   transformCodePadding: '',
   createNativeSourceWatcher: vi.fn((onChange: (id: string) => void | Promise<void>) => {
     mocks.nativeSourceChange = onChange;
@@ -34,6 +36,16 @@ vi.mock('./next-development-server', () => ({
   startNextDevelopmentServer: mocks.startNextDevelopmentServer,
   stopNextDevelopmentServer: mocks.stopNextDevelopmentServer,
 }));
+vi.mock('@cssxio/unplugin/internal/development-runtime', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@cssxio/unplugin/internal/development-runtime')>();
+  return {
+    ...actual,
+    publishNextDevelopmentStylesheet: mocks.publishNextDevelopmentStylesheet,
+    reloadDevelopmentBrowsers: mocks.reloadDevelopmentBrowsers,
+    startNextDevelopmentServer: mocks.startNextDevelopmentServer,
+    stopNextDevelopmentServer: mocks.stopNextDevelopmentServer,
+  };
+});
 vi.mock('./vite-native-source-watcher', () => ({
   createViteNativeSourceWatcher: mocks.createNativeSourceWatcher,
 }));
@@ -47,9 +59,16 @@ vi.mock('../transforms/transform', async (importOriginal) => {
         throw mocks.transformError;
       }
       const result = await actual.transformCssxModule(...args);
-      return result && mocks.transformCodePadding
-        ? { ...result, code: result.code + mocks.transformCodePadding }
-        : result;
+      if (!result) {
+        return result;
+      }
+      return {
+        ...result,
+        ...(mocks.transformCssOnlySignatureOverride === undefined
+          ? {}
+          : { cssOnlySignature: mocks.transformCssOnlySignatureOverride }),
+        ...(mocks.transformCodePadding ? { code: result.code + mocks.transformCodePadding } : {}),
+      };
     },
   };
 });
@@ -58,6 +77,7 @@ afterEach(() => {
   vi.clearAllMocks();
   mocks.startNextDevelopmentServer.mockReset().mockReturnValue({ port: 45682, token: 'esbuild-adapter' });
   mocks.stopNextDevelopmentServer.mockReset();
+  mocks.reloadDevelopmentBrowsers.mockReset();
   mocks.publishNextDevelopmentStylesheet.mockReset().mockResolvedValue(undefined);
   mocks.nativeSourceChange = undefined;
   mocks.watchNativeSource.mockReset();
@@ -66,6 +86,7 @@ afterEach(() => {
   mocks.createNativeSourceWatcher.mockClear();
   mocks.transformCalls = 0;
   mocks.transformError = undefined;
+  mocks.transformCssOnlySignatureOverride = undefined;
   mocks.transformCodePadding = '';
 });
 
@@ -165,7 +186,7 @@ it('handles development transforms, ignored roots, transport failure, and dispos
     await expect(successful.load(join(root, 'node_modules', 'ignored.tsx'))).resolves.toBeUndefined();
     successful.dispose();
     await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledOnce());
-    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith(root);
+    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith(root, expect.any(String));
 
     mocks.startNextDevelopmentServer.mockImplementationOnce(() => {
       throw new Error('transport failed');
@@ -182,7 +203,7 @@ it('handles development transforms, ignored roots, transport failure, and dispos
   }
 });
 
-it('pushes CSS-only edits before esbuild rebuilds and reuses the prepared transform', async () => {
+it('waits for esbuild to transform edits that change class tokens', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-native-hmr-'));
   const source = join(root, 'src.tsx');
   let onLoad: ((args: { path: string }) => Promise<unknown>) | undefined;
@@ -210,25 +231,23 @@ it('pushes CSS-only edits before esbuild rebuilds and reuses the prepared transf
     mocks.publishNextDevelopmentStylesheet.mockClear();
     const initialTransformCount = mocks.transformCalls;
 
+    await mocks.nativeSourceChange?.(canonicalSource);
+    expect(mocks.transformCalls).toBe(initialTransformCount + 1);
+    await mocks.nativeSourceChange?.(canonicalSource);
+    expect(mocks.transformCalls).toBe(initialTransformCount + 1);
+
     await mocks.nativeSourceChange?.(join(root, 'untracked.tsx'));
-    expect(mocks.transformCalls).toBe(initialTransformCount);
+    expect(mocks.transformCalls).toBe(initialTransformCount + 1);
 
     await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-8');");
     await mocks.nativeSourceChange?.(canonicalSource);
-    expect(mocks.transformCalls).toBe(initialTransformCount + 1);
-    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce();
-    expect(mocks.publishNextDevelopmentStylesheet.mock.calls[0]?.[1]).toContain('padding');
-
-    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-8 ');");
-    await mocks.nativeSourceChange?.(canonicalSource);
     expect(mocks.transformCalls).toBe(initialTransformCount + 2);
-    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce();
-
-    await mocks.nativeSourceChange?.(canonicalSource);
-    expect(mocks.transformCalls).toBe(initialTransformCount + 2);
+    expect(mocks.publishNextDevelopmentStylesheet).not.toHaveBeenCalled();
     await onLoad?.({ path: source });
-    expect(mocks.transformCalls).toBe(initialTransformCount + 2);
+    expect(mocks.publishNextDevelopmentStylesheet).not.toHaveBeenCalled();
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {} } } });
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce();
+    expect(mocks.publishNextDevelopmentStylesheet.mock.calls[0]?.[1]).toContain('.p-8');
 
     const structuralSource =
       "import { sx } from '@cssxio/cssx'; export const className = sx('p-8'); export const extra = sx('m-4');";
@@ -236,12 +255,14 @@ it('pushes CSS-only edits before esbuild rebuilds and reuses the prepared transf
     await mocks.nativeSourceChange?.(canonicalSource);
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce();
     await onLoad?.({ path: source });
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {} } } });
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(2);
 
     await writeFile(source, 'export const plain = true;');
     await mocks.nativeSourceChange?.(canonicalSource);
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(2);
     await onLoad?.({ path: source });
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {} } } });
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(3);
   } finally {
     onDispose?.();
@@ -250,9 +271,230 @@ it('pushes CSS-only edits before esbuild rebuilds and reuses the prepared transf
   }
 });
 
-it('coalesces development pushes and prunes deleted CSSX modules', async () => {
+it('publishes watcher metadata changes when the emitted JavaScript signature stays the same', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-stable-signature-'));
+  const source = join(root, 'src.tsx');
+  let onLoad: ((args: { path: string }) => Promise<unknown>) | undefined;
+  let onEnd: ((result: any) => Promise<void>) | undefined;
+  let onDispose: (() => void) | undefined;
+  const build: any = {
+    initialOptions: { absWorkingDir: root, write: false },
+    onLoad(_options: unknown, callback: typeof onLoad) {
+      onLoad = callback;
+    },
+    onEnd(callback: typeof onEnd) {
+      onEnd = callback;
+    },
+    onDispose(callback: () => void) {
+      onDispose = callback;
+    },
+  };
+
+  try {
+    mocks.transformCssOnlySignatureOverride = 'stable-js-signature';
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');");
+    const canonicalSource = await canonicalPath(source);
+    cssxEsbuild({ mode: 'development', sourceMap: false, preflight: false }).setup!(build);
+    await onLoad?.({ path: source });
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {} } } });
+    mocks.publishNextDevelopmentStylesheet.mockClear();
+
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-8');");
+    await mocks.nativeSourceChange?.(canonicalSource);
+
+    await vi.waitFor(() => expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce());
+    expect(mocks.publishNextDevelopmentStylesheet.mock.calls[0]?.[1]).toContain('.p-8');
+  } finally {
+    onDispose?.();
+    await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalled());
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('skips direct watcher publication before esbuild completes its first build', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-first-build-watch-'));
+  const source = join(root, 'src.tsx');
+  let onLoad: ((args: { path: string }) => Promise<unknown>) | undefined;
+  let onDispose: (() => void) | undefined;
+  const build: any = {
+    initialOptions: { absWorkingDir: root, write: false },
+    onLoad(_options: unknown, callback: typeof onLoad) {
+      onLoad = callback;
+    },
+    onEnd() {},
+    onDispose(callback: () => void) {
+      onDispose = callback;
+    },
+  };
+
+  try {
+    mocks.transformCssOnlySignatureOverride = 'stable-js-signature';
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');");
+    const canonicalSource = await canonicalPath(source);
+    cssxEsbuild({ mode: 'development', sourceMap: false, preflight: false }).setup!(build);
+    await onLoad?.({ path: source });
+
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-8');");
+    await mocks.nativeSourceChange?.(canonicalSource);
+
+    expect(mocks.publishNextDevelopmentStylesheet).not.toHaveBeenCalled();
+  } finally {
+    onDispose?.();
+    await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalled());
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('coalesces direct watcher updates while stylesheet publication is pending', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-coalesced-watch-'));
+  const source = join(root, 'src.tsx');
+  let onLoad: ((args: { path: string }) => Promise<unknown>) | undefined;
+  let onEnd: ((result: any) => Promise<void>) | undefined;
+  let onDispose: (() => void) | undefined;
+  const build: any = {
+    initialOptions: { absWorkingDir: root, write: false },
+    onLoad(_options: unknown, callback: typeof onLoad) {
+      onLoad = callback;
+    },
+    onEnd(callback: typeof onEnd) {
+      onEnd = callback;
+    },
+    onDispose(callback: () => void) {
+      onDispose = callback;
+    },
+  };
+  let releaseFirstPublish: (() => void) | undefined;
+
+  try {
+    mocks.transformCssOnlySignatureOverride = 'stable-js-signature';
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');");
+    const canonicalSource = await canonicalPath(source);
+    cssxEsbuild({ mode: 'development', sourceMap: false, preflight: false }).setup!(build);
+    await onLoad?.({ path: source });
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {} } } });
+    mocks.publishNextDevelopmentStylesheet
+      .mockClear()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (releaseFirstPublish = resolve)));
+
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-8');");
+    const firstUpdate = mocks.nativeSourceChange?.(canonicalSource);
+    await vi.waitFor(() => expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce());
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-10');");
+    const secondUpdate = mocks.nativeSourceChange?.(canonicalSource);
+    await vi.waitFor(() => expect(mocks.transformCalls).toBe(3));
+    releaseFirstPublish?.();
+    await Promise.all([firstUpdate, secondUpdate]);
+
+    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(2);
+    expect(mocks.publishNextDevelopmentStylesheet.mock.calls[1]?.[1]).toContain('.p-10');
+  } finally {
+    releaseFirstPublish?.();
+    onDispose?.();
+    await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalled());
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('reports direct watcher publication errors with Error and non-Error messages', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-watch-errors-'));
+  const source = join(root, 'src.tsx');
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  let onLoad: ((args: { path: string }) => Promise<unknown>) | undefined;
+  let onEnd: ((result: any) => Promise<void>) | undefined;
+  let onDispose: (() => void) | undefined;
+  const build: any = {
+    initialOptions: { absWorkingDir: root, write: false },
+    onLoad(_options: unknown, callback: typeof onLoad) {
+      onLoad = callback;
+    },
+    onEnd(callback: typeof onEnd) {
+      onEnd = callback;
+    },
+    onDispose(callback: () => void) {
+      onDispose = callback;
+    },
+  };
+
+  try {
+    mocks.transformCssOnlySignatureOverride = 'stable-js-signature';
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');");
+    const canonicalSource = await canonicalPath(source);
+    cssxEsbuild({ mode: 'development', sourceMap: false, preflight: false }).setup!(build);
+    await onLoad?.({ path: source });
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {} } } });
+    mocks.publishNextDevelopmentStylesheet.mockReset().mockRejectedValueOnce(new Error('watch publish failed'));
+
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-8');");
+    await mocks.nativeSourceChange?.(canonicalSource);
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('watch publish failed'));
+    mocks.publishNextDevelopmentStylesheet.mockRejectedValueOnce('watch publish failed with a string');
+    await writeFile(source, "import { sx } from '@cssxio/cssx'; export const className = sx('p-10');");
+    await mocks.nativeSourceChange?.(canonicalSource);
+    expect(warning).toHaveBeenLastCalledWith(expect.stringContaining('watch publish failed with a string'));
+  } finally {
+    onDispose?.();
+    warning.mockRestore();
+    await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalled());
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('reloads written esbuild bundles only when source signatures change', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-reload-'));
+  const firstSource = join(root, 'first.tsx');
+  const secondSource = join(root, 'second.tsx');
+  let onLoad: ((args: { path: string }) => Promise<unknown>) | undefined;
+  let onEnd: ((result: any) => Promise<void>) | undefined;
+  let onDispose: (() => void) | undefined;
+  const build: any = {
+    initialOptions: { absWorkingDir: root, outdir: join(root, 'dist'), write: true },
+    onLoad(_options: unknown, callback: typeof onLoad) {
+      onLoad = callback;
+    },
+    onEnd(callback: typeof onEnd) {
+      onEnd = callback;
+    },
+    onDispose(callback: () => void) {
+      onDispose = callback;
+    },
+  };
+
+  try {
+    await writeFile(firstSource, "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');");
+    await writeFile(secondSource, "import { sx } from '@cssxio/cssx'; export const className = sx('m-4');");
+    cssxEsbuild({ mode: 'development', sourceMap: false, preflight: false }).setup!(build);
+    await onLoad?.({ path: firstSource });
+    await onLoad?.({ path: secondSource });
+    const inputs = { 'first.tsx': {}, 'second.tsx': {} };
+    await onEnd?.({ metafile: { inputs } });
+    expect(mocks.reloadDevelopmentBrowsers).not.toHaveBeenCalled();
+
+    await writeFile(firstSource, "import { sx } from '@cssxio/cssx'; export const className = sx('p-8');");
+    await onLoad?.({ path: firstSource });
+    await onEnd?.({ metafile: { inputs } });
+    expect(mocks.reloadDevelopmentBrowsers).toHaveBeenCalledOnce();
+    expect(mocks.reloadDevelopmentBrowsers).toHaveBeenCalledWith(
+      { port: 45682, token: 'esbuild-adapter' },
+      expect.any(String),
+    );
+
+    await writeFile(firstSource, 'export const plain = true;');
+    await onLoad?.({ path: firstSource });
+    await onEnd?.({ metafile: { inputs } });
+    expect(mocks.reloadDevelopmentBrowsers).toHaveBeenCalledTimes(2);
+  } finally {
+    onDispose?.();
+    await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalled());
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('does not publish class changes from a failed esbuild bundle', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-adapter-push-'));
   const source = join(root, 'src.tsx');
+  const emptySource = join(root, 'empty.tsx');
+  const plainSource = join(root, 'plain.ts');
+  const addedSource = join(root, 'added.tsx');
   const cssxSource = "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');";
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   let onLoad: ((args: { path: string }) => Promise<unknown>) | undefined;
@@ -273,59 +515,32 @@ it('coalesces development pushes and prunes deleted CSSX modules', async () => {
 
   try {
     await writeFile(source, cssxSource);
+    await writeFile(emptySource, "import { sx } from '@cssxio/cssx'; export const className = sx('');");
     cssxEsbuild({ mode: 'development', sourceMap: false, preflight: false }).setup!(build);
     await onLoad?.({ path: source });
-    await writeFile(source, 'export const removedBeforeBuild = true;');
-    await onLoad?.({ path: source });
-    await writeFile(source, cssxSource);
-    await onLoad?.({ path: source });
-    await onEnd?.({ metafile: { inputs: { 'src.tsx': {} } } });
+    await onLoad?.({ path: emptySource });
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {}, 'empty.tsx': {} } } });
+    mocks.publishNextDevelopmentStylesheet.mockClear();
 
-    mocks.publishNextDevelopmentStylesheet.mockRejectedValueOnce(new Error('push failed'));
     await writeFile(source, cssxSource.replace("sx('p-4')", "sx('p-8')"));
     await onLoad?.({ path: source });
-    expect(warning).toHaveBeenCalledWith(expect.stringContaining('push failed'));
-    mocks.publishNextDevelopmentStylesheet.mockRejectedValueOnce('push failed with a string');
-    await writeFile(source, cssxSource.replace("sx('p-4')", "sx('p-12')"));
-    await onLoad?.({ path: source });
-    expect(warning).toHaveBeenCalledWith(expect.stringContaining('push failed with a string'));
+    await onLoad?.({ path: emptySource });
+    await writeFile(plainSource, 'export const plain = true;');
+    await onLoad?.({ path: plainSource });
+    await writeFile(addedSource, "import { sx } from '@cssxio/cssx'; export const className = sx('m-4');");
+    await onLoad?.({ path: addedSource });
+    await onEnd?.({ errors: [{ text: 'broken unrelated module' }] });
+    expect(mocks.publishNextDevelopmentStylesheet).not.toHaveBeenCalled();
+    expect(mocks.unwatchNativeSource).toHaveBeenCalledWith(await canonicalPath(emptySource));
+    expect(mocks.unwatchNativeSource).toHaveBeenCalledWith(await canonicalPath(addedSource));
 
-    mocks.publishNextDevelopmentStylesheet.mockClear();
-    let releasePublish!: () => void;
-    let markPublishStarted!: () => void;
-    const publishStarted = new Promise<void>((resolve) => {
-      markPublishStarted = resolve;
-    });
-    const publishGate = new Promise<void>((resolve) => {
-      releasePublish = resolve;
-    });
-    mocks.publishNextDevelopmentStylesheet.mockImplementationOnce(async () => {
-      markPublishStarted();
-      await publishGate;
-    });
-    await writeFile(source, cssxSource.replace("sx('p-4')", "sx('p-16')"));
-    const firstConcurrentLoad = onLoad?.({ path: source });
-    await publishStarted;
-    await writeFile(source, cssxSource.replace("sx('p-4')", "sx('p-20')"));
-    const secondConcurrentLoad = onLoad?.({ path: source });
-    const secondLoadCompleted = await Promise.race([
-      secondConcurrentLoad!.then(() => true),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 25)),
-    ]);
-    expect(secondLoadCompleted).toBe(false);
-    releasePublish();
-    await Promise.all([firstConcurrentLoad, secondConcurrentLoad]);
-    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(2);
-    await onLoad?.({ path: source });
-    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(2);
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {}, 'empty.tsx': {} } } });
+    expect(mocks.publishNextDevelopmentStylesheet).not.toHaveBeenCalled();
 
-    await onEnd?.({ metafile: { inputs: {} } });
-    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(3);
-    await writeFile(source, 'export const plain = true;');
     await onLoad?.({ path: source });
-    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(3);
-    await onEnd?.({ metafile: { inputs: {} } });
-    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledTimes(3);
+    await onEnd?.({ metafile: { inputs: { 'src.tsx': {}, 'empty.tsx': {} } } });
+    expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce();
+    expect(mocks.publishNextDevelopmentStylesheet.mock.calls[0]?.[1]).toContain('.p-8');
   } finally {
     onDispose?.();
     warning.mockRestore();

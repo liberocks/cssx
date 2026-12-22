@@ -10,6 +10,8 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# Use Intel macOS for general CI to avoid the ARM64 queue. Native formatter
+# tests and release builds keep the darwin-arm64 runner for the native package.
 permissions:
   contents: read
 
@@ -48,7 +50,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -119,7 +121,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
         framework: [astro, gatsby, next, react, vite, remix, solid, effect-ui]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -143,9 +145,9 @@ jobs:
           # Snapshot baselines are refreshed on the matching hosted OS in
           # visual-baselines.yml, then reviewed and committed separately.
           CSSX_VISUAL_SCREENSHOTS: '0'
-          # Enforce the 100 ms p95 browser budget except on shared hosted macOS,
-          # which still reports timings and gates HMR correctness/state.
-          CSSX_ENFORCE_HMR_BUDGET: ${{ matrix.os != 'macos-latest' && 'true' || 'false' }}
+          # Enforce the 100 ms p95 browser budget on Ubuntu, the stable benchmark runner.
+          # Shared hosted macOS and Windows still report timings and gate HMR correctness/state.
+          CSSX_ENFORCE_HMR_BUDGET: ${{ matrix.os == 'ubuntu-latest' && 'true' || 'false' }}
           # Keep Windows on Next's Webpack dev server; Linux and macOS exercise Turbopack.
           CSSX_NEXT_BUNDLER: ${{ matrix.framework == 'next' && matrix.os == 'windows-latest' && 'webpack' || '' }}
       - run: node tests/scripts/run-framework-test.mjs ${{ matrix.framework }} production
@@ -228,7 +230,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
         manager: [npm, pnpm, yarn, bun]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -253,7 +255,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
@@ -286,7 +288,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4

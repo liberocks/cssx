@@ -14,6 +14,8 @@ import { loadNativeAnalyzer } from './load-native-analyzer';
  * @param sourceMap Whether to generate a CSS source map.
  * @param darkMode Controls how the `dark` variant is activated.
  * @param preflight Whether to add the browser baseline before utility rules.
+ * @param sourceRoot Root used to resolve relative source map paths.
+ * @param sourceClassNames Whether the transform emitted authored class names.
  * @returns The generated CSS and its source map when source locations exist.
  */
 export async function compileCssxStylesheet(
@@ -24,6 +26,7 @@ export async function compileCssxStylesheet(
   darkMode?: DarkMode,
   preflight = true,
   sourceRoot = process.cwd(),
+  sourceClassNames = false,
 ): Promise<CssxStylesheet> {
   const precompiledCss = collectPrecompiledCss(data);
   const packageThemeTokens = collectPackageThemeTokens(data);
@@ -121,7 +124,8 @@ export async function compileCssxStylesheet(
     const css = content && layer ? `@layer ${layer}{${content}}` : content;
     return { css };
   }
-  const { compileUtilities, createSelectorAliases, serializeCss } = await import('@cssxio/compiler');
+  const { compileSourceUtilities, compileUtilities, createSelectorAliases, serializeCss } =
+    await import('@cssxio/compiler');
   const compositeSelectorAliases = createSelectorAliases(composites);
   const selectorAliases: Record<string, readonly string[]> = { ...compositeSelectorAliases };
   for (const [className, aliases] of Object.entries(candidateAliases)) {
@@ -140,14 +144,21 @@ export async function compileCssxStylesheet(
     }
     selectorAliases[className] = [...new Set([...(selectorAliases[className] ?? []), ...includedAliases])].sort();
   }
-  const compiled = await compileUtilities(
-    names,
-    (candidate) => candidates[candidate]!,
-    theme,
-    selectorAliases,
-    hasAtomicClassMetadata ? atomicClasses : undefined,
-    { darkMode },
-  );
+  const compiled = sourceClassNames
+    ? await compileSourceUtilities(
+        names,
+        theme,
+        { darkMode },
+        Object.fromEntries(Object.entries(candidates).filter(([candidate, name]) => candidate !== name)),
+      )
+    : await compileUtilities(
+        names,
+        (candidate) => candidates[candidate]!,
+        theme,
+        selectorAliases,
+        hasAtomicClassMetadata ? atomicClasses : undefined,
+        { darkMode },
+      );
   const compilerTokens = serializeThemeTokens(parsedTheme, compiled.css);
   const allReferencedTokens = serializeThemeTokens(parsedTheme, `${compiled.css}${precompiledCss}`);
   const compilerResources = compiled.prefixCss.slice(compilerTokens.length);

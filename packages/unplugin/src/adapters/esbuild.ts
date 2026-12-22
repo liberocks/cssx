@@ -62,6 +62,9 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
     name: '@cssxio/unplugin',
     setup(build) {
       const workingDirectory = build.initialOptions.absWorkingDir ?? process.cwd();
+      const outputScope = sourceSignature(
+        JSON.stringify([workingDirectory, build.initialOptions.outfile ?? null, build.initialOptions.outdir ?? null]),
+      );
       const additionalRoots = options.sourceRoots?.map((path) => resolve(workingDirectory, path));
       const developmentCompilationOptions = developmentPluginOptions(options);
       build.initialOptions.metafile = true;
@@ -76,7 +79,12 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
       let latestDevelopmentRevision = -1;
       let latestDevelopmentTheme: string | undefined;
       let nativeSourceWatcher: ReturnType<typeof createViteNativeSourceWatcher> | undefined;
+      let previousBuildSignature: string | undefined;
       const cssOnlySignatures = new Map<string, string>();
+      const stagedBuildValues = new Map<
+        string,
+        { readonly data: CssxSourceModule | undefined; readonly cssOnlySignature: string | undefined }
+      >();
       const sourceDataSignatures = new WeakMap<CssxSourceModule, string>();
       const preparedResults = new Map<
         string,
@@ -124,6 +132,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           candidates: transformed.candidates,
           composites: transformed.composites,
           compositionCandidates: transformed.compositionCandidates,
+          compositionTraces: transformed.compositionTraces,
           atomicClasses: transformed.atomicClasses,
           origins: transformed.origins,
         };
@@ -131,6 +140,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           data.candidates,
           data.composites,
           data.compositionCandidates,
+          data.compositionTraces,
           data.atomicClasses,
           data.origins,
         ]);
@@ -145,6 +155,34 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           nativeSourceWatcher?.unwatch(id);
         }
         return changed;
+      };
+      const stageBuildValue = (id: string) => {
+        if (!stagedBuildValues.has(id)) {
+          stagedBuildValues.set(id, { data: dataById.get(id), cssOnlySignature: cssOnlySignatures.get(id) });
+        }
+      };
+      const restoreStagedBuildValues = () => {
+        for (const [id, previous] of stagedBuildValues) {
+          if (previous.data) {
+            dataById.set(id, previous.data);
+            /* v8 ignore next -- staged CSS module data and its signature are always captured together. */
+            if (previous.cssOnlySignature !== undefined) {
+              cssOnlySignatures.set(id, previous.cssOnlySignature);
+            } else {
+              cssOnlySignatures.delete(id);
+            }
+            if (hasCssxStyleData({ ...previous.data, rules: [] })) {
+              nativeSourceWatcher?.watch(id);
+            } else {
+              nativeSourceWatcher?.unwatch(id);
+            }
+          } else {
+            dataById.delete(id);
+            cssOnlySignatures.delete(id);
+            nativeSourceWatcher?.unwatch(id);
+          }
+        }
+        stagedBuildValues.clear();
       };
       const publishStylesheet = async (stylesheet: Awaited<ReturnType<typeof compileCssxStylesheet>>) => {
         const runtime = await developmentRuntimeStartup;
@@ -182,6 +220,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
                   options.darkMode,
                   options.preflight,
                   workingDirectory,
+                  true,
                 );
                 latestDevelopmentStylesheet = stylesheet;
                 latestDevelopmentRevision = publishedRevision;
@@ -239,7 +278,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
         }
       };
       if (development) {
-        const stylesheetFile = resolve(workingDirectory, '.cssx/esbuild.css');
+        const stylesheetFile = resolve(workingDirectory, '.cssx', 'esbuild', `${outputScope}.css`);
         nativeSourceWatcher = createViteNativeSourceWatcher(updateCssOnlySource, undefined, 'esbuild watcher');
         developmentRuntimeStartup = import('@cssxio/unplugin/internal/development-runtime').then((runtime) => {
           developmentHmr = runtime.startNextDevelopmentServer(workingDirectory, stylesheetFile);
@@ -250,7 +289,9 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           return undefined;
         });
         build.onDispose(() => {
-          void developmentRuntimeStartup?.then((runtime) => runtime?.stopNextDevelopmentServer(workingDirectory));
+          void developmentRuntimeStartup?.then((runtime) =>
+            runtime?.stopNextDevelopmentServer(workingDirectory, stylesheetFile),
+          );
           nativeSourceWatcher?.close();
           nativeSourceWatcher = undefined;
           preparedResults.clear();
@@ -275,28 +316,46 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           removePreparedResult(id);
         }
         if (!transformed) {
-          const changed = development ? setTransformedData(id, null) : dataById.delete(id);
-          if (development && changed) {
-            await notifyStylesheet();
+          if (development && buildRuns > 0) {
+            stageBuildValue(id);
+          }
+          if (development) {
+            if (setTransformedData(id, null)) {
+              latestDevelopmentRevision = -1;
+            }
+          } else {
+            dataById.delete(id);
           }
           return undefined;
         }
-        const changed = development ? setTransformedData(id, transformed) : true;
+        if (development && buildRuns > 0) {
+          stageBuildValue(id);
+        }
+        if (development) {
+          if (setTransformedData(id, transformed)) {
+            latestDevelopmentRevision = -1;
+          }
+        }
         if (!development) {
           dataById.set(id, {
             id,
             candidates: transformed.candidates,
             composites: transformed.composites,
             compositionCandidates: transformed.compositionCandidates,
+            compositionTraces: transformed.compositionTraces,
             atomicClasses: transformed.atomicClasses,
             origins: transformed.origins,
           });
         }
-        if (development && buildRuns > 0 && changed && !usePrepared) {
-          await notifyStylesheet();
-        }
         const contents = developmentHmr
-          ? `${transformed.code}\n${developmentRuntime?.nextDevelopmentStylesheetHmr(developmentHmr, options.cssFileName ?? 'cssx.css')}`
+          ? `${transformed.code}\n${developmentRuntime?.nextDevelopmentStylesheetHmr(
+              developmentHmr,
+              options.cssFileName ?? 'cssx.css',
+              undefined,
+              undefined,
+              false,
+              outputScope,
+            )}`
           : transformed.code;
         return {
           contents,
@@ -319,8 +378,10 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
       build.onEnd(async (result) => {
         buildRuns++;
         if (result.errors?.length || !result.metafile) {
+          restoreStagedBuildValues();
           return;
         }
+        stagedBuildValues.clear();
         const liveIds = new Set(
           await Promise.all(
             Object.keys(result.metafile.inputs).map((id) => canonicalPath(resolve(workingDirectory, id))),
@@ -363,6 +424,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
                 options.darkMode,
                 options.preflight,
                 workingDirectory,
+                development,
               );
           latestDevelopmentStylesheet = compiled;
           latestDevelopmentRevision = stylesheetRevision;
@@ -394,6 +456,18 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           build.initialOptions,
           resolveCssFileName(options.cssFileName ?? 'cssx.css', compiled.css),
         );
+        const reloadAfterWrite = async () => {
+          if (!developmentHmr || build.initialOptions.write === false) {
+            return;
+          }
+          const signature = JSON.stringify([...cssOnlySignatures].sort(([left], [right]) => left.localeCompare(right)));
+          const previous = previousBuildSignature;
+          previousBuildSignature = signature;
+          if (previous !== undefined && previous !== signature) {
+            const runtime = await developmentRuntimeStartup;
+            runtime?.reloadDevelopmentBrowsers(developmentHmr, outputScope);
+          }
+        };
         if (!compiled.css) {
           if (emittedAsset) {
             await unlink(emittedAsset).catch(() => undefined);
@@ -403,6 +477,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
           }
           emittedAsset = undefined;
           emittedMapAsset = undefined;
+          await reloadAfterWrite();
           return;
         }
         const css = compiled.map ? `${compiled.css}\n/*# sourceMappingURL=${basename(assetPath)}.map */` : compiled.css;
@@ -428,6 +503,7 @@ export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
         }
         emittedAsset = assetPath;
         emittedMapAsset = map ? mapPath : undefined;
+        await reloadAfterWrite();
       });
     },
   };
@@ -442,7 +518,7 @@ async function transformEsbuildSource(
   development: boolean,
   classNameAllocator: ReturnType<typeof createClassNameAllocator>,
 ): Promise<TransformResult | null> {
-  const stable = development || options.stableClassNames || options.naming === 'source';
+  const stable = !development && (options.stableClassNames || options.naming === 'source');
   const developmentOptions = development ? developmentPluginOptions(options) : undefined;
   const transformOptions = {
     ...(developmentOptions ?? options),

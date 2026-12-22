@@ -21,6 +21,7 @@ export function emptyModuleCssxData(): ModuleCssxData {
     candidates: {},
     composites: {},
     compositionCandidates: {},
+    compositionTraces: [],
     origins: {},
     cssOnlySignature: '',
   };

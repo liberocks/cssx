@@ -79,6 +79,7 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
   /** Lazy transform implementation kept out of the public adapter entry chunk. */
   let transformHandlerStartup: Promise<TransformHandler> | undefined;
   /** Lazy Rollup watch runtime, loaded only for development watch builds. */
+  let previousRollupSignature: string | undefined;
   let rollupRuntimeStartup:
     | Promise<{
         buildStart: () => void;
@@ -307,12 +308,31 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
       async buildEnd() {
         await rollupRuntimeStartup?.then((runtime) => runtime.buildEnd());
       },
+      async writeBundle() {
+        const runtime = await rollupRuntimeStartup;
+        const connection = runtime?.getConnection();
+        if (!connection) {
+          return;
+        }
+        const signature = JSON.stringify(
+          [...rollupDataById]
+            .sort(([left], [right]) => left.localeCompare(right))
+            .map(([id, data]) => [id, data.cssOnlySignature]),
+        );
+        const previous = previousRollupSignature;
+        previousRollupSignature = signature;
+        if (previous !== undefined && previous !== signature) {
+          const { reloadDevelopmentBrowsers } = await import('@cssxio/unplugin/internal/development-runtime');
+          reloadDevelopmentBrowsers(connection);
+        }
+      },
       async closeWatcher() {
         await rollupRuntimeStartup?.then(
           (runtime) => runtime.closeWatcher(),
           () => undefined,
         );
         rollupRuntimeStartup = undefined;
+        previousRollupSignature = undefined;
       },
     },
     vite: {

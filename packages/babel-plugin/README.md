@@ -30,3 +30,9 @@ export default {
 The plugin accepts an optional `theme` string containing CSS text with CSSX `@theme` input. Use `themeFile` in the CSSX adapter when the build tool should read theme CSS text from a file.
 
 `stableClassNames: true` is a legacy compatibility mode. It selects source-addressed composite names such as `d…`, so it overrides the expected serial composite output; atomic names still follow `className`. The names use the source file and call site and must be configured consistently across a build. New bundler integrations should select naming format and compiler coordination independently.
+
+Babel's development environment emits authored utility names such as
+`p-4 hover:bg-blue-600`. Set `mode: 'development'` or `mode: 'production'`
+in the plugin options to override Babel's environment. A stylesheet consumer
+can pass development candidate names to `compileSourceUtilities()`, supplying
+the metadata value as an alias for a utility containing literal whitespace.

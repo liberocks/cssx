@@ -30,7 +30,7 @@ export function transformSxCall(
   };
   const staticSource = readStaticSxSource(path.node.arguments, types);
   if (staticSource !== null) {
-    if (isGeneratedClassNames(staticSource)) {
+    if (!context.sourceClassNames && isGeneratedClassNames(staticSource)) {
       return;
     }
     path.node.arguments.forEach((argument) => recordCssRanges(argument, types, context));

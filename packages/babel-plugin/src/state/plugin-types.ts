@@ -8,6 +8,8 @@ import type {
 
 /** Options that control how the CSSX compiler plugin finds and compiles calls. */
 export interface CssxPluginOptions {
+  /** Uses readable development output or optimized production output. */
+  readonly mode?: 'development' | 'production';
   /** Module specifier that exports the CSSX runtime. */
   readonly importSource?: string;
   /** CSS text containing the theme used to compile utilities. */
@@ -30,6 +32,8 @@ export interface CssxPluginOptions {
 
 /** Per-file data collected while the plugin transforms one source module. */
 export interface FileState {
+  /** Whether this Babel file uses authored development class names. */
+  readonly dev?: boolean;
   /** Allocator shared by all CSSX calls transformed in this source module. */
   readonly classNameAllocator: ClassNameAllocator;
   /** Compiled styles stored by the local variable that received a create call. */
@@ -53,6 +57,8 @@ export interface FileState {
   readonly composites: Map<string, readonly string[]>;
   /** Source utility order keyed by generated class for static `sx()` compositions. */
   readonly compositionCandidates: Map<string, readonly string[]>;
+  /** Full candidate order retained separately from per-selector debug contributors. */
+  readonly traces: { readonly classNames: readonly string[]; readonly candidates: readonly string[] }[];
   /** Composite classes that remain reachable from transformed source code. */
   readonly liveComposites: Set<string>;
   /** Atomic classes emitted directly or required by compiled runtime styles. */

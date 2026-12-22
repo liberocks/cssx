@@ -22,5 +22,7 @@ export async function compileEsbuildStylesheet(
     options.sourceMap ?? true,
     options.darkMode,
     options.preflight,
+    undefined,
+    options.mode === 'development',
   );
 }

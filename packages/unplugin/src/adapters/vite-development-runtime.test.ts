@@ -210,6 +210,48 @@ it('coalesces duplicate file notifications while keeping one transform and style
   }
 });
 
+it('reuses a stylesheet update already prepared by the Vite transform hook', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-vite-prepared-update-'));
+  const id = join(root, 'source.tsx');
+  const source = `import { sx } from '@cssxio/cssx'; export const value = sx('p-8');`;
+  const dataById = new Map<string, ModuleCssxData>([
+    [
+      id,
+      {
+        id,
+        candidates: { 'p-8': 'class-p8' },
+        composites: {},
+        origins: {},
+        rules: [],
+        cssOnlySignature: 'stable-css',
+      },
+    ],
+  ]);
+  const transformSource = vi.fn(async () => undefined);
+  const server = { config: { root }, middlewares: { use: vi.fn() } } as unknown as ViteServerLike;
+  const configuration: ViteDevelopmentServerOptions = {
+    cssFileName: 'cssx.css',
+    options: { mode: 'development' } as CssxPluginOptions,
+    rollupDataById: dataById,
+    sourceMap: false,
+    getTheme: async () => undefined,
+  };
+  const runtime = createViteDevelopmentRuntime(server, configuration, dataById, transformSource);
+
+  try {
+    mocks.compileStylesheet.mockClear();
+    await writeFile(id, source);
+    runtime.onTransformed(id, source);
+
+    await expect(runtime.updateCssOnlySource(id)).resolves.toBe(true);
+    expect(transformSource).not.toHaveBeenCalled();
+    expect(mocks.compileStylesheet).not.toHaveBeenCalled();
+  } finally {
+    runtime.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('retries a partial watcher read with Vite’s stable source before passing through HMR', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cssx-vite-stable-source-'));
   const id = join(root, 'source.tsx');
@@ -307,6 +349,46 @@ it('reports composition changes for Vite to pass through its normal transform pi
     await expect(runtime.updateCssOnlySource(id)).resolves.toBe(false);
     expect(dataById.get(id)).toBe(previous);
     expect(mocks.compileStylesheet).not.toHaveBeenCalled();
+  } finally {
+    runtime.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('keeps a concurrent class-name update on the normal Vite HMR path', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-vite-composed-update-'));
+  const id = join(root, 'source.tsx');
+  const source = `import { sx } from '@cssxio/cssx'; export const value = sx('p-8');`;
+  const previous: ModuleCssxData = {
+    id,
+    candidates: { 'p-4': 'class-p4' },
+    composites: {},
+    origins: {},
+    rules: [],
+    cssOnlySignature: 'stable-css',
+  };
+  const dataById = new Map([[id, previous]]);
+  const transformSource = vi.fn(async () => {
+    dataById.set(id, { ...previous, candidates: { 'p-8': 'class-p8' }, cssOnlySignature: 'changed-structure' });
+  });
+  const server = { config: { root }, middlewares: { use: vi.fn() } } as unknown as ViteServerLike;
+  const configuration: ViteDevelopmentServerOptions = {
+    cssFileName: 'cssx.css',
+    options: { mode: 'development' } as CssxPluginOptions,
+    rollupDataById: dataById,
+    sourceMap: false,
+    getTheme: async () => undefined,
+  };
+  const runtime = createViteDevelopmentRuntime(server, configuration, dataById, transformSource);
+
+  try {
+    await writeFile(id, source);
+    const watcherUpdate = runtime.updateCssOnlySource(id);
+    const viteUpdate = runtime.updateCssOnlySource(id, source);
+
+    await expect(Promise.all([watcherUpdate, viteUpdate])).resolves.toEqual([false, false]);
+    expect(transformSource).toHaveBeenCalledExactlyOnceWith(source, id);
+    expect(dataById.get(id)).toBe(previous);
   } finally {
     runtime.close();
     await rm(root, { recursive: true, force: true });

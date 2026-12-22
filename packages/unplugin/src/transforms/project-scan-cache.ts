@@ -10,7 +10,7 @@ import { sourceSignature } from '../core/source-signature';
 import type { CssxSourceModule } from '../native/stylesheet-types';
 
 /** Increment this when the persisted source-module record format changes. */
-export const PROJECT_SCAN_CACHE_FORMAT_VERSION = 1;
+export const PROJECT_SCAN_CACHE_FORMAT_VERSION = 2;
 
 /** One source file's content address and CSSX-only metadata. */
 export interface ProjectScanCacheEntry {

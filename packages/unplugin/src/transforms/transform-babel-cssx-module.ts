@@ -1,11 +1,18 @@
 import { transformAsync } from '@babel/core';
 import cssxBabelPlugin from '@cssxio/babel-plugin';
-import { compileUtilities, createSelectorAliases, evaluateCssxPolicy, parseTheme } from '@cssxio/compiler';
+import {
+  compileSourceUtilities,
+  compileUtilities,
+  createSelectorAliases,
+  evaluateCssxPolicy,
+  parseTheme,
+} from '@cssxio/compiler';
 import type { ClassNameAllocator } from '@cssxio/compiler';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { compiledCssRule } from '../core/compiled-css-rule';
 import { loadTheme, type CssxPluginOptions } from '../core/options';
+import { sourceSignature } from '../core/source-signature';
 import { wrapCssLayer } from '../core/wrap-css-layer';
 import type { CssxCandidateOrigin } from '../native/stylesheet';
 import type { IncomingSourceMap } from '../source-map/source-map-from-context';
@@ -22,6 +29,11 @@ interface CssxMetadata {
   readonly composites: Readonly<Record<string, readonly string[]>>;
   /** Source utility order retained for static `sx()` compositions. */
   readonly compositionCandidates?: Readonly<Record<string, readonly string[]>>;
+  /** Full source order for a development composition, separate from per-selector contributors. */
+  readonly traces?: ReadonlyArray<{
+    readonly classNames: readonly string[];
+    readonly candidates: readonly string[];
+  }>;
   /** Atomic classes required by compiled styles that survive to runtime. */
   readonly atomicClasses: readonly string[];
   /** Source with CSSX utility literals removed. */
@@ -62,6 +74,7 @@ export async function transformBabelCssxModule(
         cssxBabelPlugin,
         {
           importSource,
+          mode: options.mode ?? 'production',
           classNameAllocator: options.classNameAllocator,
           theme,
           reusabilityBudget: options.reusabilityBudget,
@@ -76,8 +89,16 @@ export async function transformBabelCssxModule(
     ...(inputSourceMap ? { inputSourceMap } : {}),
   }))!;
   const metadata = transformed.metadata as unknown as { readonly cssx: CssxMetadata };
-  const { candidates, origins, composites, compositionCandidates, atomicClasses, cssOnlySignature, diagnostics } =
-    metadata.cssx;
+  const {
+    candidates,
+    origins,
+    composites,
+    compositionCandidates,
+    traces: compositionTraces,
+    atomicClasses,
+    cssOnlySignature,
+    diagnostics,
+  } = metadata.cssx;
   const candidateNames = Object.keys(candidates);
   const policySource = policySourcePath(sourceId, transformOptions.policyRoot ?? process.cwd());
   const policyReport = options.policy
@@ -113,16 +134,27 @@ export async function transformBabelCssxModule(
   const utilityCss =
     transformOptions.compileCss === false || candidateNames.length === 0
       ? ''
-      : (
-          await compileUtilities(
-            candidateNames,
-            (candidate) => candidates[candidate]!,
-            theme,
-            createSelectorAliases(composites),
-            new Set(atomicClasses),
-            { darkMode: options.darkMode },
-          )
-        ).css;
+      : options.mode === 'development'
+        ? (
+            await compileSourceUtilities(
+              candidateNames,
+              theme,
+              { darkMode: options.darkMode },
+              Object.fromEntries(
+                Object.entries(candidates).filter(([candidate, classNames]) => candidate !== classNames),
+              ),
+            )
+          ).css
+        : (
+            await compileUtilities(
+              candidateNames,
+              (candidate) => candidates[candidate]!,
+              theme,
+              createSelectorAliases(composites),
+              new Set(atomicClasses),
+              { darkMode: options.darkMode },
+            )
+          ).css;
 
   return {
     code: transformed.code!,
@@ -130,9 +162,10 @@ export async function transformBabelCssxModule(
     candidates,
     composites,
     compositionCandidates,
+    compositionTraces,
     atomicClasses,
     origins,
-    cssOnlySignature,
+    cssOnlySignature: options.mode === 'development' ? sourceSignature(transformed.code!) : cssOnlySignature,
     diagnostics,
     ...(policyReport ? { policyReport } : {}),
     map: transformed.map!,

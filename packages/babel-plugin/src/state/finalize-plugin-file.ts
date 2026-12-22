@@ -1,6 +1,7 @@
 import type { NodePath, PluginPass } from '@babel/core';
 import type * as babelTypes from '@babel/types';
 import type { Program } from '@babel/types';
+import { liveTraces } from '@cssxio/compiler';
 
 import { compactLiveStyleRecords } from '../classes/compact-live-style-records';
 import { markReferencedStyleCandidates } from '../classes/mark-referenced-style-candidates';
@@ -79,6 +80,7 @@ export function finalizePluginFile({
         ([className]) => state.liveComposites.has(className) || state.liveFallbackClasses.has(className),
       ),
     ),
+    ...(state.dev ? { traces: liveTraces(state) } : {}),
     atomicClasses: [...state.liveFallbackClasses].sort(),
     diagnostics: state.diagnostics,
     cssOnlySignature: cssOnlySignature(babelState.file.code, state.cssRanges),

@@ -343,7 +343,7 @@ it('bounds Rollup prepared transforms and handles watch lifecycle, deletion, and
     }
 
     await runtime.closeWatcher();
-    expect(mocks.stopServer).toHaveBeenCalledWith(root);
+    expect(mocks.stopServer).toHaveBeenCalledWith(root, join(root, '.cssx/rollup.css'));
     await runtime.updateCssOnlySource(source(64));
     expect(runtime.getConnection()).toBeUndefined();
   } finally {

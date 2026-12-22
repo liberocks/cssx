@@ -91,9 +91,9 @@ describe('unplugin options', () => {
     ).toMatchObject({
       mode: 'development',
       sourceMap: false,
-      naming: 'source',
-      stableClassNames: true,
-      stableClassNameStrategy: 'module-order',
+      naming: undefined,
+      stableClassNames: false,
+      stableClassNameStrategy: undefined,
       coordination: 'memory',
       manifestPath: undefined,
       className: { variant: 'random' },

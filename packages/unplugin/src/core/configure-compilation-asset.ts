@@ -77,6 +77,7 @@ export function configureCompilationAsset(
           darkMode,
           preflight,
           root,
+          pluginOptions?.mode === 'development',
         );
         if (pluginOptions?.debug) {
           const debugReportModule = '@cssxio/unplugin/internal/debug-report';

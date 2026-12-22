@@ -42,52 +42,23 @@ describe('CSSX unplugin transform', () => {
       false,
     );
     const developmentCss = await compileCssxStylesheet(
-      [
-        {
-          id: '/project/styles.ts',
-          candidates: development!.candidates,
-          composites: development!.composites,
-          atomicClasses: development!.atomicClasses,
-        },
-      ],
+      [{ id: '/project/styles.ts', candidates: development!.candidates }],
       undefined,
       undefined,
       false,
       'class',
       false,
+      '/project',
+      true,
     );
-    const normalizeSelectors = (css: string) =>
-      css.replace(/([^{}]+)\{([^{}]*)\}/g, (_match, selectorText: string, declarations: string) => {
-        const selectors: string[] = [];
-        let selector = '';
-        let nesting = 0;
-        for (const character of selectorText) {
-          if (character === ',' && nesting === 0) {
-            selectors.push(selector.trim());
-            selector = '';
-          } else {
-            selector += character;
-            if (character === '(') {
-              nesting++;
-            }
-            if (character === ')') {
-              nesting--;
-            }
-          }
-        }
-        selectors.push(selector.trim());
-        const normalized = selectors
-          .map((value) => value.replace(/\.(?:s[0-9A-Za-z]+x|d[0-9a-z]+)\b/g, '.generated'))
-          .filter((value, index, values) => values.indexOf(value) === index)
-          .sort();
-        return `${normalized.join(',')}{${declarations}}`;
-      });
-
     expect(Object.keys(development!.candidates).sort()).toEqual(Object.keys(production!.candidates).sort());
-    expect(Object.keys(development!.composites).length).toBeGreaterThan(0);
-    expect(normalizeSelectors(developmentCss.css)).toBe(normalizeSelectors(productionCss.css));
-    expect(normalizeSelectors(developmentCss.css)).toContain(':where(');
-    expect(normalizeSelectors(developmentCss.css)).toContain(':hover');
+    expect(development!.composites).toEqual({});
+    expect(developmentCss.css).toContain('.dark\\:bg-slate-900');
+    expect(developmentCss.css).toContain('.hover\\:bg-red-500:hover');
+    for (const css of [developmentCss.css, productionCss.css]) {
+      expect(css).toContain('padding:calc(0.25rem * 4)');
+      expect(css).toContain(':where(');
+    }
   });
 
   it('returns transformed code and standalone CSS metadata', async () => {
@@ -507,7 +478,7 @@ describe('CSSX unplugin transform', () => {
     expect(messages).toEqual([]);
   });
 
-  it('uses stable development selectors in Vite dev-server mode', async () => {
+  it('uses authored development selectors in Vite dev-server mode', async () => {
     const plugin = pluginFor('vite');
     await plugin.vite.configureServer({
       config: { base: '/' },
@@ -520,7 +491,7 @@ describe('CSSX unplugin transform', () => {
       '/project/styles.ts',
     );
 
-    expect(transformed.code).toMatch(/className: "d[a-z0-9]+"/);
+    expect(transformed.code).toContain('className: "p-4"');
     expect(transformed.code).not.toMatch(/className: "s[0-9A-Za-z]+x"/);
   });
 

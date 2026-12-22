@@ -116,5 +116,6 @@ export async function compileViteDevelopmentStylesheet(
     options.darkMode,
     options.preflight,
     configuration.root ?? process.cwd(),
+    true,
   );
 }

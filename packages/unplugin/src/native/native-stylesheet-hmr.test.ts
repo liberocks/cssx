@@ -20,5 +20,5 @@ it('uses the independent development stylesheet stream when a connection is avai
   expect(source).toContain('new EventSource');
   expect(source).toContain('http://127.0.0.1:45678/native-test');
   expect(source).not.toContain('module.hot.addStatusHandler');
-  expect(source).not.toMatch(/setInterval|location\.reload/);
+  expect(source).not.toMatch(/setInterval/);
 });

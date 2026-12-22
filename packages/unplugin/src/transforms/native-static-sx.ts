@@ -3,6 +3,7 @@ import type { ClassNameAllocator } from '@cssxio/compiler';
 
 import { loadTheme } from '../core/load-theme';
 import type { CssxPluginOptions } from '../core/options';
+import { sourceSignature } from '../core/source-signature';
 import type { CssxSourceModule } from '../native/stylesheet-types';
 import { applySourceEdits } from './apply-source-edits';
 import { containsCssxVariantsCall } from './contains-cssx-variants-call';
@@ -77,8 +78,7 @@ export async function scanNativeStaticSxModule(
 ): Promise<NativeScanResult> {
   if (
     options.mode !== 'development' ||
-    options.stableClassNames !== true ||
-    options.stableClassNameStrategy !== 'module-order' ||
+    (options.stableClassNames === true && options.stableClassNameStrategy !== 'module-order') ||
     containsCssxVariantsCall(source, options.importSource ?? '@cssxio/cssx') ||
     !source.includes(options.importSource ?? '@cssxio/cssx')
   ) {
@@ -103,7 +103,9 @@ export async function scanNativeStaticSxModule(
   }
 
   const theme = await loadTheme(options, root);
-  const metadata = compileStaticSxCalls(calls, stableClassNameFileName, theme, classNameAllocator);
+  const sourceClassNames = options.stableClassNames !== true;
+  const emittedClasses: string[] | undefined = sourceClassNames ? [] : undefined;
+  const metadata = compileStaticSxCalls(calls, stableClassNameFileName, theme, classNameAllocator, emittedClasses);
   if (!metadata) {
     return { handled: false };
   }
@@ -120,18 +122,29 @@ export async function scanNativeStaticSxModule(
     ranges.push({ start: call.startUtf16, end: call.endUtf16 });
     if (!utilitySource) {
       edits.push({ start: call.startUtf16, end: call.endUtf16, content: JSON.stringify('') });
-    } else if (isGeneratedClassNames(utilitySource)) {
+    } else if (!sourceClassNames && isGeneratedClassNames(utilitySource)) {
       continue;
     } else {
       edits.push({
         start: call.startUtf16,
         end: call.endUtf16,
-        content: JSON.stringify(stableCompositeName(stableClassNameFileName, undefined, `sx:${ordinal}:segment:0`)),
+        content: JSON.stringify(
+          emittedClasses?.[ordinal] ??
+            stableCompositeName(stableClassNameFileName, undefined, `sx:${ordinal}:segment:0`),
+        ),
       });
     }
   }
 
   const rewritten = applySourceEdits(source, id, edits);
+  if (sourceClassNames) {
+    return {
+      ...result,
+      transformedCode: rewritten.code,
+      map: rewritten.map,
+      cssOnlySignature: sourceSignature(rewritten.code),
+    };
+  }
   const { cssOnlySignature } = await import('@cssxio/babel-plugin');
   return {
     ...result,
@@ -147,6 +160,7 @@ export function compileStaticSxCalls(
   stableClassNameFileName: string,
   theme: string | undefined,
   classNameAllocator: ClassNameAllocator,
+  emittedClasses?: (string | undefined)[],
 ): Omit<CssxSourceModule, 'id'> | undefined {
   const candidates: Record<string, string> = Object.create(null) as Record<string, string>;
   const composites: Record<string, readonly string[]> = Object.create(null) as Record<string, readonly string[]>;
@@ -154,6 +168,7 @@ export function compileStaticSxCalls(
     string,
     readonly string[]
   >;
+  const compositionTraces: { readonly classNames: readonly string[]; readonly candidates: readonly string[] }[] = [];
   const origins: Record<string, { readonly line: number; readonly column: number }> = Object.create(null) as Record<
     string,
     { readonly line: number; readonly column: number }
@@ -161,18 +176,35 @@ export function compileStaticSxCalls(
   for (let ordinal = 0; ordinal < calls.length; ordinal++) {
     const call = calls[ordinal]!;
     const source = call.utilities.filter((utility) => utility.trim().length > 0).join(' ');
-    if (!source || isGeneratedClassNames(source)) {
+    if (!source || (!emittedClasses && isGeneratedClassNames(source))) {
       continue;
     }
     let compiled;
     try {
-      compiled = compileStyleRecords({ inline: source }, { theme, classNameAllocator, reusabilityBudget: 0 });
+      compiled = compileStyleRecords(
+        { inline: source },
+        { theme, classNameAllocator, reusabilityBudget: 0, sourceClassNames: emittedClasses !== undefined },
+      );
     } catch {
       return undefined;
     }
     for (const [candidate, className] of Object.entries(compiled.classes)) {
       candidates[candidate] ??= className;
       origins[candidate] ??= { line: call.line - 1, column: call.column };
+    }
+    if (emittedClasses) {
+      emittedClasses[ordinal] = compiled.classNames.inline!;
+      const classNames = compiled.classNames.inline!.split(/\s+/).filter(Boolean);
+      for (const className of classNames) {
+        const contributingCandidates = compiled.candidates.inline!.filter((candidate) =>
+          compiled.classes[candidate]!.split(/\s+/).includes(className),
+        );
+        if (contributingCandidates.length > 0) {
+          compositionCandidates[className] = contributingCandidates;
+        }
+      }
+      compositionTraces.push({ classNames, candidates: compiled.candidates.inline! });
+      continue;
     }
     const composite = [
       ...new Set(
@@ -189,7 +221,16 @@ export function compileStaticSxCalls(
     compositionCandidates[stableClassName] = compiled.candidates.inline!;
   }
 
-  return { candidates, composites, compositionCandidates, atomicClasses: [], origins };
+  return {
+    candidates,
+    composites,
+    compositionCandidates,
+    compositionTraces,
+    atomicClasses: emittedClasses
+      ? [...new Set(emittedClasses.flatMap((value) => value?.split(/\s+/) ?? []))].sort()
+      : [],
+    origins,
+  };
 }
 
 /** Checks whether the value contains only previously generated CSSX class names. */

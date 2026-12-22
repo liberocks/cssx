@@ -200,6 +200,7 @@ it('scans the project when development CSS uses manifest coordination', async ()
       harness.server,
       configuration({
         options: {
+          mode: 'development',
           naming: 'serial',
           coordination: 'manifest',
           manifestPath: join(root, '.cssx', 'classnames.json'),
@@ -209,7 +210,7 @@ it('scans the project when development CSS uses manifest coordination', async ()
     );
 
     const response = await requestMiddleware(harness.middleware()!, '/cssx.css');
-    expect(response.body).toContain('.s0x{padding:calc(0.25rem * 4);}');
+    expect(response.body).toContain('.p-4{padding:calc(0.25rem * 4);}');
 
     const previousCwd = process.cwd();
     process.chdir(root);
@@ -219,6 +220,7 @@ it('scans the project when development CSS uses manifest coordination', async ()
         cwdHarness.server,
         configuration({
           options: {
+            mode: 'development',
             naming: 'serial',
             coordination: 'manifest',
             manifestPath: join(root, '.cssx', 'classnames.json'),
@@ -227,7 +229,7 @@ it('scans the project when development CSS uses manifest coordination', async ()
         }),
       );
       expect((await requestMiddleware(cwdHarness.middleware()!, '/cssx.css')).body).toContain(
-        '.s0x{padding:calc(0.25rem * 4);}',
+        '.p-4{padding:calc(0.25rem * 4);}',
       );
     } finally {
       process.chdir(previousCwd);

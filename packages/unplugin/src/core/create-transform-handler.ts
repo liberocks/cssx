@@ -124,11 +124,11 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
         ...(!development && options.naming === 'hash' ? { variant: 'random' as const } : {}),
         ...(!development && options.naming === 'serial' ? { variant: 'serial' as const } : {}),
       },
-      stableClassNames: development || options.stableClassNames || options.naming === 'source',
+      stableClassNames: !development && (options.stableClassNames || options.naming === 'source'),
       classNameAllocator: development
         ? (sharedNativeState?.developmentClassNameAllocator ?? developmentClassNameAllocator ?? classNameAllocator)
         : (sharedNativeState?.classNameAllocator ?? classNameAllocator),
-      ...(development || options.stableClassNames || options.naming === 'source'
+      ...(!development && (options.stableClassNames || options.naming === 'source')
         ? { stableClassNameFileName: stableModuleFileName(projectRoot ?? process.cwd(), moduleId(id), development) }
         : {}),
     };
@@ -180,6 +180,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
       candidates: transformed?.candidates ?? {},
       composites: transformed?.composites ?? {},
       compositionCandidates: transformed?.compositionCandidates ?? {},
+      compositionTraces: transformed?.compositionTraces ?? [],
       atomicClasses: transformed?.atomicClasses ?? [],
       origins: transformed?.origins ?? {},
       cssOnlySignature: transformed?.cssOnlySignature ?? '',
@@ -239,6 +240,7 @@ export function createTransformHandler(configuration: TransformHandlerOptions) {
                   candidates: transformed.candidates,
                   composites: transformed.composites,
                   compositionCandidates: transformed.compositionCandidates,
+                  compositionTraces: transformed.compositionTraces,
                   atomicClasses: transformed.atomicClasses,
                 }),
               ),

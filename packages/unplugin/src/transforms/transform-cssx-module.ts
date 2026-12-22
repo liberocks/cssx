@@ -17,6 +17,11 @@ export interface TransformResult {
   readonly composites: Readonly<Record<string, readonly string[]>>;
   /** Source utility order retained for static `sx()` compositions used by the inspector. */
   readonly compositionCandidates?: Readonly<Record<string, readonly string[]>>;
+  /** Full source order for a development composition, separate from per-selector contributors. */
+  readonly compositionTraces?: ReadonlyArray<{
+    readonly classNames: readonly string[];
+    readonly candidates: readonly string[];
+  }>;
   /** Atomic classes required by compiled styles that survive to runtime. */
   readonly atomicClasses: readonly string[];
   /** Maps utility strings to their locations in the source module. */
@@ -93,19 +98,13 @@ export async function transformCssxModule(
     const { transformVueSfcModule } = await import('../adapters/transform-vue-sfc');
     return transformVueSfcModule(code, id, options, transformCssxModule, transformOptions);
   }
-  if (
-    !hasActivePolicy(options.policy) &&
-    options.mode === 'development' &&
-    options.stableClassNames === true &&
-    options.stableClassNameStrategy === 'module-order' &&
-    transformOptions.compileCss === false
-  ) {
+  if (!hasActivePolicy(options.policy) && options.mode === 'development' && transformOptions.compileCss === false) {
     const { tryTransformNativeStaticSxModule } = await import('./try-transform-native-static-sx');
     const nativeTransform = await tryTransformNativeStaticSxModule(
       code,
       id,
       sourceId,
-      options,
+      { ...options, stableClassNames: false },
       inputSourceMap,
       transformOptions,
     );

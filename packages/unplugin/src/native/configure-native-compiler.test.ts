@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   getCachedProjectScanSourceModules: vi.fn<() => readonly CssxSourceModule[] | undefined>(() => undefined),
   nativeBuildState: vi.fn(),
   publishNextDevelopmentStylesheet: vi.fn(),
+  reloadDevelopmentBrowsers: vi.fn(),
   scanProjectCssxSourceModules: vi.fn(),
   startDevelopmentCoordinator: vi.fn(),
   startNextDevelopmentServer: vi.fn(() => ({ port: 45679, token: 'native-test' })),
@@ -33,6 +34,7 @@ vi.mock('../transforms/project-scan', () => ({
 }));
 vi.mock('@cssxio/unplugin/internal/development-runtime', () => ({
   publishNextDevelopmentStylesheet: mocks.publishNextDevelopmentStylesheet,
+  reloadDevelopmentBrowsers: mocks.reloadDevelopmentBrowsers,
   startDevelopmentCoordinator: mocks.startDevelopmentCoordinator,
   startNextDevelopmentServer: mocks.startNextDevelopmentServer,
   stopNextDevelopmentServer: mocks.stopNextDevelopmentServer,
@@ -54,6 +56,55 @@ function configureState(): {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getCachedProjectScanSourceModules.mockReturnValue(undefined);
+});
+
+it('reloads native development browsers after a successful bundle changes its source signature', async () => {
+  const { compiler, transformedDataById } = configureState();
+  const connection = { port: 45679, token: 'native-test' };
+  let onDone: ((stats: { hasErrors: () => boolean }) => void) | undefined;
+  const watchedCompiler = {
+    ...compiler,
+    options: { mode: 'development' },
+    watchMode: true,
+    hooks: {
+      done: { tap: (_name: string, callback: typeof onDone) => (onDone = callback) },
+    },
+  } as unknown as NativeCompiler;
+
+  configureNativeCompiler({
+    compiler: watchedCompiler,
+    options: {},
+    cssFileName: 'cssx.css',
+    sourceMap: false,
+    getTheme: async () => undefined,
+  });
+
+  const state = mocks.nativeBuildState.mock.results[0]?.value as NativeBuildState;
+  onDone?.({ hasErrors: () => false });
+  state.developmentHmr = connection;
+  onDone?.({ hasErrors: () => true });
+  onDone?.({ hasErrors: () => false });
+  onDone?.({ hasErrors: () => false });
+  transformedDataById.set('/project/App.tsx', {
+    id: '/project/App.tsx',
+    rules: [],
+    candidates: { 'p-4': 'p-4' },
+    composites: {},
+    origins: {},
+    cssOnlySignature: 'changed',
+  });
+  transformedDataById.set('/project/Other.tsx', {
+    id: '/project/Other.tsx',
+    rules: [],
+    candidates: { 'm-4': 'm-4' },
+    composites: {},
+    origins: {},
+    cssOnlySignature: 'other',
+  });
+  onDone?.({ hasErrors: () => false });
+
+  await vi.waitFor(() => expect(mocks.reloadDevelopmentBrowsers).toHaveBeenCalledWith(connection));
+  expect(mocks.reloadDevelopmentBrowsers).toHaveBeenCalledOnce();
 });
 
 it('passes shared compiler state and stable-name project scanning to the asset hook', async () => {
@@ -125,7 +176,7 @@ it('uses development emission settings for a native development compiler without
   expect(configureArguments[10]).toMatchObject({
     mode: 'development',
     coordination: 'memory',
-    naming: 'source',
+    naming: undefined,
     reusabilityBudget: 0,
     manifestPath: undefined,
   });
@@ -203,7 +254,7 @@ it('starts and stops the shared coordinator around a native development watch', 
     onWatchRun?.(watchedCompiler);
     onWatchClose?.();
     await vi.waitFor(() => expect(stopCoordinator).toHaveBeenCalledOnce());
-    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project');
+    expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project', '/project/.cssx/native.css');
   } finally {
     if (previousNodeEnv === undefined) {
       delete process.env.NODE_ENV;
@@ -282,6 +333,7 @@ it('coalesces native loader metadata into an immediate stylesheet push after the
       undefined,
       false,
       '/project',
+      true,
     );
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledOnce();
     expect(mocks.publishNextDevelopmentStylesheet).toHaveBeenCalledWith(connection, '.ddevelopment{}');
@@ -299,6 +351,7 @@ it('coalesces native loader metadata into an immediate stylesheet push after the
       undefined,
       false,
       '/project',
+      true,
     );
     mocks.compileCssxStylesheet.mockRejectedValueOnce(new Error('native stylesheet failed'));
     await notify();
@@ -349,7 +402,9 @@ it('stops the development server when coordinator startup fails', async () => {
     const notify = (mocks.nativeBuildState.mock.results[0]?.value as NativeBuildState).notifyDevelopmentStylesheet!;
     await expect(notify()).resolves.toBeUndefined();
     onWatchClose?.();
-    await vi.waitFor(() => expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project'));
+    await vi.waitFor(() =>
+      expect(mocks.stopNextDevelopmentServer).toHaveBeenCalledWith('/project', '/project/.cssx/native.css'),
+    );
   } finally {
     warning.mockRestore();
     if (previousNodeEnv === undefined) {

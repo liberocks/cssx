@@ -76,6 +76,7 @@ export function createRollupDevelopmentNotifier(configuration: RollupDevelopment
               options.darkMode,
               options.preflight,
               configuration.root ?? process.cwd(),
+              true,
             );
             const css = cssWithSourceMapComment(stylesheet, configuration.cssFileName);
             if (css !== publishedStylesheet) {
@@ -246,7 +247,7 @@ export function createRollupDevelopmentRuntime<TTransformResult>(
       prepared.clear();
       preparedBytes = 0;
       if (connection) {
-        stopNextDevelopmentServer(configuration.root);
+        stopNextDevelopmentServer(configuration.root, stylesheetFile);
       }
       connection = undefined;
       coordinatorStartup = undefined;

@@ -63,6 +63,7 @@ export function startDevelopmentCoordinator(
           options.darkMode,
           options.preflight,
           projectRoot,
+          true,
         );
         const css = developmentStylesheetCss(stylesheet, recoverStartupFailure);
         if (css !== latestCss) {
@@ -154,12 +155,14 @@ export async function writeNextDevelopmentStylesheet(
     options.darkMode,
     options.preflight,
     root,
+    true,
   );
   await mkdir(dirname(styleSheetFile), { recursive: true });
   const css = developmentStylesheetCss(stylesheet, includeStylesheetHash);
   await writeAtomicallyIfChanged(styleSheetFile, css);
   if (stylesheet.map) {
-    await writeAtomicallyIfChanged(`${styleSheetFile}.map`, cssSourceMap(stylesheet.map, 'generated.css'));
+    const map = includeStylesheetHash ? { ...stylesheet.map, mappings: `;${stylesheet.map.mappings}` } : stylesheet.map;
+    await writeAtomicallyIfChanged(`${styleSheetFile}.map`, cssSourceMap(map, 'generated.css'));
   }
   return css;
 }
@@ -174,7 +177,7 @@ function developmentStylesheetCss(
   }
   const hash = createHash('sha256').update(stylesheet.css).digest('hex').slice(0, 16);
   return cssWithSourceMapComment(
-    { ...stylesheet, css: `${stylesheet.css}\n:root{--cssx-dev-stylesheet-hash:${hash};}` },
+    { ...stylesheet, css: `@media all{:root{--cssx-dev-stylesheet-hash:${hash};}\n${stylesheet.css}}` },
     'generated.css',
   );
 }

@@ -1,4 +1,5 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import { nextDevelopmentStylesheetHmr } from './next-development-hmr';
 import {
   publishNextDevelopmentStylesheet,
   readNextDevelopmentStylesheetStatus,
+  reloadDevelopmentBrowsers,
   startNextDevelopmentServer,
   stopNextDevelopmentServer,
   waitForNextDevelopmentServerBinding,
@@ -45,6 +47,10 @@ it('serves the latest sheet and pushes atomic file replacements over an event st
     const duplicateReader = duplicateEvents.body!.getReader();
     expect(new TextDecoder().decode((await duplicateReader.read()).value)).toContain('"revision":1');
     await duplicateReader.cancel();
+    const reload = readUntil(reader, 'event: cssx-reload');
+    reloadDevelopmentBrowsers(connection);
+    await expect(reload).resolves.toContain('event: cssx-reload');
+    reloadDevelopmentBrowsers({ ...connection, token: 'unregistered' });
     const stylesheet = await fetch(`${base}/stylesheet?revision=1`);
 
     expect(stylesheet.status).toBe(200);
@@ -112,6 +118,7 @@ it('serves the latest sheet and pushes atomic file replacements over an event st
     const bridgeWithoutRevision = nextDevelopmentStylesheetHmr(connection);
     const bridgeWithoutHash = nextDevelopmentStylesheetHmr(connection, undefined, 7);
     const bridgeWithInvalidRevision = nextDevelopmentStylesheetHmr(connection, undefined, -1);
+    const hashedStylesheetBridge = nextDevelopmentStylesheetHmr(connection, 'assets/cssx-[hash].css');
     expect(generatedBridge).toContain('new EventSource');
     expect(generatedBridge).toContain(
       `http://127.0.0.1:${connection.port}/${connection.token}/events?revision=7&stylesheetHash=0123456789abcdef`,
@@ -121,15 +128,18 @@ it('serves the latest sheet and pushes atomic file replacements over an event st
     expect(bridgeWithoutHash).toContain(`/events?revision=7`);
     expect(bridgeWithoutHash).not.toContain('stylesheetHash=');
     expect(bridgeWithInvalidRevision).toContain('revision: -1');
-    expect(generatedBridge).toContain('state.generatedSheets');
-    expect(generatedBridge).toContain('ownerNode?.dataset?.cssxDevelopmentStylesheet');
+    expect(generatedBridge).toContain('removeOwnedRules');
+    expect(generatedBridge).toContain('sheet.ownerNode === state.style');
     expect(generatedBridge).toContain('state.style.textContent = css');
     expect(generatedBridge).toContain('state.stylesheetLink = stylesheetLink');
+    expect(generatedBridge).toContain('stylesheetLink.disabled = true');
+    expect(generatedBridge).toContain('cachedLink?.isConnected && isCssxStylesheetLink(cachedLink)');
+    expect(hashedStylesheetBridge).toContain('/assets/cssx-[^/]+\\\\.css$');
     expect(generatedBridge).toContain('owner.deleteRule(index)');
     expect(generatedBridge.indexOf('state.style.textContent = css')).toBeLessThan(
-      generatedBridge.indexOf('for (const sheet of sheetsToClean)'),
+      generatedBridge.indexOf('for (const sheet of document.styleSheets)'),
     );
-    expect(generatedBridge).not.toMatch(/setInterval|location\.reload/);
+    expect(generatedBridge).not.toMatch(/setInterval/);
   } finally {
     stopNextDevelopmentServer(root);
     await rm(root, { recursive: true, force: true });
@@ -161,6 +171,84 @@ it('keeps development stylesheet transports isolated between concurrent apps', a
       stopNextDevelopmentServer(root);
       await rm(root, { recursive: true, force: true });
     }
+  }
+});
+
+it('isolates static bundle reloads between outputs built from the same root', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-next-hmr-output-scope-'));
+  const firstStylesheetFile = join(root, '.cssx', 'one', 'cssx.css');
+  const secondStylesheetFile = join(root, '.cssx', 'two', 'cssx.css');
+  const firstConnection = startNextDevelopmentServer(root, firstStylesheetFile);
+  const secondConnection = startNextDevelopmentServer(root, secondStylesheetFile);
+  let firstReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let secondReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    expect(firstConnection).not.toEqual(secondConnection);
+    await Promise.all([
+      publishNextDevelopmentStylesheet(firstConnection, '.dfirst{color:red;}'),
+      publishNextDevelopmentStylesheet(secondConnection, '.dsecond{color:blue;}'),
+    ]);
+    const firstBase = `http://127.0.0.1:${firstConnection.port}/${firstConnection.token}`;
+    const secondBase = `http://127.0.0.1:${secondConnection.port}/${secondConnection.token}`;
+    firstReader = (await retryFetch(`${firstBase}/events?scope=output-one`)).body!.getReader();
+    secondReader = (await retryFetch(`${secondBase}/events?scope=output-two`)).body!.getReader();
+    await Promise.all([firstReader.read(), secondReader.read()]);
+    const firstReload = readUntil(firstReader, 'event: cssx-reload');
+    const secondReload = secondReader.read();
+
+    reloadDevelopmentBrowsers(firstConnection, 'output-one');
+
+    await expect(firstReload).resolves.toContain('event: cssx-reload');
+    const secondReceivedEvent = await Promise.race([
+      secondReload.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 50)),
+    ]);
+    expect(secondReceivedEvent).toBe(false);
+    await stopNextDevelopmentServer(root, firstStylesheetFile);
+    await publishNextDevelopmentStylesheet(secondConnection, '.dsecond-next{color:green;}');
+    await expect((await fetch(`${secondBase}/stylesheet`)).text()).resolves.toBe('.dsecond-next{color:green;}');
+  } finally {
+    await firstReader?.cancel();
+    await secondReader?.cancel();
+    stopNextDevelopmentServer(root);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('filters scoped reloads and queues reloads for backpressured clients', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-next-hmr-reload-backpressure-'));
+  const connection = startNextDevelopmentServer(root, join(root, '.cssx', 'next.css'));
+  const base = `http://127.0.0.1:${connection.port}/${connection.token}`;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let backpressureApplied = false;
+  const originalWrite = ServerResponse.prototype.write;
+  try {
+    await publishNextDevelopmentStylesheet(connection, '.dready{color:red;}');
+    const events = await retryFetch(`${base}/events?scope=output-one`);
+    reader = events.body!.getReader();
+    await reader.read();
+
+    const write = vi.spyOn(ServerResponse.prototype, 'write');
+    write.mockImplementation(function (this: ServerResponse, chunk: unknown, ...args: unknown[]) {
+      if (typeof chunk === 'string' && chunk.includes('cssx-reload') && !backpressureApplied) {
+        backpressureApplied = true;
+        queueMicrotask(() => this.emit('drain'));
+        return false;
+      }
+      return Reflect.apply(originalWrite, this, [chunk, ...args]) as boolean;
+    });
+    reloadDevelopmentBrowsers(connection, 'output-two');
+    reloadDevelopmentBrowsers(connection, 'output-one');
+    reloadDevelopmentBrowsers(connection, 'output-one');
+
+    expect(write).toHaveBeenCalledOnce();
+    const reload = readUntil(reader, 'event: cssx-reload');
+    write.mockRestore();
+    await expect(reload).resolves.toContain('event: cssx-reload');
+  } finally {
+    await reader?.cancel();
+    stopNextDevelopmentServer(root);
+    await rm(root, { recursive: true, force: true });
   }
 });
 

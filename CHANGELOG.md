@@ -6,6 +6,12 @@ published commits.
 
 ## Unreleased
 
+### Changed
+
+- CSSX development builds render source utility names in HTML. Changes to the
+  rendered class list use framework HMR or a browser refresh after a static
+  watch build. Existing production naming options still apply in production.
+
 ### Added
 
 - Added a React + Vite design-system starter with an independently implemented

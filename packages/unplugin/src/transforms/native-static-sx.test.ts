@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe('compileStaticSxCalls', () => {
-  it('matches Babel metadata for static sx calls using stable development names', async () => {
+  it('matches Babel metadata for static sx calls using authored development names', async () => {
     const babelAllocator = createClassNameAllocator({ variant: 'random' });
     const nativeAllocator = createClassNameAllocator({ variant: 'random' });
     const babelResult = await transformCssxModule(
@@ -21,9 +21,6 @@ describe('compileStaticSxCalls', () => {
       stableFileName,
       {
         mode: 'development',
-        stableClassNames: true,
-        stableClassNameStrategy: 'module-order',
-        stableClassNameFileName: stableFileName,
         classNameAllocator: babelAllocator,
         reusabilityBudget: 0,
       },
@@ -43,15 +40,37 @@ describe('compileStaticSxCalls', () => {
       stableFileName,
       undefined,
       nativeAllocator,
+      [],
     );
 
     expect(nativeResult).toEqual({
       candidates: babelResult?.candidates,
       composites: babelResult?.composites,
       compositionCandidates: expect.any(Object),
+      compositionTraces: babelResult?.compositionTraces,
       atomicClasses: babelResult?.atomicClasses,
       origins: babelResult?.origins,
     });
+  });
+
+  it('skips source names without a compiled candidate contributor', () => {
+    const compile = vi.spyOn(compiler, 'compileStyleRecords').mockReturnValueOnce({
+      classes: { 'p-4': 'p-4' },
+      classNames: { inline: 'p-4 unlinked' },
+      candidates: { inline: ['p-4'] },
+      styles: { inline: { _: [] } },
+    } as never);
+
+    const result = compileStaticSxCalls(
+      [{ entryPoint: 'sx', line: 1, column: 0, staticSx: true, utilities: ['p-4'] }],
+      stableFileName,
+      undefined,
+      createClassNameAllocator({ variant: 'random' }),
+      [],
+    );
+
+    expect(result?.compositionCandidates).toEqual({ 'p-4': ['p-4'] });
+    compile.mockRestore();
   });
 
   it('keeps per-call stable selectors independent of utility text and literal length', () => {
@@ -93,6 +112,18 @@ describe('compileStaticSxCalls', () => {
     expect(result?.candidates).toHaveProperty('p-4');
     expect(Object.keys(result?.composites ?? {})).toHaveLength(2);
     expect(result?.origins?.['p-4']).toEqual({ line: 1, column: 0 });
+  });
+
+  it('ignores unfilled emitted class slots', () => {
+    const result = compileStaticSxCalls(
+      [{ entryPoint: 'sx', line: 1, column: 0, staticSx: true, utilities: ['  '] }],
+      stableFileName,
+      undefined,
+      createClassNameAllocator({ variant: 'random' }),
+      [undefined],
+    );
+
+    expect(result?.atomicClasses).toEqual([]);
   });
 
   it('falls back when compilation fails or yields no atomic selectors', () => {
@@ -265,12 +296,40 @@ export const value = [button({ intent: 'primary' }), sx('p-4')];`;
     });
   });
 
+  it('rewrites native static sx calls with authored utility names in development', async () => {
+    const source = "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');";
+    const startUtf16 = source.indexOf('sx(');
+    const native = {
+      findCssxCalls: vi.fn(() => [
+        {
+          ...call,
+          startUtf16,
+          endUtf16: source.indexOf(';', startUtf16),
+          utilities: ['p-4'],
+        },
+      ]),
+    };
+
+    await expect(
+      scanNativeStaticSxModule(
+        source,
+        stableFileName,
+        '/project',
+        { mode: 'development' },
+        createClassNameAllocator(),
+        stableFileName,
+        native,
+      ),
+    ).resolves.toMatchObject({
+      handled: true,
+      transformedCode: 'import { sx } from \'@cssxio/cssx\'; export const className = "p-4";',
+      cssOnlySignature: expect.any(String),
+    });
+  });
+
   it('rejects options that do not use stable module-order selectors', async () => {
     const native = { findCssxCalls: vi.fn(() => [call]) };
-    for (const candidateOptions of [
-      { ...options, stableClassNames: false },
-      { ...options, stableClassNameStrategy: 'source-location' as const },
-    ]) {
+    for (const candidateOptions of [{ ...options, stableClassNameStrategy: 'source-location' as const }]) {
       await expect(
         scanNativeStaticSxModule(
           source,

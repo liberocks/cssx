@@ -374,7 +374,17 @@ The Rollup-compatible adapters retain transformed module metadata until `generat
 
 When `sourceMap` is enabled and source locations are available, generated CSS has a separate `.css.map` file and a source-map comment. Each mapping points to the source module location of the static utility string that created the rule; a shared generated fragment can map to several source expressions. Source identifiers are project-relative when possible, external paths are reduced to opaque labels, and source contents are not embedded. `transformCssxModule` can accept and return JavaScript source maps for build tools that provide a compatible input map.
 
-During development, all adapters use a cached source coordinator and push stylesheet revisions over a development-only event stream independently of JavaScript bundle completion. Vite serves its event stream beneath the configured base path; Next.js, Webpack, Rspack, Rollup watch, and explicitly enabled esbuild development builds use a loopback transport. The injected browser bridge replaces the stylesheet automatically, preserving page state and avoiding a manual refresh. Keep the generated stylesheet in the initial document so CSS is present before the first update. Development watchers and browser transport are omitted from production builds.
+Development HTML shows authored utility names such as
+`p-4 hover:bg-blue-600`. Fully overridden utilities are omitted from a static
+composition. A utility with literal whitespace uses a safe alias because HTML
+splits class tokens at whitespace. If another stylesheet defines the same
+utility selector, normal CSS cascade rules apply.
+
+The development stylesheet stream updates CSS independently of JavaScript.
+Edits that change a class string also need JavaScript HMR. After a successful
+static watch build, CSSX refreshes browsers connected to that output when its
+CSSX source signature changes. Keep the generated stylesheet in the initial
+document so CSS is available before the first update.
 
 CSS source maps are off by default during development to reduce stylesheet compilation time and memory use. Set `sourceMap: true` when you need to debug generated CSS mappings; production keeps the default source map behavior.
 

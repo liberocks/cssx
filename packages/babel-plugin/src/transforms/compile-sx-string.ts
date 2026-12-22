@@ -1,5 +1,11 @@
-import { compileStyleRecords, parseTheme, splitCandidateList, validateUtilityCandidate } from '@cssxio/compiler';
-import type { ReusabilityBudget } from '@cssxio/compiler';
+import {
+  compileStyleRecords,
+  parseTheme,
+  recordComposition,
+  splitCandidateList,
+  validateUtilityCandidate,
+  type ReusabilityBudget,
+} from '@cssxio/compiler';
 
 import { atomicClassesForStyle } from '../classes/atomic-classes-for-style';
 import { markEmittedClassNames } from '../classes/mark-emitted-class-names';
@@ -10,6 +16,8 @@ import { recordCandidateOrigin } from '../state/record-candidate-origin';
 
 /** Context needed to compile and track one static `sx()` source string. */
 export interface CompileSxStringContext {
+  /** Keeps authored utility class names in markup. */
+  readonly sourceClassNames?: boolean;
   /** CSS theme source used by the compiler. */
   readonly theme?: string;
   /** Reusability policy for generated class records. */
@@ -48,6 +56,7 @@ export function compileSxString(
   }
   const compilerOptions = {
     theme: context.theme,
+    sourceClassNames: context.sourceClassNames,
     classNameAllocator: context.state.classNameAllocator,
     reusabilityBudget: context.reusabilityBudget,
   };
@@ -110,7 +119,7 @@ export function compileSxString(
   for (const [compositeClassName, atomicClasses] of Object.entries(result.composites)) {
     context.state.composites.set(compositeClassName, atomicClasses);
   }
-  context.state.compositionCandidates.set(compositeClassName, result.candidates.inline!);
+  recordComposition(compositeClassName, result.candidates.inline!, context.state, true);
   if (context.stableClassNames) {
     context.state.composites.set(compositeClassName, atomicClassesForStyle(result.styles.inline!));
   }

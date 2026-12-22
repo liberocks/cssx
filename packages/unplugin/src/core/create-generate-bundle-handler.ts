@@ -109,6 +109,7 @@ export function createGenerateBundleHandler(configuration: GenerateBundleHandler
       outputOptions.darkMode,
       outputOptions.preflight,
       configuration.getProjectRoot?.() ?? process.cwd(),
+      outputOptions.mode === 'development',
     );
     if (!compiled.css) {
       return;

@@ -7,6 +7,7 @@ import { resolveCssFileName, resolveEsbuildAssetPath } from '../core/options';
 import { developmentPluginOptions } from '../core/options';
 import type { CssxPluginOptions } from '../core/options';
 import { includePackageStyleModulesIfConfigured } from '../core/package-style-integration';
+import { sourceSignature } from '../core/source-signature';
 import { compileCssxStylesheet, cssWithSourceMapComment } from '../native/stylesheet';
 import type { ModuleCssxData } from '../transforms/module-cssx-data';
 import type { NextDevelopmentHmrConnection } from './next-development-server';
@@ -60,7 +61,10 @@ export function createUniversalEsbuildHooks(configuration: CreateUniversalEsbuil
     setup(build) {
       workingDirectory = build.initialOptions.absWorkingDir ?? process.cwd();
       if (development) {
-        const stylesheetFile = resolve(workingDirectory, '.cssx/esbuild.css');
+        const outputScope = sourceSignature(
+          JSON.stringify([workingDirectory, build.initialOptions.outfile ?? null, build.initialOptions.outdir ?? null]),
+        );
+        const stylesheetFile = resolve(workingDirectory, '.cssx', 'esbuild', `${outputScope}.css`);
         developmentRuntimeStartup = import('@cssxio/unplugin/internal/development-runtime').then((runtime) => {
           developmentHmr = runtime.startNextDevelopmentServer(workingDirectory, stylesheetFile);
           coordinatorStartup = runtime.startDevelopmentCoordinator(
@@ -84,11 +88,11 @@ export function createUniversalEsbuildHooks(configuration: CreateUniversalEsbuil
                 () => undefined,
               );
               const { stopNextDevelopmentServer } = await import('@cssxio/unplugin/internal/development-runtime');
-              stopNextDevelopmentServer(workingDirectory);
+              stopNextDevelopmentServer(workingDirectory, stylesheetFile);
             },
             async () => {
               const { stopNextDevelopmentServer } = await import('@cssxio/unplugin/internal/development-runtime');
-              stopNextDevelopmentServer(workingDirectory);
+              stopNextDevelopmentServer(workingDirectory, stylesheetFile);
             },
           );
           developmentHmr = undefined;
@@ -124,6 +128,7 @@ export function createUniversalEsbuildHooks(configuration: CreateUniversalEsbuil
           compilationOptions.darkMode,
           compilationOptions.preflight,
           workingDirectory,
+          compilationOptions.mode === 'development',
         );
         const assetPath = resolveEsbuildAssetPath(
           workingDirectory,

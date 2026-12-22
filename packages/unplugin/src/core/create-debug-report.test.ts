@@ -121,6 +121,12 @@ it('explains explicit and default serial naming and composite locations without 
   expect(explicit.classes.find((entry) => entry.className === 's2x')).toMatchObject({ line: 1, column: 1 });
 });
 
+it('reports authored utility naming for development mode', () => {
+  const report = createCssxDebugReport(modules, '.p-4{padding:1rem}', { mode: 'development', naming: 'serial' });
+
+  expect(report.naming).toEqual({ mode: 'source', reason: 'development emits authored utility names' });
+});
+
 it('defaults missing atomic class lists to an empty list', () => {
   const report = createCssxDebugReport(
     [{ id: 'src/card.tsx', candidates: { 'p-4': 's0x' } }],
@@ -417,4 +423,77 @@ it('preserves the first compiler blocker when later writes share a conflict grou
   expect(result.conflicts).toEqual([]);
   expect(result.outcomeByAtom.get('p-4\0' + 0)).toBe('emitted');
   expect(result.outcomeByAtom.get('p-8\0' + 0)).toBe('emitted');
+});
+
+it('uses full source composition traces while keeping selector contributors local', () => {
+  const report = createCssxDebugReport(
+    [
+      {
+        id: 'src/dev.tsx',
+        candidates: { 'p-2': 'p-2', 'p-4': 'p-4' },
+        compositionCandidates: { 'p-4': ['p-4'] },
+        compositionTraces: [{ classNames: ['p-4'], candidates: ['p-2', 'p-4'] }],
+      },
+    ],
+    '.p-2{padding:calc(0.25rem * 2)}.p-4{padding:calc(0.25rem * 4)}',
+    { mode: 'development' },
+  );
+
+  expect(lookupCssxDebugFragment(report, 'p-4')?.conflicts).toEqual([
+    expect.objectContaining({ supersededCandidate: 'p-2', winningCandidate: 'p-4' }),
+  ]);
+  expect(lookupCssxDebugFragment(report, 'p-4')?.declarations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ candidate: 'p-2', outcome: 'superseded' }),
+      expect.objectContaining({ candidate: 'p-4', outcome: 'emitted' }),
+    ]),
+  );
+});
+
+it('traces multi-atom helpers and creates trace-only selector entries', () => {
+  const report = createCssxDebugReport(
+    [
+      {
+        id: 'src/a-composition.tsx',
+        candidates: {},
+        compositionTraces: [{ classNames: ['p-4', 'missing-selector'], candidates: ['p-4'] }],
+        origins: { 'p-4': { line: 8, column: 3 } },
+      },
+      {
+        id: 'src/b-composition.tsx',
+        candidates: {},
+        compositionTraces: [{ classNames: ['p-8'], candidates: ['p-8'] }],
+      },
+      {
+        id: 'src/atom-helpers.tsx',
+        candidates: {
+          'size-4': 'size-width size-height',
+          'px-4': 'px-left px-right',
+          'px-2': 'px-2',
+          'm-2': 'm-2-helper',
+          'not-a-cssx-utility': 'not-a-cssx-utility',
+          'p-4': 'p-4',
+          'p-8': 'p-8',
+        },
+        compositionTraces: [
+          {
+            classNames: ['px-2', 'size-height', 'm-2-helper', 'not-a-cssx-utility', 'missing-selector'],
+            candidates: ['size-4', 'px-4', 'px-2', 'm-2', 'not-a-cssx-utility'],
+          },
+        ],
+      },
+    ],
+    '.p-4{padding:1rem}.p-8{padding:2rem}.size-width{width:1rem}.size-height{height:1rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}',
+    { mode: 'development' },
+  );
+
+  expect(lookupCssxDebugFragment(report, 'px-2')?.conflicts).toEqual(
+    expect.arrayContaining([expect.objectContaining({ supersededCandidate: 'px-4', winningCandidate: 'px-2' })]),
+  );
+  expect(lookupCssxDebugFragment(report, 'px-2')?.declarations).toEqual(
+    expect.arrayContaining([expect.objectContaining({ candidate: 'px-4', outcome: 'superseded' })]),
+  );
+  expect(lookupCssxDebugFragment(report, 'm-2-helper')?.declarations.length).toBeGreaterThan(1);
+  expect(report.classes.find(({ className }) => className === 'p-4')?.line).toBe(9);
+  expect(report.classes.find(({ className }) => className === 'p-8')?.line).toBe(1);
 });

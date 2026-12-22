@@ -200,7 +200,7 @@ describe('project source scanning', () => {
       );
 
       const clean = await scanProjectCssxSourceModules(root, options);
-      const cleanCss = await compileCssxStylesheet(clean, undefined, undefined, false, undefined, false);
+      const cleanCss = await compileCssxStylesheet(clean, undefined, undefined, false, undefined, false, root, true);
       expect(clean).toHaveLength(3);
       expect(clean.find(({ id }) => id === canonicalPathSync(dynamicSource))?.candidates).toEqual({});
       expect(getProjectScanCacheMetrics(root, options)).toEqual({ files: 4, cacheHits: 0, transformedFiles: 4 });
@@ -209,7 +209,16 @@ describe('project source scanning', () => {
 
       releaseProjectScan(root, options);
       const warmRestart = await scanProjectCssxSourceModules(root, options);
-      const warmCss = await compileCssxStylesheet(warmRestart, undefined, undefined, false, undefined, false);
+      const warmCss = await compileCssxStylesheet(
+        warmRestart,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        false,
+        root,
+        true,
+      );
       expect(warmRestart).toEqual(clean);
       expect(warmCss.css).toBe(cleanCss.css);
       expect(getProjectScanCacheMetrics(root, options)).toEqual({ files: 4, cacheHits: 4, transformedFiles: 0 });
@@ -230,7 +239,16 @@ describe('project source scanning', () => {
 
       await writeFile(editedSource, component('dark:p-8'));
       const incrementallyEdited = await scanProjectCssxSourceModules(root, options);
-      const editedCss = await compileCssxStylesheet(incrementallyEdited, undefined, undefined, false, undefined, false);
+      const editedCss = await compileCssxStylesheet(
+        incrementallyEdited,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        false,
+        root,
+        true,
+      );
       expect(getProjectScanCacheMetrics(root, options)).toEqual({ files: 4, cacheHits: 3, transformedFiles: 1 });
       expect(editedCss.css).not.toContain('calc(0.25rem * 4)');
       expect(editedCss.css).toContain('calc(0.25rem * 8)');
@@ -239,15 +257,21 @@ describe('project source scanning', () => {
         'dark:p-8',
       );
 
-      const previousComposite = Object.keys(
-        incrementallyEdited.find(({ id }) => id === canonicalPathSync(editedSource))!.composites!,
-      )[0]!;
       const renamedSource = join(sourceDirectory, 'renamed-component.tsx');
       await rename(editedSource, renamedSource);
       const renamed = await scanProjectCssxSourceModules(root, options);
-      const renamedCss = await compileCssxStylesheet(renamed, undefined, undefined, false, undefined, false);
+      const renamedCss = await compileCssxStylesheet(
+        renamed,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        false,
+        root,
+        true,
+      );
       expect(getProjectScanCacheMetrics(root, options)).toEqual({ files: 4, cacheHits: 3, transformedFiles: 1 });
-      expect(renamedCss.css).not.toContain(`.${previousComposite}`);
+      expect(renamedCss.css).toBe(editedCss.css);
       expect(renamedCss.css).toContain('calc(0.25rem * 8)');
 
       await rm(unrelatedSource);
@@ -259,6 +283,8 @@ describe('project source scanning', () => {
         false,
         undefined,
         false,
+        root,
+        true,
       );
       expect(withoutSidebar.some(({ id }) => id === canonicalPathSync(unrelatedSource))).toBe(false);
       expect(withoutSidebarCss.css).not.toContain('calc(0.25rem * 2)');
@@ -273,6 +299,8 @@ describe('project source scanning', () => {
         false,
         undefined,
         false,
+        root,
+        true,
       );
       expect(withoutComponent.some(({ candidates }) => 'dark:p-8' in candidates)).toBe(false);
       expect(withoutComponentCss.css).not.toContain('calc(0.25rem * 8)');
@@ -316,7 +344,7 @@ describe('project source scanning', () => {
         false,
       );
       expect(themedCss.css).toContain('--color-brand:blue');
-      expect(themed[0]?.candidates).not.toEqual(first[0]?.candidates);
+      expect(themed[0]?.candidates).toEqual(first[0]?.candidates);
 
       const changedOptions = { ...options, darkMode: 'class' as const };
       await scanProjectCssxSourceModules(root, changedOptions);
@@ -543,7 +571,16 @@ describe('project source scanning', () => {
         );
         await updateProjectScanModule(root, changedFile, developmentOptions, transformed, source);
         const modules = getCachedProjectScanSourceModules(root, developmentOptions);
-        const stylesheet = await compileCssxStylesheet(modules ?? [], undefined, undefined, false, undefined, false);
+        const stylesheet = await compileCssxStylesheet(
+          modules ?? [],
+          undefined,
+          undefined,
+          false,
+          undefined,
+          false,
+          root,
+          true,
+        );
         const elapsed = performance.now() - started;
         samples.push(elapsed);
         sampleMemory();

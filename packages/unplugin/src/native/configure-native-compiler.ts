@@ -48,8 +48,28 @@ export function configureNativeCompiler({
   const compilationOptions = development ? developmentPluginOptions(options) : options;
   const compilationSourceMap = compilationOptions.sourceMap ?? sourceMap;
   let coordinatorStartup: Promise<() => void> | undefined;
+  let developmentStylesheetFile: string | undefined;
   if (development) {
     let compilationRuns = 0;
+    let previousBundleSignature: string | undefined;
+    compiler.hooks?.done?.tap('@cssxio/unplugin', (stats) => {
+      const connection = sharedNativeState.developmentHmr;
+      if (!connection || stats.hasErrors()) {
+        return;
+      }
+      const signature = JSON.stringify(
+        [...sharedNativeState.transformedDataById]
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([id, data]) => [id, data.cssOnlySignature]),
+      );
+      const previous = previousBundleSignature;
+      previousBundleSignature = signature;
+      if (previous !== undefined && previous !== signature) {
+        void import('@cssxio/unplugin/internal/development-runtime').then(({ reloadDevelopmentBrowsers }) => {
+          reloadDevelopmentBrowsers(connection);
+        });
+      }
+    });
     compiler.hooks?.watchRun?.tap('@cssxio/unplugin', (watchingCompiler) => {
       compilationRuns++;
       for (const fileName of watchingCompiler.removedFiles ?? []) {
@@ -59,6 +79,7 @@ export function configureNativeCompiler({
         return;
       }
       const styleSheetFile = resolve(compiler.context, '.cssx/native.css');
+      developmentStylesheetFile = styleSheetFile;
       let developmentHmr: typeof sharedNativeState.developmentHmr;
       let notifyRevision = 0;
       let notifyPending: Promise<void> | undefined;
@@ -94,6 +115,7 @@ export function configureNativeCompiler({
                   compilationOptions.darkMode,
                   compilationOptions.preflight,
                   compiler.context,
+                  compilationOptions.mode === 'development',
                 );
                 const css = cssWithSourceMapComment(stylesheet, 'generated.css');
                 if (
@@ -129,13 +151,13 @@ export function configureNativeCompiler({
         async (stop) => {
           stop();
           const runtime = await import('@cssxio/unplugin/internal/development-runtime');
-          runtime.stopNextDevelopmentServer(compiler.context);
+          runtime.stopNextDevelopmentServer(compiler.context, developmentStylesheetFile);
           sharedNativeState.developmentHmr = undefined;
           sharedNativeState.developmentStylesheet = undefined;
         },
         async () => {
           const runtime = await import('@cssxio/unplugin/internal/development-runtime');
-          runtime.stopNextDevelopmentServer(compiler.context);
+          runtime.stopNextDevelopmentServer(compiler.context, developmentStylesheetFile);
           sharedNativeState.developmentHmr = undefined;
           sharedNativeState.developmentStylesheet = undefined;
         },

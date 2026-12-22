@@ -15,8 +15,21 @@ const css = serializeCss(result.rules, { layer: 'cssx' });
 
 ## Class names
 
+When using `compileStyleRecords()` in a development transform, set
+`sourceClassNames: true` to retain authored class tokens. Pass the resulting
+candidates to `compileSourceUtilities()`. Supply the class mapping entries for
+utilities with literal whitespace as aliases so those utilities can be
+represented by one HTML class token.
+
 The style-map compiler APIs accept `className`. By default CSSX uses compact,
 collision-free serial names: `s0x`, `s1x`, and so on.
+
+Compiler integration authors can use `composeSource()` to retain
+authored class tokens while composing the surviving helper atoms. Pair it with
+`recordComposition()` to track source candidates by selector and
+`liveTraces()` to remove traces for selectors that dead-style pruning
+removed. These lower-level helpers support build adapters; application code
+should use `compileStyleRecords()` and `compileSourceUtilities()`.
 
 Static style maps also default to `reusabilityBudget: 'auto'`. CSSX shares
 profitable groups of utilities between repeated styles and leaves each style
@@ -100,6 +113,9 @@ const second = compileStyleRecords({ card: 'bg-white' }, { classNameAllocator })
 - `describeUtilityRecipe(candidateSource, theme)` returns `UtilityRecipe` for one already-resolved `CssxTheme`. It includes declaration `atoms`, required keyframes and property registrations in `resources`, and atom-level semantic `writes`.
 - `compileStyleRecords(input, options?)` returns `CompiledStyleRecordMap` for one static style map. Its `styles` are runtime records, `classes` maps candidates to generated classes, and `candidates` preserves each style's parsed utility list.
 - `compileStyleRecordMaps(inputs, options?)` returns `CompiledStyleRecordMaps` for several maps. It uses one class-name namespace and exposes the shared `classes` map.
+- `composeSource(styles, state)` composes development style records while preserving authored class names. It records the resulting source trace in `state`.
+- `recordComposition(className, candidates, state, composite?)` records the candidates contributed by each class token. Development mode also retains the complete source order for debug reports.
+- `liveTraces(state)` returns only source traces that still reference a live composite or fallback selector.
 - `classifyUtility(candidate)` returns a `UtilityConflictRecord` with the candidate's variant `scope`, write `group`, and cleared `conflicts`, or `null` when it cannot be composed safely.
 - `mergeCompiledStyles(styles)` applies `CompiledStyle` records from left to right and returns the final class string. Later utilities clear conflicting earlier groups in the same scope.
 - `evaluateCssxPolicy({ candidates, theme, policy })` applies shared design-system rules to parsed candidates and resolved declarations. Its JSON result contains source-located diagnostics, applied exceptions, and a count summary.
@@ -118,6 +134,8 @@ const second = compileStyleRecords({ card: 'bg-white' }, { classNameAllocator })
 - `CompiledUtility` is the compact tuple used by `CompiledStyle`: class name or clear marker, scope, group, then conflict groups.
 - `CompiledStyleRecordMap` contains one map's `styles`, candidate `classes`, and parsed `candidates`.
 - `CompiledStyleRecordMaps` contains named `styleMaps` and their shared `classes`.
+- `SourceCompositionState` stores selector-to-candidate mappings and development traces used by compiler integrations.
+- `SourceCompositionTrace` keeps rendered class tokens and complete source candidate order for one development composition.
 - `UtilityConflictRecord` describes a composable utility's `scope`, primary `group`, and `conflicts`.
 - `UtilityDeclaration` is one emitted CSS declaration. It can include selector, at-rule, and semantic metadata for atomization and composition.
 - `UtilityCompilation` is the result of `compileUtilities`, with complete `css`, shared `prefixCss`, ordered `entries`, and candidate `classes`.

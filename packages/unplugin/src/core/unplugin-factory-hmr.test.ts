@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   startServer: vi.fn(() => mocks.serverConnection.value),
   stopServer: vi.fn(),
   publishStyles: vi.fn().mockResolvedValue(undefined),
+  reloadDevelopmentBrowsers: vi.fn(),
+  preparedRollupResult: undefined as { code: string; map?: null } | undefined,
   compileViteStylesheet: vi.fn().mockResolvedValue({ css: '.dtest{}' }),
   rollupRuntimeCreationError: undefined as Error | undefined,
   readFileGate: undefined as Promise<void> | undefined,
@@ -55,9 +57,16 @@ vi.mock('../adapters/rollup-development-notifier', async (importOriginal) => {
       if (mocks.rollupRuntimeCreationError) {
         throw mocks.rollupRuntimeCreationError;
       }
-      return actual.createRollupDevelopmentRuntime(...args);
+      const runtime = actual.createRollupDevelopmentRuntime(...args);
+      return mocks.preparedRollupResult
+        ? { ...runtime, takePrepared: () => ({ handled: true, result: mocks.preparedRollupResult }) }
+        : runtime;
     },
   };
+});
+vi.mock('@cssxio/unplugin/internal/development-runtime', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@cssxio/unplugin/internal/development-runtime')>();
+  return { ...actual, reloadDevelopmentBrowsers: mocks.reloadDevelopmentBrowsers };
 });
 vi.mock('../adapters/next-development-server', () => ({
   publishNextDevelopmentStylesheet: mocks.publishStyles,
@@ -70,6 +79,8 @@ afterEach(() => {
   mocks.serverConnection.value = { port: 45684, token: 'factory-test' };
   mocks.startServer.mockReset().mockImplementation(() => mocks.serverConnection.value);
   mocks.publishStyles.mockReset().mockResolvedValue(undefined);
+  mocks.reloadDevelopmentBrowsers.mockReset();
+  mocks.preparedRollupResult = undefined;
   vi.unstubAllEnvs();
   mocks.readFileGate = undefined;
   mocks.readStarted = undefined;
@@ -268,7 +279,7 @@ it('starts and closes the Rollup development coordinator only in watch mode', as
     );
     await plugin.rollup.closeWatcher();
     expect(stop).toHaveBeenCalledOnce();
-    expect(mocks.stopServer).toHaveBeenCalledWith(projectRoot);
+    expect(mocks.stopServer).toHaveBeenCalledWith(projectRoot, join(projectRoot, '.cssx/rollup.css'));
 
     plugin.rollup.buildStart.call({ meta: { watchMode: true } });
     await vi.waitFor(() => expect(warning).toHaveBeenCalledWith(expect.stringContaining('Rollup coordinator failed')));
@@ -336,7 +347,7 @@ it('coalesces Rollup watch notifications and preserves stylesheet errors', async
   }
 });
 
-it('pushes Rollup CSS before the rebuild and reuses its prepared transform result', async () => {
+it('waits for Rollup to rebuild when an edit changes a class token', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cssx-unplugin-rollup-fast-hmr-'));
   const previousCwd = process.cwd();
   const stop = vi.fn();
@@ -353,14 +364,72 @@ it('pushes Rollup CSS before the rebuild and reuses its prepared transform resul
 
     await writeFile(id, source('p-8'));
     await plugin.watchChange(id, { event: 'update' });
-    await vi.waitFor(() => expect(mocks.publishStyles).toHaveBeenCalledOnce());
-    expect(mocks.publishStyles.mock.calls[0]?.[1]).toContain('padding');
+    expect(mocks.publishStyles).not.toHaveBeenCalled();
 
     const rebuilt = await plugin.transform.handler.call({ meta: { watchMode: true } }, source('p-8'), id);
-    expect(rebuilt.code).toContain(initial.code.match(/\bd[a-z0-9]+\b/)?.[0]);
+    expect(initial.code).toContain('p-4');
+    expect(rebuilt.code).toContain('p-8');
     expect(mocks.publishStyles).toHaveBeenCalledOnce();
     await plugin.rollup.closeWatcher();
     expect(stop).toHaveBeenCalledOnce();
+  } finally {
+    process.chdir(previousCwd);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('uses a prepared Rollup transform during the watched rebuild', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-unplugin-rollup-prepared-'));
+  const previousCwd = process.cwd();
+  const stop = vi.fn();
+  const id = join(root, 'app.tsx');
+  try {
+    process.chdir(root);
+    mocks.coordinator.mockResolvedValue(stop);
+    mocks.preparedRollupResult = { code: 'prepared result', map: null };
+    const plugin = unpluginFactory({ mode: 'development' }, { framework: 'rollup', versions: {} } as never) as any;
+    plugin.rollup.buildStart.call({ meta: { watchMode: true } });
+
+    await expect(
+      plugin.transform.handler.call(
+        { meta: { watchMode: true } },
+        "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');",
+        id,
+      ),
+    ).resolves.toEqual(mocks.preparedRollupResult);
+    await plugin.rollup.closeWatcher();
+  } finally {
+    process.chdir(previousCwd);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('reloads Rollup browsers when a written bundle changes its transformed source signatures', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-unplugin-rollup-reload-'));
+  const previousCwd = process.cwd();
+  const stop = vi.fn();
+  const plugin = unpluginFactory({ mode: 'development' }, { framework: 'rollup', versions: {} } as never) as any;
+  const firstId = join(root, 'first.tsx');
+  const secondId = join(root, 'second.tsx');
+  const source = (utility: string) => `import { sx } from '@cssxio/cssx'; export const className = sx('${utility}');`;
+  try {
+    process.chdir(root);
+    mocks.coordinator.mockResolvedValue(stop);
+    plugin.rollup.buildStart.call({ meta: { watchMode: true } });
+    await plugin.transform.handler.call({ meta: { watchMode: true } }, source('p-4'), firstId);
+    await plugin.transform.handler.call({ meta: { watchMode: true } }, source('m-4'), secondId);
+    await plugin.rollup.buildEnd();
+    await plugin.rollup.writeBundle();
+    expect(mocks.reloadDevelopmentBrowsers).not.toHaveBeenCalled();
+
+    plugin.rollup.buildStart.call({ meta: { watchMode: true } });
+    await plugin.transform.handler.call({ meta: { watchMode: true } }, source('p-8'), firstId);
+    await plugin.rollup.buildEnd();
+    await plugin.rollup.writeBundle();
+    expect(mocks.reloadDevelopmentBrowsers).toHaveBeenCalledOnce();
+    expect(mocks.reloadDevelopmentBrowsers).toHaveBeenCalledWith({ port: 45684, token: 'factory-test' });
+
+    await plugin.rollup.closeWatcher();
   } finally {
     process.chdir(previousCwd);
     await rm(root, { recursive: true, force: true });
@@ -382,6 +451,7 @@ it('skips Rollup stylesheet updates when the development transport is unavailabl
       join(root, 'app.tsx'),
     );
     await plugin.rollup.buildEnd();
+    await plugin.rollup.writeBundle();
     plugin.rollup.buildStart.call({ meta: { watchMode: true } });
     await plugin.transform.handler.call(
       { meta: { watchMode: true } },
