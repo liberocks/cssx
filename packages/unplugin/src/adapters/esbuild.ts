@@ -15,6 +15,7 @@ import { stableModuleFileName } from '../core/stable-module-file-name';
 import type { CssxSourceModule } from '../native/stylesheet';
 import { compileCssxStylesheet, cssWithSourceMapComment } from '../native/stylesheet';
 import { withClassNameManifest } from '../native/with-class-name-manifest';
+import { resolveCssxBuildId } from '../transforms/class-name-build-scope';
 import { compileEsbuildStylesheet } from '../transforms/compile-esbuild-stylesheet';
 import { isIgnoredProjectSourcePath } from '../transforms/find-project-source-files';
 import { hasCssxStyleData } from '../transforms/module-cssx-data';
@@ -41,6 +42,7 @@ const MAX_PREPARED_TRANSFORM_BYTES = 16 * 1024 * 1024;
  * @returns An esbuild plugin.
  */
 export default function cssxEsbuild(options: CssxPluginOptions = {}): Plugin {
+  options = { ...options, buildId: resolveCssxBuildId(options.buildId) };
   assertPluginOptions(options);
   if (options.classNameAllocator && options.className) {
     throw new Error('CSSX classNameAllocator owns naming. Omit className when supplying a custom allocator.');

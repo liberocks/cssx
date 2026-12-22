@@ -11,7 +11,7 @@ describe('CSSX unplugin transform', () => {
     const plugin = unpluginFactory({ stableClassNames: true }, { framework: 'vite', versions: {} } as never) as any;
     const transformed = await plugin.transform.handler(source, '/project/styles.ts');
 
-    expect(transformed.code).toMatch(/c: "[a-z0-9]+"/);
+    expect(transformed.code).toMatch(/c: "d[0-9a-z]+x-b[A-Za-z0-9_-]+"/);
   });
 
   it('emits the default Tailwind-compatible baseline for an empty final graph', async () => {

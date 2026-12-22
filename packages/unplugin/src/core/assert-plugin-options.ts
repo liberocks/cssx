@@ -15,6 +15,9 @@ export function assertPluginOptions(options: CssxPluginOptions): void {
   if (options.mode !== undefined && options.mode !== 'development' && options.mode !== 'production') {
     throw new Error('CSSX mode must be "development" or "production".');
   }
+  if (options.buildId !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(options.buildId)) {
+    throw new Error('CSSX buildId must contain 1 through 64 letters, digits, underscores, or hyphens.');
+  }
   if (options.cssExtraction !== undefined && options.cssExtraction !== 'bundle' && options.cssExtraction !== 'chunks') {
     throw new Error('CSSX cssExtraction must be "bundle" or "chunks".');
   }

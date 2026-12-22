@@ -36,3 +36,8 @@ Babel's development environment emits authored utility names such as
 in the plugin options to override Babel's environment. A stylesheet consumer
 can pass development candidate names to `compileSourceUtilities()`, supplying
 the metadata value as an alias for a utility containing literal whitespace.
+
+Production CSSX class names include a fresh build scope. Use the same `buildId`
+for every process that produces matching markup and CSS, or set the
+`CSSX_BUILD_ID` environment variable in those processes. CSSX creates a random
+identifier when neither setting is provided.

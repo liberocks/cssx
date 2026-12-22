@@ -1,9 +1,11 @@
 import type { transformAsync } from '@babel/core';
 import type { ClassNameAllocator, CssxPolicyReport, CssxRule } from '@cssxio/compiler';
 
-import { assertPluginOptions, type CssxPluginOptions } from '../core/options';
+import { assertPluginOptions, effectiveClassNameOptions, type CssxPluginOptions } from '../core/options';
 import type { CssxCandidateOrigin } from '../native/stylesheet';
 import type { IncomingSourceMap } from '../source-map/source-map-from-context';
+import { createClassNameAllocator } from './class-name-allocator';
+import { resolveCssxBuildId, scopeClassNameAllocator } from './class-name-build-scope';
 
 /** The result of transforming one source module. */
 export interface TransformResult {
@@ -85,6 +87,11 @@ export async function transformCssxModule(
   transformOptions: TransformExecutionOptions = {},
 ): Promise<TransformResult | null> {
   assertPluginOptions(options);
+  const buildId = options.mode === 'development' ? undefined : resolveCssxBuildId(options.buildId);
+  const classNameAllocator = options.classNameAllocator ?? createClassNameAllocator(effectiveClassNameOptions(options));
+  options = buildId
+    ? { ...options, buildId, classNameAllocator: scopeClassNameAllocator(classNameAllocator, buildId) }
+    : { ...options, classNameAllocator };
   const importSource = options.importSource ?? '@cssxio/cssx';
   const sourceId = id.split('?', 1).join('');
   if (!SCRIPT_EXTENSIONS.has(sourceId.slice(sourceId.lastIndexOf('.'))) || !code.includes(importSource)) {

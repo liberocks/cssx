@@ -502,6 +502,6 @@ describe('CSSX unplugin transform', () => {
       '/project/styles.ts',
     );
 
-    expect(transformed.code).toMatch(/"web-[0-9A-Za-z]+-css"/);
+    expect(transformed.code).toMatch(/"web-[0-9A-Za-z]+-css-b[A-Za-z0-9_-]+"/);
   });
 });

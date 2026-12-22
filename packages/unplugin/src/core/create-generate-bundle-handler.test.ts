@@ -129,6 +129,7 @@ it('scans sources through the persisted manifest for Rollup output', async () =>
         naming: 'serial',
         coordination: 'manifest',
         manifestPath: join(root, '.cssx', 'classnames.json'),
+        buildId: 'bundle-test',
         preflight: false,
       },
       cssFileName: 'cssx.css',
@@ -138,7 +139,7 @@ it('scans sources through the persisted manifest for Rollup output', async () =>
     });
     await handler.call({ getModuleInfo: () => null, emitFile: (asset) => records.push(asset) }, {}, {});
 
-    expect(records[0]?.source).toMatch(/\.s0x\{padding:calc\(0\.25rem \* 4\);?\}/);
+    expect(records[0]?.source).toMatch(/\.s0x-bbundle-test\{padding:calc\(0\.25rem \* 4\);?\}/);
   } finally {
     process.chdir(previousCwd);
     await rm(root, { recursive: true, force: true });

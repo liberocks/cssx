@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import { scopeClassNameAllocator } from './class-name-build-scope';
 import { transformNativeStaticCreateModule } from './native-static-create';
 import type { NativeCssxCall } from './native-static-sx';
 import { transformBabelCssxModule } from './transform-babel-cssx-module';
@@ -58,13 +59,18 @@ function staticCalls(input = source, names = ['root'], entries = styleEntries) {
 
 describe('transformNativeStaticCreateModule', () => {
   it('matches Babel utility declarations and static props output', async () => {
-    const options = { mode: 'production' as const, sourceMap: false, className: { variant: 'serial' as const } };
+    const options = {
+      mode: 'production' as const,
+      sourceMap: false,
+      buildId: 'native-test',
+      className: { variant: 'serial' as const },
+    };
     const nativeResult = await transformNativeStaticCreateModule(
       source,
       '/project/page.tsx',
       '/project',
       options,
-      createClassNameAllocator(options.className),
+      scopeClassNameAllocator(createClassNameAllocator(options.className), options.buildId),
       analyzer(staticCalls()),
     );
     const babelResult = await transformBabelCssxModule(source, '/project/page.tsx', {
@@ -493,13 +499,18 @@ describe('transformNativeStaticCreateModule', () => {
         { name: 'accent', utilities: 'p-2' },
       ],
     );
-    const options = { mode: 'production' as const, sourceMap: false, className: { variant: 'serial' as const } };
+    const options = {
+      mode: 'production' as const,
+      sourceMap: false,
+      buildId: 'native-test',
+      className: { variant: 'serial' as const },
+    };
     const result = await transformNativeStaticCreateModule(
       input,
       '/project/page.tsx',
       '/project',
       options,
-      createClassNameAllocator(options.className),
+      scopeClassNameAllocator(createClassNameAllocator(options.className), options.buildId),
       analyzer(calls),
     );
     const babelResult = await transformBabelCssxModule(input, '/project/page.tsx', {

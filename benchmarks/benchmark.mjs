@@ -17,6 +17,7 @@ const finalBuildRows = [];
 const reportResults = [];
 const runId = process.env.CSSX_BENCHMARK_RUN_ID ?? createBenchmarkRunId();
 process.env.CSSX_BENCHMARK_RUN_ID = runId;
+process.env.CSSX_BUILD_ID ??= runId;
 
 for (const variant of variants) {
   const workload = createWorkload(variant);

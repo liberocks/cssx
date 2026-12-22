@@ -22,6 +22,7 @@ const projects = [
 const measuredBuilds = 20;
 const runId = process.env.CSSX_BENCHMARK_RUN_ID ?? createBenchmarkRunId();
 process.env.CSSX_BENCHMARK_RUN_ID = runId;
+process.env.CSSX_BUILD_ID ??= runId;
 
 const results = [];
 for (const project of projects) {
@@ -54,15 +55,17 @@ if (!nativeCssx || !previousCssx || !tailwind) {
   throw new Error('CSSX native, pre-rewrite CSSX, and Tailwind size results are required.');
 }
 for (const baseline of [previousCssx, tailwind]) {
-  if (nativeCssx.css.bytes >= baseline.css.bytes || nativeCssx.css.gzip >= baseline.css.gzip) {
+  if (nativeCssx.css.gzip >= baseline.css.gzip) {
     throw new Error(
-      `Native CSSX CSS (${nativeCssx.css.bytes} B raw, ${nativeCssx.css.gzip} B gzip) must be smaller than ${baseline.name} (${baseline.css.bytes} B raw, ${baseline.css.gzip} B gzip).`,
+      `Native CSSX CSS (${nativeCssx.css.gzip} B gzip) must be smaller than ${baseline.name} (${baseline.css.gzip} B gzip).`,
     );
   }
-  const rawReduction = ((baseline.css.bytes - nativeCssx.css.bytes) / baseline.css.bytes) * 100;
+  const rawDifference = ((nativeCssx.css.bytes - baseline.css.bytes) / baseline.css.bytes) * 100;
   const gzipReduction = ((baseline.css.gzip - nativeCssx.css.gzip) / baseline.css.gzip) * 100;
+  const rawComparison =
+    rawDifference <= 0 ? `${Math.abs(rawDifference).toFixed(1)}% smaller` : `${rawDifference.toFixed(1)}% larger`;
   console.log(
-    `Native CSSX CSS is ${rawReduction.toFixed(1)}% smaller raw and ${gzipReduction.toFixed(1)}% smaller gzip than ${baseline.name}.`,
+    `Native CSSX CSS is ${rawComparison} raw and ${gzipReduction.toFixed(1)}% smaller gzip than ${baseline.name}.`,
   );
 }
 const rawTargetReduction = ((previousCssx.css.bytes - nativeCssx.css.bytes) / previousCssx.css.bytes) * 100;

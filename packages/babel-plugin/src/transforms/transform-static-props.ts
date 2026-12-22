@@ -3,6 +3,7 @@ import type * as babelTypes from '@babel/types';
 import { composeCompiledStyles, composeSource } from '@cssxio/compiler';
 
 import { resolveStyleArgument } from '../analysis/resolve-style-argument';
+import { scopeClassName } from '../classes/class-name-build-scope';
 import { markEmittedClassNames } from '../classes/mark-emitted-class-names';
 import { stableCompositeName } from '../classes/stable-composite-name';
 import type { CssxPluginOptions, FileState } from '../state/plugin-types';
@@ -68,13 +69,16 @@ export function transformStaticProps({
   const compositeClassName = singleStyle
     ? undefined
     : options.stableClassNames
-      ? stableCompositeName(
-          fileName,
-          undefined,
-          `props:${styles
-            .map((style) => style.c)
-            .sort()
-            .join('\u0000')}`,
+      ? scopeStableCompositeName(
+          stableCompositeName(
+            fileName,
+            undefined,
+            `props:${styles
+              .map((style) => style.c)
+              .sort()
+              .join('\u0000')}`,
+          ),
+          options.buildId,
         )
       : composition!.compositeClassName;
   const className = singleStyle
@@ -89,4 +93,9 @@ export function transformStaticProps({
   }
   markEmittedClassNames(className, state);
   foldedProps.push({ path, className });
+}
+
+/** Appends the production build identifier to a source-addressed class. */
+function scopeStableCompositeName(className: string, buildId: string | undefined): string {
+  return buildId ? scopeClassName(className, buildId) : className;
 }

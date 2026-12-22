@@ -41,6 +41,32 @@ describe('project source scanning', () => {
     }
   });
 
+  it('keeps production source-scan metadata in sync when the environment build ID changes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-build-id-'));
+    const options = { naming: 'source' as const };
+    try {
+      await mkdir(join(root, 'src'), { recursive: true });
+      await writeFile(
+        join(root, 'src', 'component.tsx'),
+        'import { sx } from "@cssxio/cssx"; export const className = sx("p-4");',
+      );
+
+      vi.stubEnv('CSSX_BUILD_ID', 'first-build');
+      const first = await scanProjectCssxSourceModules(root, options);
+      vi.stubEnv('CSSX_BUILD_ID', 'second-build');
+      const second = await scanProjectCssxSourceModules(root, options);
+
+      expect(Object.keys(first[0]?.composites ?? {})).toEqual([expect.stringContaining('-bfirst-build')]);
+      expect(Object.keys(second[0]?.composites ?? {})).toEqual([expect.stringContaining('-bsecond-build')]);
+      expect(getProjectScanCacheMetrics(root, options)).toMatchObject({ transformedFiles: 1, cacheHits: 0 });
+    } finally {
+      vi.unstubAllEnvs();
+      releaseProjectScan(root, { ...options, buildId: 'first-build' });
+      releaseProjectScan(root, { ...options, buildId: 'second-build' });
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('scans serial classes with manifest coordination and preserves the shared allocator snapshot', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-manifest-'));
     const manifestPath = join(root, '.cssx', 'classnames.json');
@@ -56,10 +82,11 @@ describe('project source scanning', () => {
         naming: 'serial',
         coordination: 'manifest',
         manifestPath,
+        buildId: 'project-build',
       });
       const [module] = modules;
       expect(module).toBeDefined();
-      expect(Object.keys(module!.composites ?? {})).toEqual(['s0x']);
+      expect(Object.keys(module!.composites ?? {})).toEqual(['s0x-bproject-build']);
       expect(await readFile(manifestPath, 'utf8')).toContain('s0x');
       await expect(
         updateProjectScanModule(
@@ -73,7 +100,7 @@ describe('project source scanning', () => {
         ),
       ).resolves.toBe(false);
       const stylesheet = await compileCssxStylesheet(modules, undefined, undefined, false);
-      expect(stylesheet.css).toContain('.s0x');
+      expect(stylesheet.css).toContain('.s0x-bproject-build');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -660,11 +687,15 @@ describe('project source scanning', () => {
         "import { sx } from '@cssxio/cssx';\n\n<div className={sx('p-4')}>Styled</div>",
       );
 
-      const modules = await scanProjectCssxSourceModules(root, { sourceMap: false, preflight: false });
+      const modules = await scanProjectCssxSourceModules(root, {
+        sourceMap: false,
+        preflight: false,
+        buildId: 'project-build',
+      });
 
       expect(modules).toHaveLength(1);
       expect(modules[0]?.candidates).toHaveProperty('p-4');
-      expect(modules[0]?.candidates['p-4']).toBe('s0x');
+      expect(modules[0]?.candidates['p-4']).toBe('s0x-bproject-build');
       expect(modules[0]?.composites).toEqual({});
     } finally {
       await rm(root, { recursive: true, force: true });

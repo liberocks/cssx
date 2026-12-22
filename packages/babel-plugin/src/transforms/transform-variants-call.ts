@@ -49,7 +49,7 @@ export function transformVariantsCall({ path, types, state, options, fileName }:
         : options.stableClassNameStrategy === 'module-order'
           ? `variants:${nextStableCompositeOrdinal(state)}`
           : `variants:${path.node.loc?.start.line ?? 0}:${path.node.loc?.start.column ?? 0}`;
-    compiled = withStableCompositeNames(compiled, fileName, anchor);
+    compiled = withStableCompositeNames(compiled, fileName, anchor, options.buildId);
   }
 
   for (const [candidate, className] of Object.entries(compiled.classes)) {

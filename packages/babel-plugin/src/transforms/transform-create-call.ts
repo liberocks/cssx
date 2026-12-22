@@ -64,7 +64,7 @@ export function transformCreateCall({ path, types, state, options, fileName }: T
         : options.stableClassNameStrategy === 'module-order'
           ? `create:${nextStableCompositeOrdinal(state)}`
           : `create:${path.node.loc!.start.line}:${path.node.loc!.start.column}`;
-    result = withStableCompositeNames(result, fileName, anchor);
+    result = withStableCompositeNames(result, fileName, anchor, options.buildId);
   }
   for (const [candidate, className] of Object.entries(result.classes)) {
     state.classes.set(candidate, className);

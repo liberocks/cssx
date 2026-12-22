@@ -1,6 +1,6 @@
 import { collectCssxChunkPreloads, collectCssxChunkStylesheets } from '@cssxio/unplugin/vite';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,6 +13,7 @@ const clientDir = join(buildRoot, 'client');
 const serverDir = join(buildRoot, 'server');
 const viteBin = resolve(project, 'node_modules/vite/bin/vite.js');
 const staticOrigin = 'http://127.0.0.1:4320';
+const cssxBuildId = process.env.CSSX_BUILD_ID ?? randomBytes(9).toString('base64url');
 const routeModules = {
   stock: ['PageShell.tsx', 'pages/StockPage.tsx'],
   dashboard: ['PageShell.tsx', 'pages/DashboardPage.tsx'],
@@ -25,7 +26,7 @@ await rm(join(buildRoot, 'classnames.json'), { force: true });
 function runVite(args, buildTarget) {
   const result = spawnSync(process.execPath, [viteBin, 'build', '--config', 'hybrid/vite.config.ts', ...args], {
     cwd: project,
-    env: { ...process.env, CSSX_HYBRID_BUILD: buildTarget },
+    env: { ...process.env, CSSX_BUILD_ID: cssxBuildId, CSSX_HYBRID_BUILD: buildTarget },
     encoding: 'utf8',
   });
   process.stdout.write(result.stdout);

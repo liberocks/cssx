@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { assertPluginOptions } from '../core/assert-plugin-options';
 import { developmentPluginOptions, type CssxPluginOptions } from '../core/options';
+import { resolveCssxBuildId } from '../transforms/class-name-build-scope';
 import { nextDevelopmentHmrConnection } from './next-development-connection';
 import { resolveNextLoaderPath } from './next-loader-path';
 
@@ -54,6 +55,7 @@ export function withCSSX(
   const manifestPath = resolve(projectRoot, cssxOptions.manifestPath ?? '.cssx/classnames.json');
   const effectiveOptions: CssxPluginOptions = {
     ...cssxOptions,
+    buildId: resolveCssxBuildId(cssxOptions.buildId),
     naming: cssxOptions.naming ?? (cssxOptions.stableClassNames ? 'source' : 'serial'),
     coordination: cssxOptions.coordination ?? (cssxOptions.stableClassNames ? 'memory' : 'manifest'),
     ...(!cssxOptions.stableClassNames || cssxOptions.coordination === 'manifest' ? { manifestPath } : {}),
