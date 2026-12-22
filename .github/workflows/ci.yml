@@ -143,9 +143,9 @@ jobs:
           # Snapshot baselines are refreshed on the matching hosted OS in
           # visual-baselines.yml, then reviewed and committed separately.
           CSSX_VISUAL_SCREENSHOTS: '0'
-          # Enforce the 100 ms p95 browser budget except on shared hosted macOS,
-          # which still reports timings and gates HMR correctness/state.
-          CSSX_ENFORCE_HMR_BUDGET: ${{ matrix.os != 'macos-latest' && 'true' || 'false' }}
+          # Enforce the 100 ms p95 browser budget on Ubuntu, the stable benchmark runner.
+          # Shared hosted macOS and Windows still report timings and gate HMR correctness/state.
+          CSSX_ENFORCE_HMR_BUDGET: ${{ matrix.os == 'ubuntu-latest' && 'true' || 'false' }}
           # Keep Windows on Next's Webpack dev server; Linux and macOS exercise Turbopack.
           CSSX_NEXT_BUNDLER: ${{ matrix.framework == 'next' && matrix.os == 'windows-latest' && 'webpack' || '' }}
       - run: node tests/scripts/run-framework-test.mjs ${{ matrix.framework }} production
