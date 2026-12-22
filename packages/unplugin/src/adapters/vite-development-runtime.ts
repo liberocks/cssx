@@ -26,7 +26,7 @@ export function createViteDevelopmentRuntime(
   const preparedUpdates = new Map<string, string>();
   const inFlightUpdates = new Map<
     string,
-    { promise: Promise<boolean>; rerun: boolean; sourceId?: string; source?: string }
+    { promise: Promise<boolean>; rerun: boolean; sourceId?: string; source?: string; handled?: boolean }
   >();
   const transformWaiters: Array<() => void> = [];
   let active = true;
@@ -100,6 +100,7 @@ export function createViteDevelopmentRuntime(
     id: string,
     normalizedId: string,
     previousSourceId?: string,
+    previousHandled: boolean = true,
     preparedSource?: string,
   ): Promise<{ sourceId: string; handled: boolean } | undefined> => {
     const previousSignature = dataById.get(normalizedId)?.cssOnlySignature;
@@ -112,7 +113,10 @@ export function createViteDevelopmentRuntime(
       if (!active) {
         return undefined;
       }
-      if (previousSourceId === sourceId || preparedUpdates.get(normalizedId) === sourceId) {
+      if (previousSourceId === sourceId) {
+        return { sourceId, handled: previousHandled };
+      }
+      if (preparedUpdates.get(normalizedId) === sourceId) {
         return { sourceId, handled: true };
       }
       const previous = dataById.get(normalizedId);
@@ -151,11 +155,12 @@ export function createViteDevelopmentRuntime(
       }
       return Promise.resolve(false);
     }
-    const update: { promise: Promise<boolean>; rerun: boolean; sourceId?: string; source?: string } = {
-      promise: Promise.resolve(false),
-      rerun: false,
-      source,
-    };
+    const update: { promise: Promise<boolean>; rerun: boolean; sourceId?: string; source?: string; handled?: boolean } =
+      {
+        promise: Promise.resolve(false),
+        rerun: false,
+        source,
+      };
     update.promise = (async () => {
       let handled = false;
       do {
@@ -165,10 +170,13 @@ export function createViteDevelopmentRuntime(
         }
         const source = update.source;
         update.source = undefined;
-        const result = await withTransformSlot(() => updateCssOnlySourceNow(id, normalizedId, update.sourceId, source));
+        const result = await withTransformSlot(() =>
+          updateCssOnlySourceNow(id, normalizedId, update.sourceId, update.handled ?? true, source),
+        );
         if (result !== undefined) {
           update.sourceId = result.sourceId;
           handled = result.handled;
+          update.handled = result.handled;
         } else {
           handled = false;
         }

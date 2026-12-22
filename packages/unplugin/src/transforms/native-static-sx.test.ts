@@ -53,6 +53,26 @@ describe('compileStaticSxCalls', () => {
     });
   });
 
+  it('skips source names without a compiled candidate contributor', () => {
+    const compile = vi.spyOn(compiler, 'compileStyleRecords').mockReturnValueOnce({
+      classes: { 'p-4': 'p-4' },
+      classNames: { inline: 'p-4 unlinked' },
+      candidates: { inline: ['p-4'] },
+      styles: { inline: { _: [] } },
+    } as never);
+
+    const result = compileStaticSxCalls(
+      [{ entryPoint: 'sx', line: 1, column: 0, staticSx: true, utilities: ['p-4'] }],
+      stableFileName,
+      undefined,
+      createClassNameAllocator({ variant: 'random' }),
+      [],
+    );
+
+    expect(result?.compositionCandidates).toEqual({ 'p-4': ['p-4'] });
+    compile.mockRestore();
+  });
+
   it('keeps per-call stable selectors independent of utility text and literal length', () => {
     const first = compileStaticSxCalls(
       [

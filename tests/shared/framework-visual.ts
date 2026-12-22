@@ -89,17 +89,25 @@ export function frameworkVisualSuite(framework: string): void {
       expect(response.ok()).toBe(true);
       const css = await response.text();
       const probeSelector = framework === 'effect-ui' ? 'main' : '[data-cssx-probe]';
-      const selectors = await page.locator(probeSelector).evaluateAll((elements) =>
-        elements.flatMap((element) =>
+      const selectorsByElement = await page.locator(probeSelector).evaluateAll((elements) =>
+        elements.map((element) =>
           (element.getAttribute('class') ?? '')
             .split(/\s+/)
             .filter(Boolean)
             .map((className) => `.${CSS.escape(className)}`),
         ),
       );
+      const selectors = selectorsByElement.flat();
       expect(selectors.length).toBeGreaterThan(0);
-      for (const selector of selectors) {
-        expect(css).toContain(selector);
+      if (mode === 'development') {
+        // Multi-atom utilities retain their authored class and use helper atoms for the CSS declarations.
+        for (const elementSelectors of selectorsByElement) {
+          expect(elementSelectors.some((selector) => css.includes(selector))).toBe(true);
+        }
+      } else {
+        for (const selector of selectors) {
+          expect(css).toContain(selector);
+        }
       }
 
       if (process.env.CSSX_VISUAL_SCREENSHOTS !== '0') {
