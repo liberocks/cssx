@@ -6,7 +6,7 @@ import './assert-compiler-build.mjs';
 import { bundleCss, bundleJavaScript, isDirectExecution, measure, printResults } from './shared.mjs';
 import { createWorkload, readVariantArgument } from './workload.mjs';
 
-const SERIAL_CLASS_NAME = /^s[0-9A-Za-z]+x$/;
+const SERIAL_CLASS_NAME = /^s[0-9A-Za-z]+x-b[A-Za-z0-9_-]{1,64}$/;
 
 /** Transforms canonical source and extracts final CSS with CSSX's production pipeline. */
 export async function runCssxBenchmark(variant = 'large') {

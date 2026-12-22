@@ -22,6 +22,7 @@ const projects = [
 const measuredBuilds = 20;
 const runId = process.env.CSSX_BENCHMARK_RUN_ID ?? createBenchmarkRunId();
 process.env.CSSX_BENCHMARK_RUN_ID = runId;
+process.env.CSSX_BUILD_ID ??= runId;
 
 const results = [];
 for (const project of projects) {
