@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 24686)
-Total output lines: 1337
-
 # CSSX
 
 CSSX turns static utility strings into class names and CSS when you build your app. It keeps a small helper in the browser for styles that change at runtime.
