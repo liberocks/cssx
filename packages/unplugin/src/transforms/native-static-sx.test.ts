@@ -275,6 +275,37 @@ export const value = [button({ intent: 'primary' }), sx('p-4')];`;
     });
   });
 
+  it('rewrites native static sx calls with authored utility names in development', async () => {
+    const source = "import { sx } from '@cssxio/cssx'; export const className = sx('p-4');";
+    const startUtf16 = source.indexOf('sx(');
+    const native = {
+      findCssxCalls: vi.fn(() => [
+        {
+          ...call,
+          startUtf16,
+          endUtf16: source.indexOf(';', startUtf16),
+          utilities: ['p-4'],
+        },
+      ]),
+    };
+
+    await expect(
+      scanNativeStaticSxModule(
+        source,
+        stableFileName,
+        '/project',
+        { mode: 'development' },
+        createClassNameAllocator(),
+        stableFileName,
+        native,
+      ),
+    ).resolves.toMatchObject({
+      handled: true,
+      transformedCode: 'import { sx } from \'@cssxio/cssx\'; export const className = "p-4";',
+      cssOnlySignature: expect.any(String),
+    });
+  });
+
   it('rejects options that do not use stable module-order selectors', async () => {
     const native = { findCssxCalls: vi.fn(() => [call]) };
     for (const candidateOptions of [{ ...options, stableClassNameStrategy: 'source-location' as const }]) {
