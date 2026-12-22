@@ -508,6 +508,39 @@ describe('CSSX Babel plugin', () => {
     expect(result?.code).toContain("sx('s0x')");
   });
 
+  it('compiles authored utilities that happen to end with the configured build scope', () => {
+    const result = transform(
+      `import { sx } from '@cssxio/cssx'; export const direct = sx('inline-block'); export const conditional = sx(active && 'inline-block');`,
+      { buildId: 'lock' },
+    );
+    const metadata = (result?.metadata as unknown as { readonly cssx: { readonly candidates: Record<string, string> } })
+      .cssx;
+
+    expect(metadata.candidates).toHaveProperty('inline-block');
+    expect(result?.code).not.toContain("sx('inline-block')");
+  });
+
+  it('does not validate a production build ID during development plugin initialization', () => {
+    const previousBuildId = process.env.CSSX_BUILD_ID;
+    process.env.CSSX_BUILD_ID = '';
+    try {
+      expect(() =>
+        transformSync(`import { sx } from '@cssxio/cssx'; export const className = sx('p-4');`, {
+          babelrc: false,
+          configFile: false,
+          envName: 'development',
+          plugins: [cssxBabelPlugin],
+        }),
+      ).not.toThrow();
+    } finally {
+      if (previousBuildId === undefined) {
+        Reflect.deleteProperty(process.env, 'CSSX_BUILD_ID');
+      } else {
+        process.env.CSSX_BUILD_ID = previousBuildId;
+      }
+    }
+  });
+
   it('leaves already generated stable class names unchanged', () => {
     const className = 'd3h3h3vijbq5okx';
     const result = transform(`import { sx } from '@cssxio/cssx'; export const className = sx('${className}');`, {

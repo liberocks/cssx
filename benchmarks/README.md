@@ -163,6 +163,10 @@ its official full import, including preflight. The fixture stays within the
 utility subset shared by the styling integrations; Effect UI renders those CSSX
 utilities through its HTML host.
 
+The CSS size check compares gzip output. Production class build scopes add
+repeated bytes to raw selectors, while gzip compresses the shared build ID; raw
+and Brotli sizes remain in the report.
+
 ## Real-world scenario coverage and limits
 
 The repository has several complementary fixtures. They answer different

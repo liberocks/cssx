@@ -11,6 +11,7 @@ import { sourceSignature } from '../core/source-signature';
 import { stableModuleFileName } from '../core/stable-module-file-name';
 import type { CssxSourceModule } from '../native/stylesheet';
 import { withClassNameManifest } from '../native/with-class-name-manifest';
+import { resolveCssxBuildId } from './class-name-build-scope';
 import { findProjectSourceFiles, isIgnoredProjectSourcePath } from './find-project-source-files';
 import { scanNativeStaticSxModule } from './native-static-sx';
 import { createProjectScanCacheContext, readProjectScanCache, writeProjectScanCache } from './project-scan-cache';
@@ -399,7 +400,8 @@ function projectScanKey(root: string, options: CssxPluginOptions): string {
   delete transformOptions.manifestPath;
   delete transformOptions.classNameAllocator;
   const allocatorMode = options.classNameAllocator ? 'custom-allocator' : 'built-in-allocator';
-  return `${canonicalPathSync(root)}\u0000${allocatorMode}\u0000${JSON.stringify(transformOptions)}`;
+  const buildId = options.mode === 'development' ? '' : resolveCssxBuildId(options.buildId);
+  return `${canonicalPathSync(root)}\u0000${allocatorMode}\u0000${buildId}\u0000${JSON.stringify(transformOptions)}`;
 }
 
 /** Creates or returns the cached project state for one transform configuration. */

@@ -30,7 +30,10 @@ export function transformSxCall(
   };
   const staticSource = readStaticSxSource(path.node.arguments, types);
   if (staticSource !== null) {
-    if (!context.sourceClassNames && isGeneratedClassNames(staticSource, context.buildId)) {
+    if (
+      !context.sourceClassNames &&
+      isGeneratedClassNames(staticSource, context.buildId, context.state.classNameAllocator)
+    ) {
       return;
     }
     path.node.arguments.forEach((argument) => recordCssRanges(argument, types, context));
@@ -56,7 +59,7 @@ function recordCssRanges(
 ): void {
   if (types.isStringLiteral(node)) {
     if (
-      !isGeneratedClassNames(node.value, context.buildId) &&
+      !isGeneratedClassNames(node.value, context.buildId, context.state.classNameAllocator) &&
       typeof node.start === 'number' &&
       typeof node.end === 'number'
     ) {

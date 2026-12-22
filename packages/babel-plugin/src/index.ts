@@ -37,7 +37,7 @@ export default function cssxBabelPlugin(
   const t = api.types;
   const importSource = options.importSource ?? DEFAULT_IMPORT_SOURCE;
   let fileOptions = options;
-  let state = createPluginFileState(options);
+  let state = createPluginFileState({ ...options, mode: 'development' });
   let fileName = '';
   let foldedProps: FoldedPropsCall[] = [];
   let buildId: string | undefined;

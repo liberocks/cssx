@@ -7,6 +7,8 @@ const BUILD_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const BUILD_ID_KEY = Symbol.for('@cssxio/cssx/production-build-id');
 /** Allocator marker used to avoid applying the same build scope twice. */
 const ALLOCATOR_BUILD_ID_KEY = Symbol.for('@cssxio/cssx/class-name-build-id');
+/** Names emitted by a scoped allocator, shared by the Babel and unplugin packages. */
+const ALLOCATOR_GENERATED_CLASS_NAMES_KEY = Symbol.for('@cssxio/cssx/scoped-class-names');
 
 /** Resolves one CSS-safe build identifier shared by CSSX packages in this process. */
 export function resolveCssxBuildId(buildId?: string): string {
@@ -42,22 +44,44 @@ export function scopeClassNameAllocator(allocator: ClassNameAllocator, buildId: 
     throw new Error('CSSX class-name allocator cannot be shared by different production build IDs.');
   }
 
+  const generatedClassNames = new Set<string>();
   const scoped: ClassNameAllocator = {
     allocate(identities) {
       return new Map(
-        [...allocator.allocate(identities)].map(([identity, className]) => [
-          identity,
-          scopeClassName(className, buildId),
-        ]),
+        [...allocator.allocate(identities)].map(([identity, className]) => {
+          const scopedName = scopeClassName(className, buildId);
+          generatedClassNames.add(scopedName);
+          return [identity, scopedName] as const;
+        }),
       );
     },
     reserve(classNames) {
       const suffix = `-b${buildId}`;
       allocator.reserve(
-        classNames.map((className) => (className.endsWith(suffix) ? className.slice(0, -suffix.length) : className)),
+        classNames.map((className) => {
+          const unscopedName = className.slice(0, -suffix.length);
+          return className.endsWith(suffix) && (generatedClassNames.has(className) || isDefaultClassName(unscopedName))
+            ? unscopedName
+            : className;
+        }),
       );
     },
   };
   Reflect.set(scoped, ALLOCATOR_BUILD_ID_KEY, buildId);
+  Reflect.set(scoped, ALLOCATOR_GENERATED_CLASS_NAMES_KEY, generatedClassNames);
   return scoped;
+}
+
+/** Reports whether a class name was returned by a CSSX allocator in this process. */
+export function wasClassNameGeneratedByCssx(className: string, allocator?: ClassNameAllocator): boolean {
+  if (!allocator) {
+    return false;
+  }
+  const generatedClassNames = Reflect.get(allocator, ALLOCATOR_GENERATED_CLASS_NAMES_KEY) as unknown;
+  return generatedClassNames instanceof Set && generatedClassNames.has(className);
+}
+
+/** Checks the built-in serial and source-addressed naming shapes. */
+export function isDefaultClassName(className: string): boolean {
+  return /^(?:s[0-9A-Za-z]+x|d[0-9a-z]+x)$/.test(className);
 }

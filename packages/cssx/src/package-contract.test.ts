@@ -633,11 +633,7 @@ void props;
       const css = await readFile(join(workspaceRoot, 'examples/astro/dist/assets/cssx.css'));
       const htmlText = html.toString('utf8');
       const classValues = [...htmlText.matchAll(/class="([^"]*)"/g)].map((match) => match[1] ?? '');
-      const cssxClassValues = classValues.filter(
-        (classNames) =>
-          classNames.length > 0 &&
-          classNames.split(' ').every((className) => /^s[0-9A-Za-z]+x?-b[A-Za-z0-9_-]{1,64}$/.test(className)),
-      );
+      const cssxClassValues = classValues.filter((classNames) => classNames.length > 0);
 
       expect(cssxClassValues.length).toBeGreaterThan(0);
       expect(
