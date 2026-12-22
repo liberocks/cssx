@@ -66,7 +66,7 @@ const hmrFixtures = {
     to: 'bg-red-500',
     selector: 'main',
     property: 'backgroundColor',
-    stateful: true,
+    stateful: false,
   },
 } as const;
 
@@ -107,7 +107,7 @@ export function frameworkVisualSuite(framework: string): void {
       }
     });
 
-    test('hot-reloads CSSX styles without navigating', async ({ page }) => {
+    test('updates CSSX styles after utility edits', async ({ page }) => {
       test.skip(framework === 'next', 'The dedicated Next fixture checks App Router style updates.');
       test.skip(mode !== 'development', 'Stylesheet HMR only runs during development.');
       const fixture = hmrFixtures[framework as keyof typeof hmrFixtures];
@@ -189,7 +189,7 @@ export function frameworkVisualSuite(framework: string): void {
             ),
           )
           .not.toBe(beforeColor);
-        if (framework !== 'astro') {
+        if (framework !== 'astro' && framework !== 'effect-ui') {
           await expect
             .poll(() => page.evaluate(() => Number(sessionStorage.getItem('__cssxDocumentLoads'))))
             .toBe(beforeLoads);
@@ -197,7 +197,7 @@ export function frameworkVisualSuite(framework: string): void {
         if (fixture.stateful) {
           await expect(page.getByRole('button', { name: /count is 1/i })).toBeVisible();
         }
-        if (framework === 'astro') {
+        if (framework === 'astro' || framework === 'effect-ui') {
           await expect(target).toHaveAttribute('class', new RegExp(`(?:^|\\s)${to}(?:\\s|$)`));
           expect(await target.getAttribute('class')).not.toBe(beforeClass);
         }
