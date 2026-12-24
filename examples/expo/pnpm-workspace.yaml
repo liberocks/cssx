@@ -18,5 +18,14 @@ overrides:
   undici@7: ^7.30.1
   undici@8: ^8.12.2
   zod: ^4.6.6
-patchedDependencies:
-  node-forge@1.4.0: patches/node-forge@1.4.0.patch
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  glob@>=13.0.5 <=14.0.5: ^14.0.6
+  glob@>=9.0.0 <13.0.7: ^14.0.0
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
+  node-forge@<=1.4.3: ^1.4.4
+  semver@>=6.0.0 <6.3.2: ^6.3.2
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  terser@>=5.0.0 <5.51.3: ^5.51.3
+  ws@>=7.0.0 <7.5.14: ^7.5.14
+  ws@>=8.0.0 <8.23.0: ^8.23.0
