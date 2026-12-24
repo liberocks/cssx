@@ -1,12 +1,13 @@
 import vue from '@vitejs/plugin-vue';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { sealCompactClassNameManifest } from '../transforms/compact-class-names';
 import cssxVite from './vite';
 
 const require = createRequire(import.meta.url);
@@ -127,6 +128,55 @@ const kind = 'x';
       expect(css).not.toContain('sourceMappingURL');
       await expect(readFile(join(root, 'dist/assets/cssx.css.map'), 'utf8')).rejects.toThrow();
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('emits matching randomized five-character class names from one sealed build map', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cssx-vite-compact-'));
+    const manifestPath = join(root, 'classnames.json');
+    try {
+      await mkdir(join(root, 'src'));
+      await writeFile(
+        join(root, 'src/main.ts'),
+        "import * as cssx from '@cssxio/cssx'; export const styles = cssx.create({ root: 'p-5 hover:bg-red-500' });",
+      );
+      vi.stubEnv('CSSX_CLASS_NAME_MAP', manifestPath);
+      vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+      vi.stubEnv('CSSX_BUILD_ID', 'compact-vite-test');
+
+      const options = {
+        root,
+        logLevel: 'silent' as const,
+        plugins: [cssxVite({ cssFileName: 'assets/cssx.css', sourceMap: false })],
+        build: {
+          emptyOutDir: true,
+          lib: { entry: join(root, 'src/main.ts'), formats: ['es' as const], fileName: 'main' },
+          outDir: 'dist',
+        },
+      };
+      await build(options);
+      await sealCompactClassNameManifest(manifestPath);
+      vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'emit');
+      await build(options);
+
+      const css = await readFile(join(root, 'dist/assets/cssx.css'), 'utf8');
+      const javascriptFile = (await readdir(join(root, 'dist'))).find((fileName) => /\.m?js$/.test(fileName));
+      if (!javascriptFile) {
+        throw new Error('Vite did not emit a JavaScript library asset.');
+      }
+      const javascript = await readFile(join(root, 'dist', javascriptFile), 'utf8');
+      const names = Object.values(JSON.parse(await readFile(manifestPath, 'utf8')).names) as string[];
+      expect(names.length).toBeGreaterThan(0);
+      expect(new Set(names).size).toBe(names.length);
+      expect(names.every((name) => /^[A-Za-z][A-Za-z0-9]{4}$/.test(name))).toBe(true);
+      expect(names.some((name) => javascript.includes(name))).toBe(true);
+      expect(names.some((name) => css.includes(`.${name}`))).toBe(true);
+      for (const name of names) {
+        expect(`${javascript}${css}`).toContain(name);
+      }
+    } finally {
+      vi.unstubAllEnvs();
       await rm(root, { recursive: true, force: true });
     }
   });

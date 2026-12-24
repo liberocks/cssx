@@ -65,6 +65,8 @@ const SCRIPT_EXTENSIONS = new Set([
   '.astro',
   '.vue',
 ]);
+/** Published package subpath for the optional post-transform class-name mapper. */
+const COMPACT_CLASS_NAME_MODULE = '@cssxio/unplugin/internal/compact-class-names';
 
 /**
  * Transforms one source module that imports CSSX.
@@ -99,11 +101,15 @@ export async function transformCssxModule(
   }
   if (sourceId.endsWith('.astro')) {
     const { transformAstroSxModule } = await import('../adapters/transform-astro-sx');
-    return transformAstroSxModule(code, id, options, transformCssxModule, transformOptions);
+    return compactTransformClassNamesIfEnabled(
+      await transformAstroSxModule(code, id, options, transformCssxModule, transformOptions),
+    );
   }
   if (sourceId.endsWith('.vue')) {
     const { transformVueSfcModule } = await import('../adapters/transform-vue-sfc');
-    return transformVueSfcModule(code, id, options, transformCssxModule, transformOptions);
+    return compactTransformClassNamesIfEnabled(
+      await transformVueSfcModule(code, id, options, transformCssxModule, transformOptions),
+    );
   }
   if (!hasActivePolicy(options.policy) && options.mode === 'development' && transformOptions.compileCss === false) {
     const { tryTransformNativeStaticSxModule } = await import('./try-transform-native-static-sx');
@@ -116,13 +122,15 @@ export async function transformCssxModule(
       transformOptions,
     );
     if (nativeTransform) {
-      return nativeTransform;
+      return compactTransformClassNamesIfEnabled(nativeTransform);
     }
   }
   if (options.mode !== 'development' && transformOptions.compileCss !== false) {
     if (hasActivePolicy(options.policy)) {
       const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
-      return transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions);
+      return compactTransformClassNamesIfEnabled(
+        await transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions),
+      );
     }
     const { tryTransformNativeStaticCreateModule } = await import('./try-transform-native-static-create');
     const nativeStaticCreateTransform = await tryTransformNativeStaticCreateModule(
@@ -134,11 +142,23 @@ export async function transformCssxModule(
       transformOptions,
     );
     if (nativeStaticCreateTransform) {
-      return nativeStaticCreateTransform;
+      return compactTransformClassNamesIfEnabled(nativeStaticCreateTransform);
     }
   }
   const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
-  return transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions);
+  return compactTransformClassNamesIfEnabled(
+    await transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions),
+  );
+}
+
+/** Loads the optional two-pass class-name mapper only for wrapped production builds. */
+async function compactTransformClassNamesIfEnabled(result: TransformResult | null): Promise<TransformResult | null> {
+  const phase = process.env.CSSX_CLASS_NAME_PHASE;
+  if (!result || !process.env.CSSX_CLASS_NAME_MAP || (phase !== 'discover' && phase !== 'emit')) {
+    return result;
+  }
+  const { compactTransformClassNames } = await import(COMPACT_CLASS_NAME_MODULE);
+  return compactTransformClassNames(result);
 }
 
 /** Indicates whether policy evaluation requires the non-native transform path. */

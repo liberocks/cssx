@@ -628,6 +628,7 @@ void props;
     try {
       await runCommand(join(exampleNodeModules, '.bin/astro'), ['build'], join(workspaceRoot, 'examples/astro'), {
         NODE_ENV: 'production',
+        CSSX_BUILD_ID: 'contract',
       });
       const html = await readFile(join(workspaceRoot, 'examples/astro/dist/index.html'));
       const css = await readFile(join(workspaceRoot, 'examples/astro/dist/assets/cssx.css'));

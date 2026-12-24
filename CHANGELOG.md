@@ -17,6 +17,9 @@ published commits.
 
 ### Added
 
+- Added the `cssx-build` command for two-pass production builds with randomized
+  five-character CSSX class names and a collision-checked map shared by build
+  workers.
 - Added a React + Vite design-system starter with an independently implemented
   shadcn-compatible Button and browser coverage in development and production.
 - Added a CI production run for the Vite hybrid rendering fixture that backs
