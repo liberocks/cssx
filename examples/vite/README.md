@@ -8,7 +8,7 @@ so CSSX can extract every intent and size used at runtime.
 ## Requirements
 
 - Node.js 22 or newer.
-- pnpm 12.4.1 or newer.
+- pnpm 12.30.1 or newer.
 - Run the commands below from the repository root unless a command says
   otherwise.
 

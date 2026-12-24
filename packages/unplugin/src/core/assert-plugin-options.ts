@@ -18,6 +18,14 @@ export function assertPluginOptions(options: CssxPluginOptions): void {
   if (options.buildId !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(options.buildId)) {
     throw new Error('CSSX buildId must contain 1 through 64 letters, digits, underscores, or hyphens.');
   }
+  if (
+    options.compactClassNameLength !== undefined &&
+    (!Number.isSafeInteger(options.compactClassNameLength) ||
+      options.compactClassNameLength < 2 ||
+      options.compactClassNameLength > 32)
+  ) {
+    throw new Error('CSSX compactClassNameLength must be an integer from 2 through 32.');
+  }
   if (options.cssExtraction !== undefined && options.cssExtraction !== 'bundle' && options.cssExtraction !== 'chunks') {
     throw new Error('CSSX cssExtraction must be "bundle" or "chunks".');
   }

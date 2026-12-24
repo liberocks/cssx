@@ -94,6 +94,8 @@ export interface CssxPluginOptions {
   readonly reusabilityBudget?: ReusabilityBudget;
   /** Options that control generated class names. */
   readonly className?: ClassNameOptions;
+  /** Length of randomized production classes emitted by `cssx-build`; defaults to 3. */
+  readonly compactClassNameLength?: number;
   /** Shared production class-name scope for independently run build processes. */
   readonly buildId?: string;
   /** Allocator shared across transforms in this process. Cannot be serialized. */

@@ -45,7 +45,7 @@ candidate commit and verify all of the following:
    Keep the shadcn source revision, upstream notices, and any adaptation limits
    current under `UPSTREAM.md`.
 
-The current CI compatibility matrix uses Node `22.23.4` and pnpm `12.4.1` for
+The current CI compatibility matrix uses Node `22.23.4` and pnpm `12.30.1` for
 the main workflow. Cross-platform checks run sequentially in one job on each of
 Ubuntu, macOS 15 ARM64, and Windows. They cover Rust, the native formatter,
 Astro, Gatsby, Next.js, React, Vite, Remix, Solid, Effect UI, npm, pnpm, Yarn,

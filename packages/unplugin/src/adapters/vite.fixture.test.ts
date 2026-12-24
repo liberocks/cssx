@@ -132,7 +132,7 @@ const kind = 'x';
     }
   });
 
-  it('emits matching randomized four-character class names from one sealed build map', async () => {
+  it('emits matching configured-length class names from one sealed build map', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-vite-compact-'));
     const manifestPath = join(root, 'classnames.json');
     try {
@@ -148,7 +148,7 @@ const kind = 'x';
       const options = {
         root,
         logLevel: 'silent' as const,
-        plugins: [cssxVite({ cssFileName: 'assets/cssx.css', sourceMap: false })],
+        plugins: [cssxVite({ compactClassNameLength: 2, cssFileName: 'assets/cssx.css', sourceMap: false })],
         build: {
           emptyOutDir: true,
           lib: { entry: join(root, 'src/main.ts'), formats: ['es' as const], fileName: 'main' },
@@ -167,9 +167,10 @@ const kind = 'x';
       }
       const javascript = await readFile(join(root, 'dist', javascriptFile), 'utf8');
       const names = Object.values(JSON.parse(await readFile(manifestPath, 'utf8')).names) as string[];
+      expect(JSON.parse(await readFile(manifestPath, 'utf8')).length).toBe(2);
       expect(names.length).toBeGreaterThan(0);
       expect(new Set(names).size).toBe(names.length);
-      expect(names.every((name) => /^[A-Za-z_][A-Za-z0-9_-]{3}$/.test(name))).toBe(true);
+      expect(names.every((name) => /^[A-Za-z_][A-Za-z0-9_-]$/.test(name))).toBe(true);
       expect(names.some((name) => javascript.includes(name))).toBe(true);
       expect(names.some((name) => css.includes(`.${name}`))).toBe(true);
       for (const name of names) {
