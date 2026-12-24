@@ -1,6 +1,6 @@
 {
   "name": "@cssxio/unplugin",
-  "version": "0.14.2",
+  "version": "0.15.0",
   "description": "Universal bundler plugin for CSSX.",
   "license": "MIT",
   "repository": {
