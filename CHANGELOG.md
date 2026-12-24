@@ -17,6 +17,8 @@ published commits.
 
 ### Fixed
 
+- `cssx-build run` now keeps its temporary compact class-name map until the
+  emitted build command finishes.
 - Nested `cssx-build run` commands now reuse the active compact class-name
   session, so build orchestrators can safely invoke wrapped package builds.
 

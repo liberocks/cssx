@@ -39,6 +39,21 @@ it('runs the wrapped command twice for a single production build', async () => {
   expect((await readFile(logPath, 'utf8')).trim().split('\n')).toEqual(['discover', 'emit']);
 });
 
+it('keeps the sealed map available until the emitted build command exits', async () => {
+  const childScript = `if (process.env.CSSX_CLASS_NAME_PHASE === 'emit') {
+  setTimeout(() => {
+    try {
+      const manifest = JSON.parse(require('node:fs').readFileSync(process.env.CSSX_CLASS_NAME_MAP, 'utf8'));
+      process.exit(manifest.sealed ? 0 : 2);
+    } catch {
+      process.exit(3);
+    }
+  }, 50);
+}`;
+
+  expect(await runCssxBuild(['run', '--', process.execPath, '-e', childScript])).toBe(0);
+});
+
 it.each(['discover', 'emit'] as const)(
   'reuses the active compact class-name session for nested runs during %s',
   async (phase) => {
