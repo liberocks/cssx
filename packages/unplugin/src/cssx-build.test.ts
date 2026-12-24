@@ -1,0 +1,181 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { getBuildId, runCssxBuild, saveBuildId, startCssxBuildIfInvoked } from './cssx-build';
+
+const temporaryDirectories: string[] = [];
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+});
+
+it('shares one build identifier between separately invoked discovery and emission jobs', async () => {
+  const session = await mkdtemp(join(tmpdir(), 'cssx-build-test-'));
+  temporaryDirectories.push(session);
+  const logPath = join(session, 'phases.txt');
+  const childScript = `require('node:fs').appendFileSync(${JSON.stringify(logPath)}, process.env.CSSX_CLASS_NAME_PHASE + ':' + process.env.CSSX_BUILD_ID + '\\n')`;
+
+  expect(await runCssxBuild(['discover', '--session', session, '--', process.execPath, '-e', childScript])).toBe(0);
+  expect(await runCssxBuild(['seal', '--session', session])).toBe(0);
+  expect(await runCssxBuild(['emit', '--session', session, '--', process.execPath, '-e', childScript])).toBe(0);
+
+  const phases = (await readFile(logPath, 'utf8')).trim().split('\n');
+  expect(phases).toHaveLength(2);
+  expect(phases[0]).toMatch(/^discover:[A-Za-z0-9_-]+$/);
+  expect(phases[1]).toBe(`emit:${phases[0]!.split(':')[1]}`);
+});
+
+it('runs the wrapped command twice for a single production build', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cssx-build-run-test-'));
+  temporaryDirectories.push(directory);
+  const logPath = join(directory, 'phases.txt');
+  const childScript = `require('node:fs').appendFileSync(${JSON.stringify(logPath)}, process.env.CSSX_CLASS_NAME_PHASE + '\\n')`;
+
+  expect(await runCssxBuild(['run', '--', process.execPath, '-e', childScript])).toBe(0);
+  expect((await readFile(logPath, 'utf8')).trim().split('\n')).toEqual(['discover', 'emit']);
+});
+
+it('returns a discovery command failure without sealing or emitting', async () => {
+  const session = await mkdtemp(join(tmpdir(), 'cssx-build-failure-test-'));
+  temporaryDirectories.push(session);
+
+  expect(await runCssxBuild(['discover', '--session', session, '--', process.execPath, '-e', 'process.exit(3)'])).toBe(
+    3,
+  );
+  await expect(readFile(join(session, 'classnames.json'), 'utf8')).rejects.toThrow();
+});
+
+it('checks arguments and reports when a session changes its build ID', async () => {
+  const session = await mkdtemp(join(tmpdir(), 'cssx-build-id-test-'));
+  temporaryDirectories.push(session);
+  vi.stubEnv('CSSX_BUILD_ID', 'first-build');
+
+  await expect(runCssxBuild(['discover', '--session', session, '--', process.execPath, '-e', ''])).resolves.toBe(0);
+  vi.stubEnv('CSSX_BUILD_ID', 'second-build');
+  await expect(runCssxBuild(['emit', '--session', session, '--', process.execPath, '-e', ''])).rejects.toThrow(
+    'must match the ID already recorded',
+  );
+  await expect(runCssxBuild([])).rejects.toThrow('Usage: cssx-build');
+  await expect(runCssxBuild(['run', '--session'])).rejects.toThrow('requires -- <command>');
+  await expect(runCssxBuild(['discover', '--', process.execPath, '-e', ''])).rejects.toThrow('--session');
+  await expect(runCssxBuild(['seal'])).rejects.toThrow('--session');
+  await expect(runCssxBuild(['seal', '--session', session, '--'])).rejects.toThrow('does not accept a command');
+  await expect(runCssxBuild(['discover', '--session', session])).rejects.toThrow('requires -- <command>');
+  await expect(runCssxBuild(['run', '--unexpected'])).rejects.toThrow('Unexpected cssx-build argument');
+});
+
+it('waits for a concurrently written build ID in the split session directory', async () => {
+  const session = await mkdtemp(join(tmpdir(), 'cssx-build-empty-id-'));
+  temporaryDirectories.push(session);
+  await mkdir(session, { recursive: true });
+  const buildIdPath = join(session, 'build-id');
+  await writeFile(buildIdPath, '');
+  setTimeout(() => {
+    void writeFile(buildIdPath, 'restored-build-id\n');
+  }, 1);
+
+  expect(await runCssxBuild(['discover', '--session', session, '--', process.execPath, '-e', ''])).toBe(0);
+  expect((await readFile(buildIdPath, 'utf8')).trim()).toBe('restored-build-id');
+});
+
+it('keeps one ID when discovery jobs race and rejects a conflicting configured ID', async () => {
+  const session = await mkdtemp(join(tmpdir(), 'cssx-build-race-test-'));
+  temporaryDirectories.push(session);
+  const results = await Promise.allSettled([getBuildId(session, 'first-build'), getBuildId(session, 'second-build')]);
+
+  expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+  expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+  await expect(getBuildId(session, (await readFile(join(session, 'build-id'), 'utf8')).trim())).resolves.toBe(
+    (await readFile(join(session, 'build-id'), 'utf8')).trim(),
+  );
+});
+
+it('tolerates a competing build ID writer and propagates other write failures', async () => {
+  const session = await mkdtemp(join(tmpdir(), 'cssx-build-save-id-test-'));
+  temporaryDirectories.push(session);
+  const buildIdPath = join(session, 'build-id');
+  const competingWrite = vi.fn(async () => {
+    await writeFile(buildIdPath, 'winner-build\n');
+    throw Object.assign(new Error('already exists'), { code: 'EEXIST' });
+  });
+  await expect(saveBuildId(buildIdPath, 'loser-build', competingWrite as never)).resolves.toBeUndefined();
+  expect((await readFile(buildIdPath, 'utf8')).trim()).toBe('winner-build');
+
+  const failedWrite = vi.fn().mockRejectedValue(Object.assign(new Error('disk full'), { code: 'ENOSPC' }));
+  await expect(saveBuildId(buildIdPath, 'another-build', failedWrite as never)).rejects.toThrow('disk full');
+});
+
+it('reports a missing or signaled build command', async () => {
+  await expect(runCssxBuild(['run', '--', 'cssx-build-missing-command'])).rejects.toThrow();
+  await expect(
+    runCssxBuild(['run', '--', process.execPath, '-e', "process.kill(process.pid, 'SIGTERM')"]),
+  ).rejects.toThrow('terminated by SIGTERM');
+});
+
+it('starts only for its matching process script and converts CLI errors to exit codes', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cssx-build-launch-test-'));
+  temporaryDirectories.push(directory);
+  const session = join(directory, 'session');
+  const moduleUrl = pathToFileURL(join(directory, 'cssx-build.js')).href;
+  const exitCodes: number[] = [];
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  await startCssxBuildIfInvoked(moduleUrl, undefined, ['seal'], (code) => exitCodes.push(code));
+  await startCssxBuildIfInvoked(moduleUrl, join(directory, 'other.js'), ['seal'], (code) => exitCodes.push(code));
+  expect(exitCodes).toEqual([]);
+  await startCssxBuildIfInvoked(moduleUrl, fileURLToPath(moduleUrl), ['seal', '--session', session], (code) => {
+    exitCodes.push(code);
+  });
+  expect(exitCodes).toEqual([0]);
+  process.exitCode = undefined;
+  await startCssxBuildIfInvoked(moduleUrl, fileURLToPath(moduleUrl), ['seal', '--session', session]);
+  expect(process.exitCode).toBe(0);
+  await startCssxBuildIfInvoked(moduleUrl, fileURLToPath(moduleUrl), [], (code) => exitCodes.push(code));
+  expect(exitCodes).toEqual([0, 1]);
+  expect(consoleError).toHaveBeenCalledOnce();
+  await startCssxBuildIfInvoked(
+    moduleUrl,
+    fileURLToPath(moduleUrl),
+    [],
+    (code) => exitCodes.push(code),
+    async () => {
+      throw 'non-error failure';
+    },
+  );
+  expect(consoleError).toHaveBeenCalledWith('non-error failure');
+  expect(exitCodes).toEqual([0, 1, 1]);
+});
+
+it('runs the built module entry point when it matches the process script', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cssx-build-module-entry-test-'));
+  temporaryDirectories.push(directory);
+  const manifestPath = join(directory, 'classnames.json');
+  const modulePath = fileURLToPath(new URL('./cssx-build.ts', import.meta.url));
+  const originalArgv = process.argv;
+  const originalExitCode = process.exitCode;
+  const consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+  try {
+    process.argv = [process.execPath, modulePath, 'seal', '--session', directory];
+    vi.resetModules();
+    await import('./cssx-build');
+    for (let attempt = 0; attempt < 50; attempt++) {
+      try {
+        await readFile(manifestPath, 'utf8');
+        break;
+      } catch {
+        await new Promise((resolvePromise) => setTimeout(resolvePromise, 2));
+      }
+    }
+    expect(JSON.parse(await readFile(manifestPath, 'utf8')).sealed).toBe(true);
+    expect(process.exitCode).toBe(0);
+    expect(consoleInfo).toHaveBeenCalledWith('CSSX sealed 0 generated class names.');
+  } finally {
+    process.argv = originalArgv;
+    process.exitCode = originalExitCode;
+  }
+});

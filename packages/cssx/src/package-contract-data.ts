@@ -133,6 +133,12 @@ export const publicExports = [
     exportPath: './internal/package-styles-runtime',
     exports: ['includeCssxPackageStyleModules', 'loadCssxPackageStyleModules'],
   },
+  {
+    specifier: '@cssxio/unplugin/internal/compact-class-names',
+    packageDirectory: 'packages/unplugin',
+    exportPath: './internal/compact-class-names',
+    exports: [],
+  },
 ] as const;
 
 /** Unique package directories represented by the public export table. */

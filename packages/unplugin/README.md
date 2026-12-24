@@ -29,6 +29,35 @@ export default withCSSX(
 
 CSSX defaults to serial `s…x` names and a persisted `.cssx/classnames.json` manifest in production `withCSSX` builds. Development uses source-addressed composite names based on module identity and CSSX call order, so changing literal text or its length leaves existing selectors stable. Development skips class-name compression, manifest writes, and reusable-fragment planning and caches project metadata so an existing source file is transformed again only when it changes. Next.js 16 projects can select either bundler with `next dev --webpack` / `next build --webpack`, or `next dev --turbopack` / `next build --turbopack`. MDX source files are compiled by the helper; install `@mdx-js/mdx` when a project contains `.md` or `.mdx` files. Configure serializable remark, rehype, or recma plugins with `mdx`. Use `sourceRoots` for linked workspace packages outside the project root.
 
+For randomized five-character generated classes, run production commands through
+`cssx-build`. The wrapper executes the command once to discover CSSX classes,
+seals one collision-checked map, then executes it again to emit the final
+assets. Every generated CSSX class in a build matches `[A-Za-z][A-Za-z0-9]{4}`.
+Caller-owned classes and classes in precompiled package styles keep their names.
+
+```sh
+pnpm exec cssx-build run -- pnpm build
+```
+
+For client, server, or prerender jobs run by separate CI processes, use the
+same session directory and build ID for discovery. Wait for all discovery jobs
+before sealing the map, then emit each target with that sealed session:
+
+```sh
+pnpm exec cssx-build discover --session node_modules/.cache/cssx/release -- pnpm build:client
+pnpm exec cssx-build discover --session node_modules/.cache/cssx/release -- pnpm build:server
+pnpm exec cssx-build seal --session node_modules/.cache/cssx/release
+pnpm exec cssx-build emit --session node_modules/.cache/cssx/release -- pnpm build:client
+pnpm exec cssx-build emit --session node_modules/.cache/cssx/release -- pnpm build:server
+```
+
+The wrapper works with Vite, Rollup, Webpack, Rspack, esbuild, and Next.js
+production integrations. It adds a full production pass, so builds that use
+`run` take about twice as long as one build. The mapping uses a fresh random
+assignment per session and prevents collisions within that session. Separate
+deployments can still reuse a class by chance, so serve matching HTML,
+JavaScript, and CSS as one deployment.
+
 Development project scans also use a persistent cache by default at
 `<project>/node_modules/.cache/cssx/project-scan`. Set `persistentCache: false`
 to disable disk persistence while keeping the in-process HMR cache, or set
