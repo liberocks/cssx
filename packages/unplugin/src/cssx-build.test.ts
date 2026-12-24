@@ -148,6 +148,31 @@ it('waits for a concurrently written build ID in the split session directory', a
   expect((await readFile(buildIdPath, 'utf8')).trim()).toBe('restored-build-id');
 });
 
+it('rejects a build ID that remains empty after waiting for another process', async () => {
+  const session = await mkdtemp(join(tmpdir(), 'cssx-build-stuck-id-'));
+  temporaryDirectories.push(session);
+  const buildIdPath = join(session, 'build-id');
+  await writeFile(buildIdPath, '');
+  vi.stubEnv('CSSX_BUILD_ID', '');
+  const immediateTimeout = ((callback: unknown) => {
+    if (typeof callback === 'function') {
+      callback();
+    }
+    return {} as ReturnType<typeof setTimeout>;
+  }) as typeof setTimeout;
+  const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(immediateTimeout);
+
+  try {
+    await expect(getBuildId(session)).rejects.toThrow(
+      `CSSX compact class-name session has an empty build ID: ${buildIdPath}`,
+    );
+    expect(setTimeoutSpy).toHaveBeenCalledTimes(250);
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 20);
+  } finally {
+    setTimeoutSpy.mockRestore();
+  }
+});
+
 it('keeps one ID when discovery jobs race and rejects a conflicting configured ID', async () => {
   const session = await mkdtemp(join(tmpdir(), 'cssx-build-race-test-'));
   temporaryDirectories.push(session);
