@@ -45,18 +45,24 @@ run(['exec', 'playwright', 'test', 'motion', '--config', 'playwright.config.ts']
 run(['exec', 'playwright', 'test', 'hmr/adapters-performance.spec.ts', '--config', 'playwright.config.ts']);
 
 for (const framework of frameworks) {
-  for (const mode of ['development', 'production']) {
+  const modes = ['hybrid', 'effect-ui-ssr'].includes(framework) ? ['production'] : ['development', 'production'];
+  for (const mode of modes) {
     const bundlers = framework === 'next' ? ['webpack', 'turbopack'] : [undefined];
     for (const bundler of bundlers) {
-      const testTargets = [framework];
-      if (framework === 'next' && mode === 'development') testTargets.push('e2e/next-startup.spec.ts');
-      const arguments_ = ['exec', 'playwright', 'test', ...testTargets, '--config', 'playwright.config.ts'];
-      if (update) arguments_.push('--update-snapshots');
-      run(arguments_, {
+      const env = {
         CSSX_VISUAL_FRAMEWORK: framework,
         CSSX_VISUAL_MODE: mode,
         ...(bundler ? { CSSX_NEXT_BUNDLER: bundler } : {}),
-      });
+      };
+      if (framework === 'effect-ui-ssr') {
+        run(['exec', 'node', resolve(root, 'tests/scripts/run-framework-test.mjs'), framework, mode], env);
+        continue;
+      }
+      const testTargets = [framework === 'effect-ui' ? 'effect-ui/' : framework];
+      if (framework === 'next' && mode === 'development') testTargets.push('e2e/next-startup.spec.ts');
+      const arguments_ = ['exec', 'playwright', 'test', ...testTargets, '--config', 'playwright.config.ts'];
+      if (update) arguments_.push('--update-snapshots');
+      run(arguments_, env);
     }
   }
 }

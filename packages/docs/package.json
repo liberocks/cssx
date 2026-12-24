@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "astro build",
+    "build": "cssx-build run -- astro build",
     "deploy": "pnpm --dir ../.. build && wrangler deploy",
     "dev": "astro dev"
   },

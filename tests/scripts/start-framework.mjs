@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { frameworkDefinition } from '../shared/frameworks.js';
@@ -76,12 +77,13 @@ const nextBundlerFlag = process.env.CSSX_NEXT_BUNDLER === 'webpack' ? '--webpack
 if (mode === 'development') {
   switch (framework) {
     case 'astro':
-      serve(local('astro', 'dev', ...host), example);
+      serve(local('astro', 'dev', ...host), example, { ASTRO_DEV_BACKGROUND: '0' });
       break;
     case 'gatsby':
       serve(local('gatsby', 'develop', '--host', '127.0.0.1', '--port', String(definition.port)), example);
       break;
     case 'next':
+      await rm(resolve(example, '.next'), { recursive: true, force: true });
       serve(
         local('next', 'dev', nextBundlerFlag, '--hostname', '127.0.0.1', '--port', String(definition.port)),
         example,
@@ -114,7 +116,7 @@ if (mode === 'development') {
     switch (framework) {
       case 'astro':
         await run(local('astro', 'build'), example);
-        serve(local('astro', 'preview', ...host), example);
+        serve(local('astro', 'preview', ...host), example, { ASTRO_PREVIEW_BACKGROUND: '0' });
         break;
       case 'gatsby':
         await run(local('gatsby', 'clean'), example);
@@ -122,6 +124,7 @@ if (mode === 'development') {
         serve(local('gatsby', 'serve', '-H', '127.0.0.1', '-p', String(definition.port)), example);
         break;
       case 'next':
+        await rm(resolve(example, '.next'), { recursive: true, force: true });
         await run(local('next', 'build', nextBundlerFlag), example);
         serve(local('next', 'start', '--hostname', '127.0.0.1', '--port', String(definition.port)), example);
         break;
