@@ -22,7 +22,7 @@ type ParsedArguments =
       readonly commandArguments: readonly string[];
     };
 
-/** Runs a build with one five-character class map shared by discovery and final output. */
+/** Runs a build with one four-character class map shared by discovery and final output. */
 export async function runCssxBuild(arguments_: readonly string[]): Promise<number> {
   const parsed = parseArguments(arguments_);
   if (parsed.action === 'seal') {

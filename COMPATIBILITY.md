@@ -45,12 +45,13 @@ this table and `RELEASE.md` together.
 
 ## Versioned artifacts
 
-| Artifact                         | Compatibility rule                                                                                                                                                                                                                                                                                                                              |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Compiled styles                  | The runtime and compiler use the `$$css: 2` compiled-style ABI. Keep the CSSX compiler, transform, and runtime versions within the dependency ranges prepared by the release workflow, then rebuild application output after upgrading.                                                                                                         |
-| `.cssx/classnames.json`          | The versioned allocator manifest records compiler ABI and naming options. A valid version 1 snapshot upgrades to version 2; unknown versions, malformed entries, changed naming options, and a different compiler ABI fail instead of silently resetting. Remove it only when deliberately rebuilding every artifact that shares the allocator. |
-| Vite `cssx-chunks.json`          | `formatVersion: 1`; deploy the manifest with the CSS and JavaScript from that same build. Chunk stylesheet extraction is Vite-only. The manifest helps an adapter find CSS assets; it does not upload files, rewrite HTML, or manage asset retention.                                                                                           |
-| Published package style manifest | The format is exported as `CSSX_PACKAGE_STYLE_FORMAT_VERSION`. A consumer must opt into `packageStyles`; package name/version, manifest format, namespace, token and class contracts are validated. Use the same package versions and theme for server and client builds.                                                                       |
+| Artifact                            | Compatibility rule                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Compiled styles                     | The runtime and compiler use the `$$css: 2` compiled-style ABI. Keep the CSSX compiler, transform, and runtime versions within the dependency ranges prepared by the release workflow, then rebuild application output after upgrading.                                                                                                         |
+| `.cssx/classnames.json`             | The versioned allocator manifest records compiler ABI and naming options. A valid version 1 snapshot upgrades to version 2; unknown versions, malformed entries, changed naming options, and a different compiler ABI fail instead of silently resetting. Remove it only when deliberately rebuilding every artifact that shares the allocator. |
+| `cssx-build` class-name session map | Format version 2 uses four-character generated names and reservations. Names match `[A-Za-z_][A-Za-z0-9_-]{3}`. Version 1 five-character sessions are rejected with a migration message; remove the session directory and rerun discovery before emission.                                                                                      |
+| Vite `cssx-chunks.json`             | `formatVersion: 1`; deploy the manifest with the CSS and JavaScript from that same build. Chunk stylesheet extraction is Vite-only. The manifest helps an adapter find CSS assets; it does not upload files, rewrite HTML, or manage asset retention.                                                                                           |
+| Published package style manifest    | The format is exported as `CSSX_PACKAGE_STYLE_FORMAT_VERSION`. A consumer must opt into `packageStyles`; package name/version, manifest format, namespace, token and class contracts are validated. Use the same package versions and theme for server and client builds.                                                                       |
 
 For an artifact format change, bump its format version, preserve a documented
 reader or migration path where feasible, add compatibility fixtures, and update
@@ -58,17 +59,22 @@ the package contract checks before release.
 
 ## CI-tested combinations
 
-The main CI workflow pins Node `22.23.4` and pnpm `12.4.1`.
+The main CI workflow pins Node `22.23.4` and pnpm `12.4.1`. Its platform
+checks run sequentially in one job per OS to reduce hosted-runner demand. The
+macOS platform job uses the `macos-15` ARM64 runner required by the native
+analyzer package. The required `format`, `lint`, `coverage`, and `verify`
+status names are retained as lightweight gates that report the bundled job
+result.
 
-| Surface                          | CI coverage                                                                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web adapters                     | Astro, Gatsby, Next.js, React, Vite, Remix, Solid, and Effect UI in development and production on Ubuntu, macOS, and Windows. Effect UI uses a pinned snapshot.  |
-| Package-manager consumers        | npm, pnpm, Yarn, and Bun on Ubuntu, macOS, and Windows using packed-package fixtures.                                                                            |
-| Electron                         | Linux, macOS, and Windows; Linux runs under Xvfb with the sandbox enabled.                                                                                       |
-| React Native package and example | Linux, macOS, and Windows bundle checks. Android emulator and iOS simulator runtime checks run in the separate scheduled/manual `React Native runtime` workflow. |
-| Expo                             | Linux CI example install and test.                                                                                                                               |
-| Native analyzer binary           | Linux x64, macOS arm64, and Windows x64 packages; unsupported platforms use the documented fallback.                                                             |
-| Browser integration              | Chromium checks for shadcn parity, Vite development/production output, and the production hybrid SSR/SSG fixture.                                                |
+| Surface                          | CI coverage                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web adapters                     | Astro, Gatsby, Next.js, React, Vite, Remix, Solid, and Effect UI in development and production on Ubuntu, macOS 15 ARM64, and Windows. Effect UI uses a pinned snapshot.  |
+| Package-manager consumers        | npm, pnpm, Yarn, and Bun on Ubuntu, macOS 15 ARM64, and Windows using packed-package fixtures.                                                                            |
+| Electron                         | Linux, macOS 15 ARM64, and Windows; Linux runs under Xvfb with the sandbox enabled.                                                                                       |
+| React Native package and example | Linux, macOS 15 ARM64, and Windows bundle checks. Android emulator and iOS simulator runtime checks run in the separate scheduled/manual `React Native runtime` workflow. |
+| Expo                             | Linux CI example install and test.                                                                                                                                        |
+| Native analyzer binary           | Linux x64, macOS arm64, and Windows x64 packages; unsupported platforms use the documented fallback.                                                                      |
+| Browser integration              | Chromium checks for shadcn parity, Vite development/production output, and the production hybrid SSR/SSG fixture.                                                         |
 
 These are tested combinations, not a guarantee for every framework release,
 browser, architecture, or deployment provider. Follow the lockfile and workflow

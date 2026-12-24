@@ -13,7 +13,6 @@ const gzipOptions = Object.freeze({ level: 6 });
 const brotliOptions = Object.freeze({ params: { [constants.BROTLI_PARAM_QUALITY]: 6 } });
 const projects = [
   { name: 'CSSX native', directory: 'cssx', stylesheet: 'cssx.css', native: true },
-  { name: 'CSSX before Rust rewrite', directory: 'cssx', stylesheet: 'cssx.css', native: false, legacyNames: true },
   { name: 'Effect UI', directory: 'effect-ui', stylesheet: 'cssx.css' },
   { name: 'Tailwind', directory: 'tailwind' },
   { name: 'styled-components', directory: 'styled-components' },
@@ -49,29 +48,20 @@ console.table(
   })),
 );
 const nativeCssx = results.find((result) => result.name === 'CSSX native');
-const previousCssx = results.find((result) => result.name === 'CSSX before Rust rewrite');
 const tailwind = results.find((result) => result.name === 'Tailwind');
-if (!nativeCssx || !previousCssx || !tailwind) {
-  throw new Error('CSSX native, pre-rewrite CSSX, and Tailwind size results are required.');
+if (!nativeCssx || !tailwind) {
+  throw new Error('CSSX native and Tailwind size results are required.');
 }
-for (const baseline of [previousCssx, tailwind]) {
-  if (nativeCssx.css.gzip >= baseline.css.gzip) {
-    throw new Error(
-      `Native CSSX CSS (${nativeCssx.css.gzip} B gzip) must be smaller than ${baseline.name} (${baseline.css.gzip} B gzip).`,
-    );
-  }
-  const rawDifference = ((nativeCssx.css.bytes - baseline.css.bytes) / baseline.css.bytes) * 100;
-  const gzipReduction = ((baseline.css.gzip - nativeCssx.css.gzip) / baseline.css.gzip) * 100;
-  const rawComparison =
-    rawDifference <= 0 ? `${Math.abs(rawDifference).toFixed(1)}% smaller` : `${rawDifference.toFixed(1)}% larger`;
-  console.log(
-    `Native CSSX CSS is ${rawComparison} raw and ${gzipReduction.toFixed(1)}% smaller gzip than ${baseline.name}.`,
+if (nativeCssx.css.gzip >= tailwind.css.gzip) {
+  throw new Error(
+    `Native CSSX CSS (${nativeCssx.css.gzip} B gzip) must be smaller than Tailwind (${tailwind.css.gzip} B gzip).`,
   );
 }
-const rawTargetReduction = ((previousCssx.css.bytes - nativeCssx.css.bytes) / previousCssx.css.bytes) * 100;
-console.log(
-  `10% pre-rewrite raw CSS reduction target: ${rawTargetReduction >= 10 ? 'met' : 'not met'} (${rawTargetReduction.toFixed(1)}%).`,
-);
+const rawDifference = ((nativeCssx.css.bytes - tailwind.css.bytes) / tailwind.css.bytes) * 100;
+const gzipReduction = ((tailwind.css.gzip - nativeCssx.css.gzip) / tailwind.css.gzip) * 100;
+const rawComparison =
+  rawDifference <= 0 ? `${Math.abs(rawDifference).toFixed(1)}% smaller` : `${rawDifference.toFixed(1)}% larger`;
+console.log(`Native CSSX CSS is ${rawComparison} raw and ${gzipReduction.toFixed(1)}% smaller gzip than Tailwind.`);
 const reportPath = await writeBenchmarkReport({
   runId,
   suite: 'vite-initial-route-build',
@@ -85,7 +75,6 @@ async function buildProject(project) {
   const environment = {
     ...(project.native === undefined ? {} : { CSSX_DISABLE_NATIVE_COMPILER: project.native ? '0' : '1' }),
     ...(project.native ? { CSSX_REQUIRE_NATIVE_COMPILER: '1' } : {}),
-    ...(project.legacyNames ? { CSSX_BENCHMARK_LEGACY_NAMES: '1' } : {}),
   };
   const memoryMonitor = startMemoryMonitor();
   const samples = [];

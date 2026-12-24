@@ -104,10 +104,9 @@ CSS-only utility medians were:
 These pre-extracted candidate measurements use CSSX's current TypeScript
 compiler; they do not measure the Rust analyzer. The separate full small
 final-bundle measurement was 9.819 ms for CSSX and 3.180 ms for Tailwind. The
-full-app production comparison below includes a Rust native transform row and
-a Babel fallback row; it has a different workload and should not be compared
-directly with these compiler-only results. These local measurements do not
-replace the browser save-to-visible gate.
+full-app production comparison below uses a different workload and should not
+be compared directly with these compiler-only results. These local
+measurements do not replace the browser save-to-visible gate.
 
 ## Measurement protocol
 
@@ -132,22 +131,15 @@ pnpm --dir benchmarks benchmark:tailwind
 
 ### Vite application output
 
-`benchmark:vite` builds six projects from the same 2,000-style, 200,000-element
-corpus: native CSSX, CSSX's Babel fallback, Tailwind, styled-components, StyleX,
-and Effect UI. It performs one untimed warm build followed by 20 measured builds
+`benchmark:vite` builds five projects from the same 2,000-style,
+200,000-element corpus: native CSSX, Tailwind, styled-components, StyleX, and
+Effect UI. It performs one untimed warm build followed by 20 measured builds
 per project; p95 is computed from all 20 raw samples. The measurement count is
 stored in the workload metadata, so the report comparator rejects reports that
 use a different sampling protocol. The Effect UI project uses CSSX in its HTML
-host and includes the host runtime in its build output. To make the CSSX native
-row use Rust, build the addon and set `CSSX_NATIVE_COMPILER_PATH` to its platform
-binary before running the suite.
-
-An earlier five-sample report from the reference macOS arm64 machine measured
-231 ms for native CSSX, 800 ms for the Babel fallback, and 247 ms for Tailwind.
-Native CSSX was about 3.5 times faster than its fallback and 6.5% faster than
-Tailwind in that run. Native CSSX delivered 98,652 B gzip across initial-route
-assets; Tailwind delivered 107,334 B. These are historical local fixture
-results, not a general framework ranking or the current 20-sample protocol.
+host and includes the host runtime in its build output. Build the native addon
+and set `CSSX_NATIVE_COMPILER_PATH` to its platform binary before running the
+suite to ensure the CSSX row uses Rust.
 
 ```sh
 pnpm --dir benchmarks benchmark:vite
@@ -178,7 +170,7 @@ questions and must not be combined into one performance claim:
 | Documentation and blog routes           | `pnpm --dir packages/docs build`; production routes in `examples/vite/hybrid`                                                                | The docs package build validates its generated documentation site. The hybrid fixture includes a prerendered Markdown market-notes article with a separate static origin.                                                                                                              | Docs build success is not an interaction or route-transfer benchmark. The Markdown page is one article fixture, not a full CMS/blog workload.                        |
 | Hybrid market terminal                  | `node tests/scripts/run-framework-test.mjs hybrid production`                                                                                | Production SSR stock route, browser-rendered dashboard, prerendered article, separate asset origin, no-JavaScript rendering, hydration, first paint, navigation, route stylesheets, and lazy assets are checked in Chromium. The route manifest also records route CSS transfer sizes. | Controlled Chromium fixture data; it does not model a live exchange feed, production traffic, or user-device network distribution.                                   |
 | Large project scan and HMR              | `pnpm benchmark:dev-hmr` and `pnpm test:hmr`                                                                                                 | The scan benchmark uses 400 source modules plus a generated `.open-next` bundle and 30 warm edits. The HMR browser test checks edits appear while preserving browser state and reports lab timing.                                                                                     | Synthetic monorepo-like project, not a measured customer monorepo. Scan duration is not save-to-visible latency; use the HMR browser test for that separate measure. |
-| Final app bundles                       | `pnpm benchmark`                                                                                                                             | 100/500/1,000-component canonical final bundles plus the six-framework Vite app with 2,000 styles and 200,000 rendered elements; includes raw/gzip/Brotli initial-route payload and sampled process-tree memory.                                                                       | Synthetic corpus and build-process metrics. They do not prove interaction quality, hydration correctness, or production readiness on their own.                      |
+| Final app bundles                       | `pnpm benchmark`                                                                                                                             | 100/500/1,000-component canonical final bundles plus the five-project Vite app with 2,000 styles and 200,000 rendered elements; includes raw/gzip/Brotli initial-route payload and sampled process-tree memory.                                                                        | Synthetic corpus and build-process metrics. They do not prove interaction quality, hydration correctness, or production readiness on their own.                      |
 | Native platform integration             | `pnpm --dir examples/expo test` and CI platform jobs                                                                                         | Expo Android/iOS exports and React Native style contracts; React Native and Electron package examples are also built/tested by CI.                                                                                                                                                     | This is integration coverage, not a native-device performance benchmark.                                                                                             |
 
 The current suite has no end-to-end e-commerce fixture and no actual-user

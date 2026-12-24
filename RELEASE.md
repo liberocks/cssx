@@ -46,12 +46,13 @@ candidate commit and verify all of the following:
    current under `UPSTREAM.md`.
 
 The current CI compatibility matrix uses Node `22.23.4` and pnpm `12.4.1` for
-the main workflow. Web examples cover Astro, Gatsby, Next.js, React, Vite,
-Remix, Solid, and Effect UI on Ubuntu, macOS, and Windows. Package-manager
-consumer checks cover npm, pnpm, Yarn, and Bun on those operating systems.
-Electron and React Native examples run on Ubuntu, macOS, and Windows; Expo runs
-in the platform job on Ubuntu. These are CI-tested combinations, not a promise
-that every integration is supported on every possible version or runtime.
+the main workflow. Cross-platform checks run sequentially in one job on each of
+Ubuntu, macOS 15 ARM64, and Windows. They cover Rust, the native formatter,
+Astro, Gatsby, Next.js, React, Vite, Remix, Solid, Effect UI, npm, pnpm, Yarn,
+Bun, Electron, and React Native. Expo runs on Ubuntu. The protected format,
+lint, coverage, and verify status names forward the result of the bundled
+platform job. These are CI-tested combinations, not a promise that every
+integration is supported on every possible version or runtime.
 Consult each example's lockfile and workflow before changing a dependency
 version, and update the documented matrix when CI coverage changes.
 

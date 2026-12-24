@@ -25,15 +25,15 @@ afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
-it('retries a random collision and seals unique five-character names', async () => {
+it('retries a random collision and seals unique four-character names', async () => {
   const manifestPath = await createManifestPath();
-  const draws = ['Aa0bZ', 'Aa0bZ', 'Q9w2X'];
+  const draws = ['Aa0Z', 'Aa0Z', 'Q9wX'];
   let drawIndex = 0;
 
   await updateCompactClassNameManifest(manifestPath, ['s1x-btest', 's2x-btest'], 'discover');
   expect(await sealCompactClassNameManifest(manifestPath, () => draws[drawIndex++]!)).toBe(2);
   const names = JSON.parse(await readFile(manifestPath, 'utf8')).names as Record<string, string>;
-  expect(names).toEqual({ 's1x-btest': 'Aa0bZ', 's2x-btest': 'Q9w2X' });
+  expect(names).toEqual({ 's1x-btest': 'Aa0Z', 's2x-btest': 'Q9wX' });
   await expect(updateCompactClassNameManifest(manifestPath, ['s1x-btest'], 'emit')).resolves.toEqual(names);
   await expect(updateCompactClassNameManifest(manifestPath, ['s3x-btest'], 'emit')).rejects.toThrow(
     'missing generated class "s3x-btest"',
@@ -41,21 +41,21 @@ it('retries a random collision and seals unique five-character names', async () 
   await expect(sealCompactClassNameManifest(manifestPath)).resolves.toBe(2);
 });
 
-it('reserves caller-owned five-character classes before choosing generated names', async () => {
+it('reserves caller-owned four-character classes before choosing generated names', async () => {
   const manifestPath = await createManifestPath();
-  const draws = ['Abc12', 'Z9y8X'];
+  const draws = ['_a-b', 'Z9yX'];
   let drawIndex = 0;
 
-  await updateCompactClassNameManifest(manifestPath, ['s1x-btest'], 'discover', ['Abc12']);
+  await updateCompactClassNameManifest(manifestPath, ['s1x-btest'], 'discover', ['_a-b']);
   await sealCompactClassNameManifest(manifestPath, () => draws[drawIndex++]!);
   const names = JSON.parse(await readFile(manifestPath, 'utf8')).names as Record<string, string>;
 
-  expect(names['s1x-btest']).toBe('Z9y8X');
-  expect(JSON.parse(await readFile(manifestPath, 'utf8')).reserved).toEqual(['Abc12']);
+  expect(names['s1x-btest']).toBe('Z9yX');
+  expect(JSON.parse(await readFile(manifestPath, 'utf8')).reserved).toEqual(['_a-b']);
 });
 
 it('fails before assignment when the compact class space is exhausted', () => {
-  expect(() => randomUnusedClassName(new Set(), () => 'Aa0bZ', 0)).toThrow('exhausted');
+  expect(() => randomUnusedClassName(new Set(), () => 'Aa0Z', 0)).toThrow('exhausted');
   expect(() => randomUnusedClassName(new Set(), () => 'unsafe')).toThrow('invalid compact class name');
 });
 
@@ -64,10 +64,10 @@ it('rejects malformed or colliding compact maps before using them', async () => 
   await writeFile(
     manifestPath,
     JSON.stringify({
-      version: 1,
+      version: 2,
       sealed: true,
       generated: ['s1x-btest', 's2x-btest'],
-      names: { 's1x-btest': 'Aa0bZ', 's2x-btest': 'Aa0bZ' },
+      names: { 's1x-btest': 'Aa0Z', 's2x-btest': 'Aa0Z' },
       reserved: [],
     }),
   );
@@ -92,8 +92,8 @@ it('remaps generated JavaScript, metadata, and selectors through the same sessio
   const compositeName = Object.keys(result.composites)[0]!;
   const css = result.rules[0]!.css;
 
-  expect(compactName).toMatch(/^[A-Za-z][A-Za-z0-9]{4}$/);
-  expect(compositeName).toMatch(/^[A-Za-z][A-Za-z0-9]{4}$/);
+  expect(compactName).toMatch(/^[A-Za-z_][A-Za-z0-9_-]{3}$/);
+  expect(compositeName).toMatch(/^[A-Za-z_][A-Za-z0-9_-]{3}$/);
   expect(result.code).toContain(compactName);
   expect(result.code).toContain(compositeName);
   expect(css).toContain(`.${compactName}`);
@@ -148,7 +148,7 @@ it('handles absent optional metadata and unchanged string or template tokens', a
     compositionTraces: undefined,
   };
   await compactTransformClassNames(original);
-  const names = ['W8x1Q', 'X8x1Q'];
+  const names = ['W8xQ', 'X8xQ'];
   let nameIndex = 0;
   await sealCompactClassNameManifest(manifestPath, () => names[nameIndex++]!);
   vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'emit');
@@ -173,7 +173,7 @@ it('records caller reservations in discovery and requires them during emission',
   vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
   const original: TransformResult = {
     ...transformResult(),
-    code: `export const className = 'Abc12';`,
+    code: `export const className = '_a-b';`,
     candidates: {},
     composites: {},
     atomicClasses: [],
@@ -182,8 +182,8 @@ it('records caller reservations in discovery and requires them during emission',
   await sealCompactClassNameManifest(manifestPath);
   vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'emit');
   await expect(compactTransformClassNames(original)).resolves.toBe(original);
-  await expect(updateCompactClassNameManifest(manifestPath, [], 'emit', ['Zzz99'])).rejects.toThrow(
-    'missing a caller-owned five-character class reservation',
+  await expect(updateCompactClassNameManifest(manifestPath, [], 'emit', ['Zzz9'])).rejects.toThrow(
+    'missing a caller-owned four-character class reservation',
   );
 });
 
@@ -228,7 +228,7 @@ it('cleans up an atomic map write when the destination cannot be replaced', asyn
   await expect(
     writeManifest(
       destination,
-      { version: 1, sealed: false, generated: [], names: {}, reserved: [] },
+      { version: 2, sealed: false, generated: [], names: {}, reserved: [] },
       renameTemporary as never,
       removeTemporary as never,
     ),
@@ -285,24 +285,33 @@ it('retries lock acquisition after removing a stale owner lock', async () => {
 });
 
 it.each([
-  [{ version: 2, sealed: false, generated: [], names: {}, reserved: [] }, 'unsupported format'],
-  [{ version: 1, sealed: false, generated: [''], names: {}, reserved: [] }, 'invalid generated identity'],
-  [{ version: 1, sealed: false, generated: ['s1x', 's1x'], names: {}, reserved: [] }, 'invalid generated identity'],
-  [{ version: 1, sealed: false, generated: [], names: {}, reserved: ['Aa0bZ', 'Aa0bZ'] }, 'invalid reserved name'],
-  [{ version: 1, sealed: false, generated: [], names: {}, reserved: ['Bad!'] }, 'invalid reserved name'],
+  [{ version: 3, sealed: false, generated: [], names: {}, reserved: [] }, 'unsupported format'],
+  [{ version: 2, sealed: false, generated: [''], names: {}, reserved: [] }, 'invalid generated identity'],
+  [{ version: 2, sealed: false, generated: ['s1x', 's1x'], names: {}, reserved: [] }, 'invalid generated identity'],
+  [{ version: 2, sealed: false, generated: [], names: {}, reserved: ['Aa0Z', 'Aa0Z'] }, 'invalid reserved name'],
+  [{ version: 2, sealed: false, generated: [], names: {}, reserved: ['Aa0bZ'] }, 'invalid reserved name'],
+  [{ version: 2, sealed: false, generated: [], names: {}, reserved: ['Bad!'] }, 'invalid reserved name'],
   [
-    { version: 1, sealed: false, generated: [], names: { missing: 'Aa0bZ' }, reserved: [] },
+    { version: 2, sealed: false, generated: [], names: { missing: 'Aa0Z' }, reserved: [] },
     'invalid or colliding entry',
   ],
   [
-    { version: 1, sealed: false, generated: ['s1x'], names: { s1x: 'Aa0bZ' }, reserved: ['Aa0bZ'] },
+    { version: 2, sealed: false, generated: ['s1x'], names: { s1x: 'Aa0Z' }, reserved: ['Aa0Z'] },
     'invalid or colliding entry',
   ],
-  [{ version: 1, sealed: true, generated: ['s1x'], names: {}, reserved: [] }, 'incomplete'],
+  [{ version: 2, sealed: true, generated: ['s1x'], names: {}, reserved: [] }, 'incomplete'],
 ])('rejects an incompatible map %j', async (manifest, message) => {
   const manifestPath = await createManifestPath();
   await writeFile(manifestPath, JSON.stringify(manifest));
   await expect(updateCompactClassNameManifest(manifestPath, [], 'discover')).rejects.toThrow(message);
+});
+
+it('gives a migration instruction for five-character session maps', async () => {
+  const manifestPath = await createManifestPath();
+  await writeFile(manifestPath, JSON.stringify({ version: 1, sealed: true, generated: [], names: {}, reserved: [] }));
+  await expect(updateCompactClassNameManifest(manifestPath, [], 'discover')).rejects.toThrow(
+    'Remove the build session directory and rerun discovery',
+  );
 });
 
 it('rejects invalid JSON and a directory at the map path', async () => {
@@ -321,13 +330,13 @@ it('keeps caller-owned classes out of the compact map', async () => {
   vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
   const original = {
     ...transformResult(),
-    code: `export const className = 'external-class Abc12 s1x-btest';`,
+    code: `export const className = 'external-class _a-b s1x-btest';`,
     candidates: { 'p-4': 's1x-btest', 'external-class': 'external-class' },
   };
   const result = await compactTransformClassNames(original);
 
   expect(result).toEqual(original);
-  expect(JSON.parse(await readFile(manifestPath, 'utf8')).reserved).toContain('Abc12');
+  expect(JSON.parse(await readFile(manifestPath, 'utf8')).reserved).toContain('_a-b');
 });
 
 async function createManifestPath(): Promise<string> {

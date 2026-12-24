@@ -29,11 +29,13 @@ export default withCSSX(
 
 CSSX defaults to serial `s…x` names and a persisted `.cssx/classnames.json` manifest in production `withCSSX` builds. Development uses source-addressed composite names based on module identity and CSSX call order, so changing literal text or its length leaves existing selectors stable. Development skips class-name compression, manifest writes, and reusable-fragment planning and caches project metadata so an existing source file is transformed again only when it changes. Next.js 16 projects can select either bundler with `next dev --webpack` / `next build --webpack`, or `next dev --turbopack` / `next build --turbopack`. MDX source files are compiled by the helper; install `@mdx-js/mdx` when a project contains `.md` or `.mdx` files. Configure serializable remark, rehype, or recma plugins with `mdx`. Use `sourceRoots` for linked workspace packages outside the project root.
 
-For randomized five-character generated classes, run production commands through
+For randomized four-character generated classes, run production commands through
 `cssx-build`. The wrapper executes the command once to discover CSSX classes,
 seals one collision-checked map, then executes it again to emit the final
-assets. Every generated CSSX class in a build matches `[A-Za-z][A-Za-z0-9]{4}`.
+assets. Every generated CSSX class in a build matches `[A-Za-z_][A-Za-z0-9_-]{3}`.
 Caller-owned classes and classes in precompiled package styles keep their names.
+If resuming an older build session, remove its session directory and rerun
+discovery to create a four-character map.
 
 ```sh
 pnpm exec cssx-build run -- pnpm build

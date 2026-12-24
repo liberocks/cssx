@@ -8,6 +8,12 @@ published commits.
 
 ### Changed
 
+- Static theme output now omits variables unused by compiled CSS while retaining
+  any variables referenced by the values of used tokens.
+- Randomized production class names now use four characters: one letter
+  or underscore followed by three letters, digits, hyphens, or underscores.
+  Existing five-character build sessions must be recreated with a fresh
+  discovery run.
 - Production CSSX class names now include a fresh build scope across naming
   strategies. Set `buildId` or `CSSX_BUILD_ID` to share the scope across
   independently run server, browser, and prerender builds.
@@ -25,7 +31,7 @@ published commits.
 ### Added
 
 - Added the `cssx-build` command for two-pass production builds with randomized
-  five-character CSSX class names and a collision-checked map shared by build
+  four-character CSSX class names and a collision-checked map shared by build
   workers.
 - Added a React + Vite design-system starter with an independently implemented
   shadcn-compatible Button and browser coverage in development and production.

@@ -398,6 +398,21 @@ describe('compileCssxStylesheet', () => {
     expect(referenceTheme.css).toContain('.ui-button{color:var(--color-brand);}');
   });
 
+  it('prunes unused static theme variables and retains dependencies used by compiled CSS', async () => {
+    const stylesheet = await compileCssxStylesheet(
+      [{ id: 'app.tsx', candidates: { 'text-brand': 'brand' } }],
+      '@theme static { --color-brand: var(--color-base); --color-base: tomato; --color-unused: #123456; }',
+      undefined,
+      false,
+      undefined,
+      false,
+    );
+
+    expect(stylesheet.css).toContain(':root{--color-base:tomato;--color-brand:var(--color-base)}');
+    expect(stylesheet.css).not.toContain('--color-unused');
+    expect(stylesheet.css).toContain('color:var(--color-brand)');
+  });
+
   it('deduplicates byte-identical precompiled artifacts before emitting the stylesheet', async () => {
     const css = '.ui-button{color:red;}';
     const stylesheet = await compileCssxStylesheet(
