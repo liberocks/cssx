@@ -50,9 +50,9 @@ the main workflow. Cross-platform checks run sequentially in one job on each of
 Ubuntu, macOS 15 ARM64, and Windows. They cover Rust, the native formatter,
 Astro, Gatsby, Next.js, React, Vite, Remix, Solid, Effect UI, npm, pnpm, Yarn,
 Bun, Electron, and React Native. Expo runs on Ubuntu. The protected format,
-lint, coverage, and verify gates remain separate Ubuntu jobs. These are
-CI-tested combinations, not a promise that every integration is supported on
-every possible version or runtime.
+lint, coverage, and verify status names forward the result of the bundled
+platform job. These are CI-tested combinations, not a promise that every
+integration is supported on every possible version or runtime.
 Consult each example's lockfile and workflow before changing a dependency
 version, and update the documented matrix when CI coverage changes.
 

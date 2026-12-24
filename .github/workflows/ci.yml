@@ -17,48 +17,34 @@ permissions:
 
 jobs:
   format:
+    if: always()
+    needs: cross-platform
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
+      - name: Require the bundled platform job to pass
+        env:
+          BUNDLED_CI_RESULT: ${{ needs.cross-platform.result }}
+        run: test "$BUNDLED_CI_RESULT" = success
 
   lint:
+    if: always()
+    needs: cross-platform
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
+      - name: Require the bundled platform job to pass
+        env:
+          BUNDLED_CI_RESULT: ${{ needs.cross-platform.result }}
+        run: test "$BUNDLED_CI_RESULT" = success
 
   coverage:
+    if: always()
+    needs: cross-platform
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test:coverage
-      - run: pnpm build:packages
-      - run: pnpm --dir packages/docs build
+      - name: Require the bundled platform job to pass
+        env:
+          BUNDLED_CI_RESULT: ${{ needs.cross-platform.result }}
+        run: test "$BUNDLED_CI_RESULT" = success
 
   cross-platform:
     name: Cross-platform checks (${{ matrix.os }})
@@ -90,33 +76,7 @@ jobs:
             examples/*/.next
             examples/*/dist
           if-no-files-found: ignore
-
-  verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir examples/astro install --frozen-lockfile
-      - run: pnpm test:release
-      - run: pnpm --dir tests exec playwright install --with-deps chromium
-      - run: pnpm --dir tests test:conformance
-      - run: pnpm --dir examples/vite install --frozen-lockfile
-      - run: node tests/scripts/run-framework-test.mjs hybrid production
-      - run: pnpm benchmark:dev-hmr
-      - run: rustup toolchain install 1.99.1 --profile minimal
-      - run: cargo +1.99.1 build --locked --manifest-path packages/compiler/native/Cargo.toml --release --jobs 2 -p cssx-compiler-node
-      - run: |
-          mkdir -p packages/compiler-native/native
-          cp packages/compiler/native/target/release/libcssx_compiler_node.so packages/compiler-native/native/cssx_compiler_node.linux-x64.node
-      - run: pnpm benchmark
-      - if: always()
+      - if: always() && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cssx-benchmark-results-${{ github.sha }}
@@ -126,3 +86,13 @@ jobs:
             docs/roadmap/benchmark-artifacts/
           if-no-files-found: ignore
           retention-days: 30
+
+  verify:
+    if: always()
+    needs: cross-platform
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the bundled platform job to pass
+        env:
+          BUNDLED_CI_RESULT: ${{ needs.cross-platform.result }}
+        run: test "$BUNDLED_CI_RESULT" = success

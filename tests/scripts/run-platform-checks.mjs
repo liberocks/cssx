@@ -118,11 +118,11 @@ async function runPackageManagerChecks() {
 }
 
 async function runFrameworkChecks() {
-  const playwrightArgs = platform === 'linux' ? ['install', '--with-deps', 'chromium'] : ['install', 'chromium'];
-  await pnpm(['--dir', 'tests', 'exec', 'playwright', ...playwrightArgs]);
+  if (platform !== 'linux') await pnpm(['--dir', 'tests', 'exec', 'playwright', 'install', 'chromium']);
 
   for (const framework of frameworks) {
-    await pnpm(['--dir', `examples/${framework}`, 'install', '--no-frozen-lockfile']);
+    const alreadyInstalled = platform === 'linux' && ['astro', 'vite'].includes(framework);
+    if (!alreadyInstalled) await pnpm(['--dir', `examples/${framework}`, 'install', '--no-frozen-lockfile']);
 
     for (const mode of ['development', 'production']) {
       const env = { ...process.env, CSSX_VISUAL_SCREENSHOTS: '0' };
@@ -162,6 +162,22 @@ async function runReactNativeChecks() {
 async function runUbuntuOnlyChecks() {
   if (platform !== 'linux') return;
 
+  await pnpm(['format:check']);
+  await pnpm(['lint']);
+  await pnpm(['test:coverage']);
+  await pnpm(['build:packages']);
+  await pnpm(['--dir', 'packages/docs', 'build']);
+
+  await pnpm(['--dir', 'examples/astro', 'install', '--frozen-lockfile']);
+  await pnpm(['test:release'], {
+    env: { ...process.env, CSSX_DISABLE_NATIVE_COMPILER: '1' },
+  });
+  await pnpm(['--dir', 'tests', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
+  await pnpm(['--dir', 'tests', 'test:conformance']);
+  await pnpm(['--dir', 'examples/vite', 'install', '--frozen-lockfile']);
+  await runNodeScript('tests/scripts/run-framework-test.mjs', ['hybrid', 'production']);
+  await pnpm(['benchmark:dev-hmr']);
+
   await pnpm(['build']);
 
   await pnpm(['--dir', 'examples/expo', 'install', '--frozen-lockfile']);
@@ -170,12 +186,18 @@ async function runUbuntuOnlyChecks() {
   await pnpm(['test:hmr']);
 }
 
+async function runUbuntuBenchmarks() {
+  if (platform !== 'linux') return;
+  await pnpm(['benchmark']);
+}
+
 await runRustChecks();
 await runPackageManagerChecks();
+await runUbuntuOnlyChecks();
 await runFrameworkChecks();
 await runElectronChecks();
 await runReactNativeChecks();
-await runUbuntuOnlyChecks();
 await runNativeFormatterChecks();
+await runUbuntuBenchmarks();
 
 console.log(`\nAll sequential platform checks passed on ${platform}.`);

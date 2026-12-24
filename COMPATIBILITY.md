@@ -62,7 +62,9 @@ the package contract checks before release.
 The main CI workflow pins Node `22.23.4` and pnpm `12.4.1`. Its platform
 checks run sequentially in one job per OS to reduce hosted-runner demand. The
 macOS platform job uses the `macos-15` ARM64 runner required by the native
-analyzer package; the protected Ubuntu gates remain separate jobs.
+analyzer package. The required `format`, `lint`, `coverage`, and `verify`
+status names are retained as lightweight gates that report the bundled job
+result.
 
 | Surface                          | CI coverage                                                                                                                                                               |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
