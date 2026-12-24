@@ -1,6 +1,6 @@
 {
   "name": "@cssxio/unplugin",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Universal bundler plugin for CSSX.",
   "license": "MIT",
   "repository": {
@@ -91,8 +91,8 @@
   },
   "dependencies": {
     "@babel/core": "^7.29.7",
-    "@cssxio/babel-plugin": "^0.12.3",
-    "@cssxio/compiler": "^0.18.0",
+    "@cssxio/babel-plugin": "^0.12.4",
+    "@cssxio/compiler": "^0.19.0",
     "@vue/compiler-sfc": "^3.5.0",
     "magic-string": "^0.30.21",
     "unplugin": "^3.3.0"
