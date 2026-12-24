@@ -4,3 +4,5 @@ packages:
 overrides:
   '@cssxio/cssx': link:../../packages/cssx
   '@cssxio/unplugin': link:../../packages/unplugin
+  semver@>=6.0.0 <6.3.2: ^6.3.2
+  vite@>=8.3.0 <8.3.7: ^8.3.7

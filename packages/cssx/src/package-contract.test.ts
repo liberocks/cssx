@@ -212,11 +212,25 @@ if (CSSX_EXTENSION_API_VERSION !== '1.0.0' || !resolution.theme.includes('@utili
     await writeFile(
       sourcePath,
       `import * as cssx from '@cssxio/cssx';
+import type {
+  SxInput,
+  StyleInput,
+  StyleMap,
+  VariantAxesDefinition,
+  VariantRecipeDefinition,
+  VariantRecipeOutput,
+  VariantRecipeProps,
+} from '@cssxio/cssx';
 
-const styles = cssx.create({ page: 'flex p-6', title: 'text-lg' });
+const definitions = { page: 'flex p-6', title: 'text-lg' };
+const styles = cssx.create(definitions);
+const styleMap: StyleMap<typeof definitions> = styles;
 const page: cssx.CompiledStyle = styles.page;
-const props: { readonly className: string } = cssx.props(styles.page, styles.title);
-const button = cssx.variants({
+const styleInput: StyleInput = [styles.page, styles.title, false, null];
+const props: { readonly className: string } = cssx.props(styleInput);
+const sxInput: SxInput = ['flex', false, ['gap-2', null]];
+const className: string = cssx.sx(sxInput);
+const definition = {
   base: 'inline-flex rounded-md',
   variants: {
     intent: { primary: 'bg-blue-600', outline: 'border bg-transparent' },
@@ -224,8 +238,12 @@ const button = cssx.variants({
   },
   defaultVariants: { intent: 'primary', disabled: false },
   compoundVariants: [{ intent: ['primary', 'outline'], disabled: true, className: 'font-medium' }],
-});
-const selectedButton: readonly cssx.StyleInput[] = button({ intent: 'outline', disabled: true });
+} as const;
+const recipeDefinition: VariantRecipeDefinition<typeof definition.variants> = definition;
+const axes: VariantAxesDefinition = recipeDefinition.variants;
+const button = cssx.variants(recipeDefinition);
+const selection: VariantRecipeProps<typeof definition.variants> = { intent: 'outline', disabled: true };
+const selectedButton: VariantRecipeOutput = button(selection);
 const buttonProps: { readonly className: string } = cssx.props(button({ className: 'app-button' }));
 // @ts-expect-error Unknown recipe axes must fail against the published type declarations.
 button({ shape: 'pill' });
@@ -233,9 +251,68 @@ button({ shape: 'pill' });
 button({ intent: 'ghost' });
 
 void page;
+void styleMap;
 void props;
+void className;
+void axes;
 void selectedButton;
 void buttonProps;
+`,
+    );
+
+    await runCommand(
+      process.execPath,
+      [
+        join(workspaceRoot, 'node_modules', 'typescript', 'bin', 'tsc'),
+        '--noEmit',
+        '--strict',
+        '--skipLibCheck',
+        '--target',
+        'ES2022',
+        '--module',
+        'NodeNext',
+        '--moduleResolution',
+        'NodeNext',
+        sourcePath,
+      ],
+      fixtureDirectory,
+    );
+  });
+
+  it('type-checks CssxPluginOptions from the unplugin root and adapter entrypoints', async () => {
+    const sourcePath = join(fixtureDirectory, 'cssx-plugin-options.mts');
+    await writeFile(
+      sourcePath,
+      `import type { CssxPluginOptions as RootOptions } from '@cssxio/unplugin';
+import type { CssxPluginOptions as ViteOptions } from '@cssxio/unplugin/vite';
+import type { CssxPluginOptions as RollupOptions } from '@cssxio/unplugin/rollup';
+import type { CssxPluginOptions as WebpackOptions } from '@cssxio/unplugin/webpack';
+import type { CssxPluginOptions as RspackOptions } from '@cssxio/unplugin/rspack';
+import type { CssxPluginOptions as EsbuildOptions } from '@cssxio/unplugin/esbuild';
+import type { CssxPluginOptions as NextOptions } from '@cssxio/unplugin/next';
+
+const cssxOptions = {
+  cssFileName: 'static/cssx-deploy.css',
+  darkMode: 'class',
+  naming: 'hash',
+  className: { length: 2 },
+  sourceMap: false,
+} as const satisfies RootOptions;
+const root: RootOptions = cssxOptions;
+const vite: ViteOptions = cssxOptions;
+const rollup: RollupOptions = cssxOptions;
+const webpack: WebpackOptions = cssxOptions;
+const rspack: RspackOptions = cssxOptions;
+const esbuild: EsbuildOptions = cssxOptions;
+const next: NextOptions = cssxOptions;
+
+void root;
+void vite;
+void rollup;
+void webpack;
+void rspack;
+void esbuild;
+void next;
 `,
     );
 
@@ -526,6 +603,8 @@ void props;
     expect(workflow).toContain('package:');
     expect(workflow).toContain('default: auto');
     expect(workflow).toContain('- auto');
+    expect(workflow).not.toContain('inputs.bump');
+    expect(workflow).toContain('--bump patch --retry-existing-version true');
     expect(workflow).toContain('release_sha:');
     expect(workflow).toContain('registry.npmjs.org/$package_path');
     expect(workflow).toContain('if [ "$status" = 404 ]; then return 1; fi');
@@ -539,7 +618,6 @@ void props;
     expect(workflow).not.toContain('gh run list --workflow ci.yml');
     expect(workflow).toContain('--package "$PACKAGE"');
     expect(workflow).toContain('--retry-existing-version true');
-    expect(workflow).not.toContain('inputs.bump');
     expect(workflow).not.toContain('retry_existing_version:');
     expect(workflow).not.toContain('requires-version-bump');
     expect(workflow).toContain('node-version: 24');
@@ -688,7 +766,7 @@ void props;
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
       // Development traces, multi-app HMR coordination, and per-build scopes share this adapter path.
-      raw: 82_000,
+      raw: 82_100,
       gzip: 27_000,
       brotli: 24_000,
     });

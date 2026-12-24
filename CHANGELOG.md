@@ -10,10 +10,11 @@ published commits.
 
 - Static theme output now omits variables unused by compiled CSS while retaining
   any variables referenced by the values of used tokens.
-- Randomized production class names now use four characters: one letter
-  or underscore followed by three letters, digits, hyphens, or underscores.
-  Existing five-character build sessions must be recreated with a fresh
-  discovery run.
+- Randomized production class names default to three characters and can be
+  configured from 2 through 32 with `compactClassNameLength`. The first
+  character is a letter or underscore; remaining characters are letters,
+  digits, hyphens, or underscores. Existing four- and five-character build
+  sessions must be recreated with a fresh discovery run.
 - Production CSSX class names now include a fresh build scope across naming
   strategies. Set `buildId` or `CSSX_BUILD_ID` to share the scope across
   independently run server, browser, and prerender builds.
@@ -30,9 +31,9 @@ published commits.
 
 ### Added
 
+- Exported `CssxPluginOptions` from the unplugin root and each adapter entrypoint.
 - Added the `cssx-build` command for two-pass production builds with randomized
-  four-character CSSX class names and a collision-checked map shared by build
-  workers.
+  CSSX class names and a collision-checked map shared by build workers.
 - Added a React + Vite design-system starter with an independently implemented
   shadcn-compatible Button and browser coverage in development and production.
 - Added a CI production run for the Vite hybrid rendering fixture that backs
@@ -41,6 +42,13 @@ published commits.
   reference policies.
 - Added direct CSSX/Tailwind comparison and troubleshooting guides, plus a
   repository AGENTS.md for implementation agents.
+
+### Security
+
+- Updated vulnerable toolchain dependencies and transitive packages, including
+  pnpm `12.30.1`, ESLint `10.17.0`, Vite `8.4.5`, Astro `7.4.8`, and patched
+  overrides for cross-spawn, minimatch, semver, terser, ws, css-select,
+  css-what, and domutils.
 
 ## Changelog policy
 

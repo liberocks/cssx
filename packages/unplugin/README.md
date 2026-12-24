@@ -10,6 +10,24 @@ import cssxVite from '@cssxio/unplugin/vite';
 import cssxWebpack from '@cssxio/unplugin/webpack';
 ```
 
+Each adapter entrypoint and the package root exports the shared
+`CssxPluginOptions` interface for typed configuration:
+
+```ts
+import cssx from '@cssxio/unplugin/vite';
+import type { CssxPluginOptions } from '@cssxio/unplugin/vite';
+
+const cssxOptions: CssxPluginOptions = {
+  cssFileName: 'static/cssx.css',
+  darkMode: 'class',
+  naming: 'hash',
+  className: { length: 2 },
+  sourceMap: false,
+};
+
+export default { plugins: [cssx(cssxOptions)] };
+```
+
 For Next.js, use the supported integration. It prepares one complete stylesheet, coordinates compiler workers, handles App Router inclusion and development updates, and sends CSS through Next's normal stylesheet pipeline. The browser bridge checks the stylesheet identity already included in the page, avoiding a redundant initial replacement even when transformed JavaScript is stale; later CSS-only edits are applied atomically without waiting for JavaScript HMR.
 
 The integration requires `app/layout.js`, `app/layout.jsx`, `app/layout.ts`, `app/layout.tsx`, or the equivalent under `src/app`. It reports a configuration error for projects without an App Router root layout.
@@ -29,13 +47,21 @@ export default withCSSX(
 
 CSSX defaults to serial `s…x` names and a persisted `.cssx/classnames.json` manifest in production `withCSSX` builds. Development uses source-addressed composite names based on module identity and CSSX call order, so changing literal text or its length leaves existing selectors stable. Development skips class-name compression, manifest writes, and reusable-fragment planning and caches project metadata so an existing source file is transformed again only when it changes. Next.js 16 projects can select either bundler with `next dev --webpack` / `next build --webpack`, or `next dev --turbopack` / `next build --turbopack`. MDX source files are compiled by the helper; install `@mdx-js/mdx` when a project contains `.md` or `.mdx` files. Configure serializable remark, rehype, or recma plugins with `mdx`. Use `sourceRoots` for linked workspace packages outside the project root.
 
-For randomized four-character generated classes, run production commands through
-`cssx-build`. The wrapper executes the command once to discover CSSX classes,
-seals one collision-checked map, then executes it again to emit the final
-assets. Every generated CSSX class in a build matches `[A-Za-z_][A-Za-z0-9_-]{3}`.
-Caller-owned classes and classes in precompiled package styles keep their names.
-If resuming an older build session, remove its session directory and rerun
-discovery to create a four-character map.
+For randomized generated classes, run production commands through `cssx-build`.
+The wrapper executes the command once to discover CSSX classes, seals one
+collision-checked map, then executes it again to emit the final assets. Set
+`compactClassNameLength` on each adapter to choose a length from 2 through 32;
+it defaults to 3. The first character is a letter or underscore, and each
+remaining character is a letter, digit, hyphen, or underscore. Caller-owned
+classes and classes in precompiled package styles keep their names. Use the same
+length for every process sharing a build session. If resuming an older build
+session, remove its session directory and rerun discovery.
+
+```ts
+import cssx from '@cssxio/unplugin/vite';
+
+cssx({ compactClassNameLength: 4 });
+```
 
 ```sh
 pnpm exec cssx-build run -- pnpm build

@@ -96,19 +96,25 @@ export async function transformCssxModule(
     : { ...options, classNameAllocator };
   const importSource = options.importSource ?? '@cssxio/cssx';
   const sourceId = id.split('?', 1).join('');
-  if (!SCRIPT_EXTENSIONS.has(sourceId.slice(sourceId.lastIndexOf('.'))) || !code.includes(importSource)) {
+  if (!SCRIPT_EXTENSIONS.has(sourceId.slice(sourceId.lastIndexOf('.')))) {
+    return null;
+  }
+  if (!code.includes(importSource)) {
+    await reserveCompactClassNameTokensIfEnabled(code, options.compactClassNameLength);
     return null;
   }
   if (sourceId.endsWith('.astro')) {
     const { transformAstroSxModule } = await import('../adapters/transform-astro-sx');
     return compactTransformClassNamesIfEnabled(
       await transformAstroSxModule(code, id, options, transformCssxModule, transformOptions),
+      options.compactClassNameLength,
     );
   }
   if (sourceId.endsWith('.vue')) {
     const { transformVueSfcModule } = await import('../adapters/transform-vue-sfc');
     return compactTransformClassNamesIfEnabled(
       await transformVueSfcModule(code, id, options, transformCssxModule, transformOptions),
+      options.compactClassNameLength,
     );
   }
   if (!hasActivePolicy(options.policy) && options.mode === 'development' && transformOptions.compileCss === false) {
@@ -122,7 +128,7 @@ export async function transformCssxModule(
       transformOptions,
     );
     if (nativeTransform) {
-      return compactTransformClassNamesIfEnabled(nativeTransform);
+      return compactTransformClassNamesIfEnabled(nativeTransform, options.compactClassNameLength);
     }
   }
   if (options.mode !== 'development' && transformOptions.compileCss !== false) {
@@ -130,6 +136,7 @@ export async function transformCssxModule(
       const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
       return compactTransformClassNamesIfEnabled(
         await transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions),
+        options.compactClassNameLength,
       );
     }
     const { tryTransformNativeStaticCreateModule } = await import('./try-transform-native-static-create');
@@ -142,23 +149,37 @@ export async function transformCssxModule(
       transformOptions,
     );
     if (nativeStaticCreateTransform) {
-      return compactTransformClassNamesIfEnabled(nativeStaticCreateTransform);
+      return compactTransformClassNamesIfEnabled(nativeStaticCreateTransform, options.compactClassNameLength);
     }
   }
   const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
   return compactTransformClassNamesIfEnabled(
     await transformBabelCssxModule(code, sourceId, options, inputSourceMap, transformOptions),
+    options.compactClassNameLength,
   );
 }
 
 /** Loads the optional two-pass class-name mapper only for wrapped production builds. */
-async function compactTransformClassNamesIfEnabled(result: TransformResult | null): Promise<TransformResult | null> {
+async function compactTransformClassNamesIfEnabled(
+  result: TransformResult | null,
+  compactClassNameLength?: number,
+): Promise<TransformResult | null> {
   const phase = process.env.CSSX_CLASS_NAME_PHASE;
   if (!result || !process.env.CSSX_CLASS_NAME_MAP || (phase !== 'discover' && phase !== 'emit')) {
     return result;
   }
   const { compactTransformClassNames } = await import(COMPACT_CLASS_NAME_MODULE);
-  return compactTransformClassNames(result);
+  return compactTransformClassNames(result, compactClassNameLength);
+}
+
+/** Reserves static caller classes in pass-through modules during wrapped builds. */
+async function reserveCompactClassNameTokensIfEnabled(code: string, compactClassNameLength?: number): Promise<void> {
+  const phase = process.env.CSSX_CLASS_NAME_PHASE;
+  if (!process.env.CSSX_CLASS_NAME_MAP || (phase !== 'discover' && phase !== 'emit')) {
+    return;
+  }
+  const { reserveCompactClassNameTokens } = await import(COMPACT_CLASS_NAME_MODULE);
+  await reserveCompactClassNameTokens(code, compactClassNameLength);
 }
 
 /** Indicates whether policy evaluation requires the non-native transform path. */

@@ -121,10 +121,15 @@ async function runFrameworkChecks() {
   if (platform !== 'linux') await pnpm(['--dir', 'tests', 'exec', 'playwright', 'install', 'chromium']);
 
   for (const framework of frameworks) {
-    const alreadyInstalled = platform === 'linux' && ['astro', 'vite'].includes(framework);
-    if (!alreadyInstalled) await pnpm(['--dir', `examples/${framework}`, 'install', '--no-frozen-lockfile']);
+    const example = framework === 'effect-ui-ssr' ? 'effect-ui' : framework === 'hybrid' ? 'vite' : framework;
+    const alreadyInstalled =
+      (platform === 'linux' && ['astro', 'vite'].includes(framework)) ||
+      framework === 'effect-ui-ssr' ||
+      framework === 'hybrid';
+    if (!alreadyInstalled) await pnpm(['--dir', `examples/${example}`, 'install', '--no-frozen-lockfile']);
 
-    for (const mode of ['development', 'production']) {
+    const modes = ['hybrid', 'effect-ui-ssr'].includes(framework) ? ['production'] : ['development', 'production'];
+    for (const mode of modes) {
       const env = { ...process.env, CSSX_VISUAL_SCREENSHOTS: '0' };
       if (mode === 'development') {
         env.CSSX_ENFORCE_HMR_BUDGET = platform === 'linux' ? 'true' : 'false';

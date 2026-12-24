@@ -13,4 +13,11 @@ describe('release workflow formatter verification', () => {
     expect(releaseChecks).toBeGreaterThan(nativeTest);
     expect(workflow).toContain("CSSX_DISABLE_NATIVE_COMPILER: '1'");
   });
+
+  it('publishes versions already prepared by the package preparation workflow', () => {
+    expect(workflow).not.toContain('inputs.bump');
+    expect(workflow).not.toContain('BUMP:');
+    expect(workflow).not.toContain('version: 12.30.1');
+    expect(workflow).toContain('--bump patch --retry-existing-version true');
+  });
 });

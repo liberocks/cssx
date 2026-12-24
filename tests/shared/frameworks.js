@@ -14,7 +14,7 @@ const definitions = {
   vite: { port: 4315 },
   remix: { port: 4316 },
   solid: { port: 4317 },
-  'effect-ui': { port: 4318 },
+  'effect-ui': { port: 4323 },
   hybrid: { port: 4319 },
   'effect-ui-ssr': { port: 4321 },
 };

@@ -22,7 +22,7 @@ type ParsedArguments =
       readonly commandArguments: readonly string[];
     };
 
-/** Runs a build with one four-character class map shared by discovery and final output. */
+/** Runs a build with one configured-length class map shared by discovery and final output. */
 export async function runCssxBuild(arguments_: readonly string[]): Promise<number> {
   const parsed = parseArguments(arguments_);
   if (parsed.action === 'seal') {
@@ -192,7 +192,7 @@ async function mkdirForSession(path: string): Promise<void> {
 /** Starts the requested build command and forwards its exit status. */
 function runBuildCommand(command: string, arguments_: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
   return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(command, arguments_, { stdio: 'inherit', env });
+    const child = spawn(command, arguments_, { stdio: 'inherit', env, shell: process.platform === 'win32' });
     child.once('error', rejectPromise);
     child.once('exit', (code, signal) => {
       if (signal) {

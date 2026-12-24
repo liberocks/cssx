@@ -1,6 +1,8 @@
 # @cssxio/cssx
 
-The CSSX runtime exports `create`, `props`, and `sx`. It also exports the `CompiledStyle`, `StyleInput`, `SxInput`, and `StyleMap` types.
+The CSSX runtime exports `create`, `props`, `sx`, and `variants`. Its public
+types include `CompiledStyle`, `CompiledUtility`, `StyleInput`, `StyleMap`,
+`SxInput`, and the `Variant*` types used by `variants`.
 
 ```ts
 import * as cssx from '@cssxio/cssx';
@@ -8,6 +10,10 @@ import * as cssx from '@cssxio/cssx';
 const styles = cssx.create({ card: 'p-5 rounded bg-white' });
 const props = cssx.props(styles.card, isDisabled && 'is-disabled');
 ```
+
+`props` accepts `StyleInput`, `sx` accepts `SxInput`, and `variants` accepts a
+`VariantRecipeDefinition` and infers the selection props and output. Those
+types are available from the `@cssxio/cssx` package root.
 
 `create` is a build-time marker. It always throws at runtime. Configure a CSSX compiler plugin before you use it.
 

@@ -7,6 +7,8 @@ overrides:
   brace-expansion@5: ^5.0.12
   body-parser: ^2.4.0
   compression: ^1.8.2
+  'css-select@^6.0.0': 7.0.0
+  'css-what@^7.0.0': 8.1.0
   esbuild: ^0.28.2
   fast-uri: ^3.1.9
   follow-redirects: ^1.16.1
@@ -14,6 +16,7 @@ overrides:
   joi@18: ^18.2.9
   launch-editor: ^2.14.2
   sharp: ^0.35.5
+  'semver@^7.0.0': 7.8.6
   shell-quote: ^1.11.0
   source-map-js: ^1.2.2
   undici@7: ^7.30.1

@@ -20,7 +20,7 @@ export async function runCommand(
       { cwd, encoding: 'utf8', env: { ...process.env, ...env } },
       (error, stdout, stderr) => {
         if (error) {
-          reject(new Error(`Package contract runner failed: ${stderr || error.message}`));
+          reject(new Error(`Package contract runner failed: ${stderr || stdout || error.message}`));
         } else {
           resolvePromise({ stdout, stderr });
         }

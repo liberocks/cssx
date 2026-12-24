@@ -7,10 +7,12 @@ import { dirname, resolve } from 'node:path';
 import { stableId } from '../core/options';
 import type { TransformResult } from './transform-cssx-module';
 
-/** Validates compact production class names using the CSSX four-character contract. */
-const CLASS_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{3}$/;
-/** Number of names available in the four-character CSSX alphabet. */
-const CLASS_NAME_CAPACITY = 53 * 64 ** 3;
+/** Default number of characters in compact production class names. */
+const DEFAULT_CLASS_NAME_LENGTH = 3;
+/** Minimum and maximum supported compact production class-name lengths. */
+const MIN_CLASS_NAME_LENGTH = 2;
+/** Maximum supported compact production class-name length. */
+const MAX_CLASS_NAME_LENGTH = 32;
 /** Characters allowed in the first position of a compact class name. */
 const INITIAL_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_';
 /** Characters allowed in the remaining positions of a compact class name. */
@@ -22,7 +24,8 @@ const LOCK_TIMEOUT_MS = 5 * 60_000;
 
 /** Persistent mapping shared by discovery and emission processes. */
 interface CompactClassNameManifest {
-  readonly version: 2;
+  readonly version: 3;
+  readonly length: number;
   readonly sealed: boolean;
   readonly generated: readonly string[];
   readonly names: Readonly<Record<string, string>>;
@@ -30,10 +33,16 @@ interface CompactClassNameManifest {
 }
 
 /** Rewrites one production transform using the map shared by a CSSX build command. */
-export function compactTransformClassNames(result: TransformResult): Promise<TransformResult>;
-export function compactTransformClassNames(result: null): Promise<null>;
-export function compactTransformClassNames(result: TransformResult | null): Promise<TransformResult | null>;
-export async function compactTransformClassNames(result: TransformResult | null): Promise<TransformResult | null> {
+export function compactTransformClassNames(result: TransformResult, classNameLength?: number): Promise<TransformResult>;
+export function compactTransformClassNames(result: null, classNameLength?: number): Promise<null>;
+export function compactTransformClassNames(
+  result: TransformResult | null,
+  classNameLength?: number,
+): Promise<TransformResult | null>;
+export async function compactTransformClassNames(
+  result: TransformResult | null,
+  classNameLength = DEFAULT_CLASS_NAME_LENGTH,
+): Promise<TransformResult | null> {
   if (!result) {
     return null;
   }
@@ -42,13 +51,20 @@ export async function compactTransformClassNames(result: TransformResult | null)
   if (!fileName || (phase !== 'discover' && phase !== 'emit')) {
     return result;
   }
+  assertCompactClassNameLength(classNameLength);
 
   const generatedNames = generatedClassNames(result);
-  const reservedNames = await readCompactClassNameTokens(result.code);
+  const reservedNames = await readCompactClassNameTokens(result.code, classNameLength);
   const generatedNameSet = new Set(generatedNames);
   const passthroughNames = reservedNames.filter((className) => !generatedNameSet.has(className));
   const manifestPath = resolve(fileName);
-  const names = await updateCompactClassNameManifest(manifestPath, generatedNames, phase, passthroughNames);
+  const names = await updateCompactClassNameManifest(
+    manifestPath,
+    generatedNames,
+    phase,
+    passthroughNames,
+    classNameLength,
+  );
   if (phase === 'discover' || generatedNames.length === 0) {
     return result;
   }
@@ -183,9 +199,11 @@ export async function updateCompactClassNameManifest(
   generatedNames: readonly string[],
   phase: 'discover' | 'emit',
   reservedNames: readonly string[] = [],
+  classNameLength = DEFAULT_CLASS_NAME_LENGTH,
 ): Promise<Readonly<Record<string, string>>> {
+  assertCompactClassNameLength(classNameLength);
   return withManifestLock(manifestPath, async () => {
-    const manifest = await readManifest(manifestPath, phase);
+    const manifest = await readManifest(manifestPath, phase, classNameLength);
     if (phase === 'emit') {
       const mappedOutputs = new Set(Object.values(manifest.names));
       for (const className of generatedNames) {
@@ -194,7 +212,9 @@ export async function updateCompactClassNameManifest(
         }
       }
       if (reservedNames.some((className) => !manifest.reserved.includes(className))) {
-        throw new Error('CSSX compact class-name map is missing a caller-owned four-character class reservation.');
+        throw new Error(
+          `CSSX compact class-name map is missing a caller-owned ${classNameLength}-character class reservation.`,
+        );
       }
       return manifest.names;
     }
@@ -211,7 +231,8 @@ export async function updateCompactClassNameManifest(
       reserved.add(className);
     }
     const updated: CompactClassNameManifest = {
-      version: 2,
+      version: 3,
+      length: classNameLength,
       sealed: false,
       generated: [...generated].sort(),
       names: {},
@@ -223,16 +244,22 @@ export async function updateCompactClassNameManifest(
 }
 
 /** Creates an empty manifest for discovery or requires an existing sealed one for emission. */
-async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<CompactClassNameManifest> {
+async function readManifest(
+  path: string,
+  phase: 'discover' | 'emit',
+  expectedLength?: number,
+): Promise<CompactClassNameManifest> {
   try {
     const value = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
-    if (value.version === 1) {
+    if (value.version === 1 || value.version === 2) {
+      const legacyLength = value.version === 1 ? 'five' : 'four';
       throw new Error(
-        `CSSX compact class-name map uses the legacy five-character format: ${path}. Remove the build session directory and rerun discovery to create a four-character map.`,
+        `CSSX compact class-name map uses the legacy ${legacyLength}-character format: ${path}. Remove the build session directory and rerun discovery to create a map with the configured length.`,
       );
     }
     if (
-      value.version !== 2 ||
+      value.version !== 3 ||
+      !isCompactClassNameLength(value.length) ||
       typeof value.sealed !== 'boolean' ||
       !Array.isArray(value.generated) ||
       !value.names ||
@@ -242,6 +269,11 @@ async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<C
     ) {
       throw new Error(`CSSX compact class-name map has an unsupported format: ${path}`);
     }
+    if (expectedLength !== undefined && value.length !== expectedLength) {
+      throw new Error(
+        `CSSX compact class-name map uses ${value.length} characters, but this build is configured for ${expectedLength}. Remove the build session directory and rerun discovery.`,
+      );
+    }
     const seen = new Set<string>();
     for (const original of value.generated) {
       if (typeof original !== 'string' || !original || seen.has(original)) {
@@ -250,9 +282,12 @@ async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<C
       seen.add(original);
     }
     const generated = new Set(value.generated as string[]);
+    const compactIdentities = new Set(
+      [...generated].filter((original) => isCompactClassName(original, value.length as number)),
+    );
     seen.clear();
     for (const compact of value.reserved) {
-      if (typeof compact !== 'string' || !CLASS_NAME_PATTERN.test(compact) || seen.has(compact)) {
+      if (typeof compact !== 'string' || !isCompactClassName(compact, value.length) || seen.has(compact)) {
         throw new Error(`CSSX compact class-name map contains an invalid reserved name: ${String(compact)}`);
       }
       seen.add(compact);
@@ -262,8 +297,9 @@ async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<C
         !original ||
         !generated.has(original) ||
         typeof compact !== 'string' ||
-        !CLASS_NAME_PATTERN.test(compact) ||
-        seen.has(compact)
+        !isCompactClassName(compact, value.length) ||
+        seen.has(compact) ||
+        compactIdentities.has(compact)
       ) {
         throw new Error(`CSSX compact class-name map contains an invalid or colliding entry: ${original}`);
       }
@@ -276,7 +312,8 @@ async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<C
       throw new Error(`CSSX compact class-name map is incomplete: ${path}`);
     }
     return {
-      version: 2,
+      version: 3,
+      length: value.length,
       sealed: value.sealed as boolean,
       generated: value.generated as string[],
       names: value.names as Record<string, string>,
@@ -289,40 +326,170 @@ async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<C
     if (phase === 'emit') {
       throw new Error(`CSSX compact class-name map does not exist: ${path}`);
     }
-    return { version: 2, sealed: false, generated: [], names: {}, reserved: [] };
+    return {
+      version: 3,
+      length: expectedLength ?? DEFAULT_CLASS_NAME_LENGTH,
+      sealed: false,
+      generated: [],
+      names: {},
+      reserved: [],
+    };
   }
 }
 
-/** Collects four-character caller-owned tokens from generated module string values. */
-async function readCompactClassNameTokens(code: string): Promise<string[]> {
+/** Collects caller-owned compact tokens from generated module class values. */
+async function readCompactClassNameTokens(code: string, classNameLength: number): Promise<string[]> {
   const names = new Set<string>();
   const { transformAsync } = await import('@babel/core');
-  await transformAsync(code, {
-    babelrc: false,
-    configFile: false,
-    filename: 'cssx-compact-input.tsx',
-    parserOpts: { plugins: ['jsx', 'typescript'] },
-    ast: false,
-    code: false,
-    plugins: [
-      () => ({
-        visitor: {
-          StringLiteral(path: NodePath<babelTypes.StringLiteral>) {
-            collectCompactTokens(path.node.value, names);
+  try {
+    await transformAsync(code, {
+      babelrc: false,
+      configFile: false,
+      filename: 'cssx-compact-input.tsx',
+      parserOpts: { plugins: ['jsx', 'typescript'] },
+      ast: false,
+      code: false,
+      plugins: [
+        () => ({
+          visitor: {
+            JSXAttribute(path: NodePath<babelTypes.JSXAttribute>) {
+              if (isClassProperty(path.node.name)) {
+                collectClassValue(path.get('value') as NodePath, names, classNameLength);
+              }
+            },
+            ObjectProperty(path: NodePath<babelTypes.ObjectProperty>) {
+              if (isClassProperty(path.node.key)) {
+                collectClassValue(path.get('value') as NodePath, names, classNameLength);
+              }
+            },
+            CallExpression(path: NodePath<babelTypes.CallExpression>) {
+              const { callee, arguments: args } = path.node;
+              if (callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier') {
+                if (
+                  callee.property.name === 'add' &&
+                  callee.object.type === 'MemberExpression' &&
+                  !callee.object.computed &&
+                  callee.object.property.type === 'Identifier' &&
+                  callee.object.property.name === 'classList'
+                ) {
+                  for (const argument of args) {
+                    if (
+                      argument.type === 'StringLiteral' ||
+                      argument.type === 'TemplateLiteral' ||
+                      argument.type === 'TaggedTemplateExpression'
+                    ) {
+                      collectStaticNodeValue(argument, names, classNameLength);
+                    }
+                  }
+                }
+                if (
+                  callee.property.name === 'setAttribute' &&
+                  args[0]?.type === 'StringLiteral' &&
+                  isClassProperty(args[0])
+                ) {
+                  const value = args[1];
+                  if (
+                    value?.type === 'StringLiteral' ||
+                    value?.type === 'TemplateLiteral' ||
+                    value?.type === 'TaggedTemplateExpression'
+                  ) {
+                    collectStaticNodeValue(value, names, classNameLength);
+                  }
+                }
+              }
+            },
+            VariableDeclarator(path: NodePath<babelTypes.VariableDeclarator>) {
+              const id = path.node.id;
+              if (
+                id.type === 'Identifier' &&
+                ['className', 'classNames', 'classList'].includes(id.name) &&
+                path.node.init &&
+                (path.node.init.type === 'StringLiteral' || path.node.init.type === 'TemplateLiteral')
+              ) {
+                collectStaticNodeValue(path.node.init, names, classNameLength);
+              }
+            },
           },
-          TemplateElement(path: NodePath<babelTypes.TemplateElement>) {
-            collectCompactTokens(path.node.value.cooked ?? path.node.value.raw, names);
-          },
-        },
-      }),
-    ],
-  });
+        }),
+      ],
+    });
+  } catch {
+    // Astro and Vue templates contain HTML outside JavaScript syntax. Preserve
+    // their static class attributes without failing reservation discovery.
+    const attributePattern = /(?:^|\s)class(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    for (const match of code.matchAll(attributePattern)) {
+      const classValue = match[1] === undefined ? match[2]! : match[1];
+      collectCompactTokens(classValue, names, classNameLength);
+    }
+  }
   return [...names].sort();
 }
 
-/** Collects complete class-like tokens in the four-character compact format. */
-function collectCompactTokens(value: string, names: Set<string>): void {
-  for (const match of value.matchAll(/(?:^|[^A-Za-z0-9_-])([A-Za-z_][A-Za-z0-9_-]{3})(?![A-Za-z0-9_-])/g)) {
+/** Collects tokens from literals nested in a class-bearing property value. */
+function collectClassValue(value: NodePath, names: Set<string>, classNameLength: number): void {
+  if (value.isStringLiteral()) {
+    collectCompactTokens(value.node.value, names, classNameLength);
+    return;
+  }
+  value.traverse({
+    StringLiteral(path: NodePath<babelTypes.StringLiteral>) {
+      collectCompactTokens(path.node.value, names, classNameLength);
+    },
+    TemplateElement(path: NodePath<babelTypes.TemplateElement>) {
+      collectCompactTokens(path.node.value.cooked ?? path.node.value.raw, names, classNameLength);
+    },
+  });
+}
+
+/** Collects literals from a static string or template expression. */
+function collectStaticNodeValue(
+  node: babelTypes.StringLiteral | babelTypes.TemplateLiteral | babelTypes.TaggedTemplateExpression,
+  names: Set<string>,
+  classNameLength: number,
+): void {
+  if (node.type === 'StringLiteral') {
+    collectCompactTokens(node.value, names, classNameLength);
+    return;
+  }
+  const template = node.type === 'TaggedTemplateExpression' ? node.quasi : node;
+  for (const quasi of template.quasis) {
+    collectCompactTokens(quasi.value.cooked ?? quasi.value.raw, names, classNameLength);
+  }
+}
+
+/** Returns whether a property key names a class-bearing value. */
+function isClassProperty(node: babelTypes.Node): boolean {
+  return (
+    ((node.type === 'JSXIdentifier' || node.type === 'Identifier') &&
+      (node.name === 'class' || node.name === 'className')) ||
+    (node.type === 'StringLiteral' && (node.value === 'class' || node.value === 'className'))
+  );
+}
+
+/** Reserves static caller-owned class tokens in any module passed through a build. */
+export async function reserveCompactClassNameTokens(
+  code: string,
+  classNameLength = DEFAULT_CLASS_NAME_LENGTH,
+): Promise<void> {
+  const fileName = process.env.CSSX_CLASS_NAME_MAP;
+  const phase = process.env.CSSX_CLASS_NAME_PHASE;
+  if (!fileName || (phase !== 'discover' && phase !== 'emit')) {
+    return;
+  }
+  assertCompactClassNameLength(classNameLength);
+  const names = await readCompactClassNameTokens(code, classNameLength);
+  if (names.length > 0) {
+    await updateCompactClassNameManifest(resolve(fileName), [], phase, names, classNameLength);
+  }
+}
+
+/** Collects complete class-like tokens at the configured compact class-name length. */
+function collectCompactTokens(value: string, names: Set<string>, classNameLength: number): void {
+  const tokenPattern = new RegExp(
+    `(?:^|[^A-Za-z0-9_-])([A-Za-z_][A-Za-z0-9_-]{${classNameLength - 1}})(?![A-Za-z0-9_-])`,
+    'g',
+  );
+  for (const match of value.matchAll(tokenPattern)) {
     names.add(match[1]!);
   }
 }
@@ -331,17 +498,19 @@ function collectCompactTokens(value: string, names: Set<string>): void {
 export function randomUnusedClassName(
   assigned: ReadonlySet<string>,
   createName: () => string,
-  capacity = CLASS_NAME_CAPACITY,
+  capacity = compactClassNameCapacity(DEFAULT_CLASS_NAME_LENGTH),
+  classNameLength = DEFAULT_CLASS_NAME_LENGTH,
 ): string {
+  assertCompactClassNameLength(classNameLength);
   if (assigned.size >= capacity) {
-    throw new Error('CSSX exhausted the four-character production class-name space.');
+    throw new Error(`CSSX exhausted the ${classNameLength}-character production class-name space.`);
   }
   let className = createName();
   while (assigned.has(className)) {
     className = createName();
   }
-  if (!CLASS_NAME_PATTERN.test(className)) {
-    throw new Error(`CSSX generated an invalid compact class name "${className}".`);
+  if (!isCompactClassName(className, classNameLength)) {
+    throw new Error(`CSSX generated an invalid ${classNameLength}-character compact class name "${className}".`);
   }
   return className;
 }
@@ -438,9 +607,17 @@ export async function sealCompactClassNameManifest(path: string, createName = ra
       return Object.keys(manifest.names).length;
     }
     const names: Record<string, string> = {};
-    const assigned = new Set(manifest.reserved);
+    const assigned = new Set([
+      ...manifest.reserved,
+      ...manifest.generated.filter((original) => isCompactClassName(original, manifest.length)),
+    ]);
     for (const original of manifest.generated) {
-      names[original] = randomUnusedClassName(assigned, createName);
+      names[original] = randomUnusedClassName(
+        assigned,
+        () => createName(manifest.length),
+        compactClassNameCapacity(manifest.length),
+        manifest.length,
+      );
       assigned.add(names[original]!);
     }
     await writeManifest(manifestPath, { ...manifest, sealed: true, names });
@@ -448,11 +625,37 @@ export async function sealCompactClassNameManifest(path: string, createName = ra
   });
 }
 
-/** Generates one random name from the four-character CSSX alphabet. */
-function randomCompactClassName(): string {
+/** Generates one random name from the configured CSSX compact class alphabet. */
+function randomCompactClassName(length = DEFAULT_CLASS_NAME_LENGTH): string {
   let className = INITIAL_CHARACTERS[randomInt(INITIAL_CHARACTERS.length)]!;
-  for (let index = 0; index < 3; index++) {
+  for (let index = 1; index < length; index++) {
     className += OTHER_CHARACTERS[randomInt(OTHER_CHARACTERS.length)]!;
   }
   return className;
+}
+
+/** Returns whether a configured compact class-name length is supported. */
+function isCompactClassNameLength(value: unknown): value is number {
+  return (
+    Number.isSafeInteger(value) &&
+    (value as number) >= MIN_CLASS_NAME_LENGTH &&
+    (value as number) <= MAX_CLASS_NAME_LENGTH
+  );
+}
+
+/** Rejects invalid compact class-name lengths before they reach the manifest. */
+function assertCompactClassNameLength(value: number): void {
+  if (!isCompactClassNameLength(value)) {
+    throw new Error('CSSX compactClassNameLength must be an integer from 2 through 32.');
+  }
+}
+
+/** Checks a compact class name against the configured length and alphabet. */
+function isCompactClassName(value: string, length: number): boolean {
+  return new RegExp(`^[A-Za-z_][A-Za-z0-9_-]{${length - 1}}$`).test(value);
+}
+
+/** Returns the number of compact class names available at one length. */
+function compactClassNameCapacity(length: number): number {
+  return 53 * 64 ** (length - 1);
 }
