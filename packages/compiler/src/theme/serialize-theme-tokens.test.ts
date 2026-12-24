@@ -23,8 +23,13 @@ describe('serializeThemeTokens', () => {
     );
   });
 
-  it('serializes all tokens for static themes regardless of utility references', () => {
-    const staticTheme = parseTheme('@theme static { --color-brand: #123456; }');
-    expect(serializeThemeTokens(staticTheme, '')).toContain('--color-brand:#123456');
+  it('prunes unreferenced static tokens and retains transitive dependencies', () => {
+    const staticTheme = parseTheme(
+      '@theme static { --color-brand: var(--color-base); --color-base: #123456; --color-unused: #abcdef; }',
+    );
+    expect(serializeThemeTokens(staticTheme, '.x{color:var(--color-brand);}')).toBe(
+      ':root{--color-base:#123456;--color-brand:var(--color-base)}',
+    );
+    expect(serializeThemeTokens(staticTheme, '')).toBe('');
   });
 });

@@ -132,7 +132,7 @@ const kind = 'x';
     }
   });
 
-  it('emits matching randomized five-character class names from one sealed build map', async () => {
+  it('emits matching randomized four-character class names from one sealed build map', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-vite-compact-'));
     const manifestPath = join(root, 'classnames.json');
     try {
@@ -169,7 +169,7 @@ const kind = 'x';
       const names = Object.values(JSON.parse(await readFile(manifestPath, 'utf8')).names) as string[];
       expect(names.length).toBeGreaterThan(0);
       expect(new Set(names).size).toBe(names.length);
-      expect(names.every((name) => /^[A-Za-z][A-Za-z0-9]{4}$/.test(name))).toBe(true);
+      expect(names.every((name) => /^[A-Za-z_][A-Za-z0-9_-]{3}$/.test(name))).toBe(true);
       expect(names.some((name) => javascript.includes(name))).toBe(true);
       expect(names.some((name) => css.includes(`.${name}`))).toBe(true);
       for (const name of names) {

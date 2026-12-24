@@ -7,14 +7,14 @@ import { dirname, resolve } from 'node:path';
 import { stableId } from '../core/options';
 import type { TransformResult } from './transform-cssx-module';
 
-/** Validates compact production class names using the CSSX five-character contract. */
-const CLASS_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]{4}$/;
-/** Number of names available in the five-character CSSX alphabet. */
-const CLASS_NAME_CAPACITY = 52 * 62 ** 4;
+/** Validates compact production class names using the CSSX four-character contract. */
+const CLASS_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{3}$/;
+/** Number of names available in the four-character CSSX alphabet. */
+const CLASS_NAME_CAPACITY = 53 * 64 ** 3;
 /** Characters allowed in the first position of a compact class name. */
-const INITIAL_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const INITIAL_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_';
 /** Characters allowed in the remaining positions of a compact class name. */
-const OTHER_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const OTHER_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 /** Delay between attempts to acquire the shared compact map. */
 const LOCK_RETRY_MS = 20;
 /** Maximum time a build waits for another process to update its compact map. */
@@ -22,7 +22,7 @@ const LOCK_TIMEOUT_MS = 5 * 60_000;
 
 /** Persistent mapping shared by discovery and emission processes. */
 interface CompactClassNameManifest {
-  readonly version: 1;
+  readonly version: 2;
   readonly sealed: boolean;
   readonly generated: readonly string[];
   readonly names: Readonly<Record<string, string>>;
@@ -194,7 +194,7 @@ export async function updateCompactClassNameManifest(
         }
       }
       if (reservedNames.some((className) => !manifest.reserved.includes(className))) {
-        throw new Error('CSSX compact class-name map is missing a caller-owned five-character class reservation.');
+        throw new Error('CSSX compact class-name map is missing a caller-owned four-character class reservation.');
       }
       return manifest.names;
     }
@@ -211,7 +211,7 @@ export async function updateCompactClassNameManifest(
       reserved.add(className);
     }
     const updated: CompactClassNameManifest = {
-      version: 1,
+      version: 2,
       sealed: false,
       generated: [...generated].sort(),
       names: {},
@@ -225,13 +225,19 @@ export async function updateCompactClassNameManifest(
 /** Creates an empty manifest for discovery or requires an existing sealed one for emission. */
 async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<CompactClassNameManifest> {
   try {
-    const value = JSON.parse(await readFile(path, 'utf8')) as Partial<CompactClassNameManifest>;
+    const value = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
+    if (value.version === 1) {
+      throw new Error(
+        `CSSX compact class-name map uses the legacy five-character format: ${path}. Remove the build session directory and rerun discovery to create a four-character map.`,
+      );
+    }
     if (
-      value.version !== 1 ||
+      value.version !== 2 ||
       typeof value.sealed !== 'boolean' ||
       !Array.isArray(value.generated) ||
       !value.names ||
       typeof value.names !== 'object' ||
+      Array.isArray(value.names) ||
       !Array.isArray(value.reserved)
     ) {
       throw new Error(`CSSX compact class-name map has an unsupported format: ${path}`);
@@ -270,8 +276,8 @@ async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<C
       throw new Error(`CSSX compact class-name map is incomplete: ${path}`);
     }
     return {
-      version: 1,
-      sealed: value.sealed,
+      version: 2,
+      sealed: value.sealed as boolean,
       generated: value.generated as string[],
       names: value.names as Record<string, string>,
       reserved: value.reserved as string[],
@@ -283,11 +289,11 @@ async function readManifest(path: string, phase: 'discover' | 'emit'): Promise<C
     if (phase === 'emit') {
       throw new Error(`CSSX compact class-name map does not exist: ${path}`);
     }
-    return { version: 1, sealed: false, generated: [], names: {}, reserved: [] };
+    return { version: 2, sealed: false, generated: [], names: {}, reserved: [] };
   }
 }
 
-/** Collects five-character caller-owned tokens from generated module string values. */
+/** Collects four-character caller-owned tokens from generated module string values. */
 async function readCompactClassNameTokens(code: string): Promise<string[]> {
   const names = new Set<string>();
   const { transformAsync } = await import('@babel/core');
@@ -314,9 +320,9 @@ async function readCompactClassNameTokens(code: string): Promise<string[]> {
   return [...names].sort();
 }
 
-/** Collects complete class-like tokens in the five-character compact format. */
+/** Collects complete class-like tokens in the four-character compact format. */
 function collectCompactTokens(value: string, names: Set<string>): void {
-  for (const match of value.matchAll(/(?:^|[^A-Za-z0-9_-])([A-Za-z][A-Za-z0-9]{4})(?![A-Za-z0-9_-])/g)) {
+  for (const match of value.matchAll(/(?:^|[^A-Za-z0-9_-])([A-Za-z_][A-Za-z0-9_-]{3})(?![A-Za-z0-9_-])/g)) {
     names.add(match[1]!);
   }
 }
@@ -328,7 +334,7 @@ export function randomUnusedClassName(
   capacity = CLASS_NAME_CAPACITY,
 ): string {
   if (assigned.size >= capacity) {
-    throw new Error('CSSX exhausted the five-character production class-name space.');
+    throw new Error('CSSX exhausted the four-character production class-name space.');
   }
   let className = createName();
   while (assigned.has(className)) {
@@ -442,10 +448,10 @@ export async function sealCompactClassNameManifest(path: string, createName = ra
   });
 }
 
-/** Generates one random name from the five-character CSSX alphabet. */
+/** Generates one random name from the four-character CSSX alphabet. */
 function randomCompactClassName(): string {
   let className = INITIAL_CHARACTERS[randomInt(INITIAL_CHARACTERS.length)]!;
-  for (let index = 0; index < 4; index++) {
+  for (let index = 0; index < 3; index++) {
     className += OTHER_CHARACTERS[randomInt(OTHER_CHARACTERS.length)]!;
   }
   return className;

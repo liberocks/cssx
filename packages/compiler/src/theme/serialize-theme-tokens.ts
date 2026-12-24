@@ -4,7 +4,7 @@ import { themeTokenName } from './theme-token-name';
 import type { CssxTheme } from './theme-types';
 
 /**
- * Emits a variable root for non-inline themes, retaining only referenced values when possible.
+ * Emits a variable root for non-inline themes, retaining referenced values and their dependencies.
  *
  * @param theme Active resolved theme.
  * @param css Utility CSS that may reference theme variables.
@@ -14,7 +14,7 @@ export function serializeThemeTokens(theme: CssxTheme, css: string): string {
   if (theme.mode === 'inline') {
     return '';
   }
-  const names = theme.mode === 'static' ? Object.keys(theme.tokens) : referencedThemeTokens(theme, css);
+  const names = referencedThemeTokens(theme, css);
   if (names.length === 0) {
     return '';
   }
