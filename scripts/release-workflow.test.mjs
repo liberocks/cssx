@@ -13,4 +13,14 @@ describe('release workflow formatter verification', () => {
     expect(releaseChecks).toBeGreaterThan(nativeTest);
     expect(workflow).toContain("CSSX_DISABLE_NATIVE_COMPILER: '1'");
   });
+
+  it('uses the selected semantic version bump for prepared package releases', () => {
+    expect(workflow).toContain('bump:');
+    expect(workflow).toContain('default: patch');
+    expect(workflow).toContain('          - minor');
+    expect(workflow).toContain('          - major');
+    expect(workflow).toContain('--bump "$BUMP"');
+    expect(workflow).toContain('BUMP: ${{ inputs.bump }}');
+    expect(workflow).not.toContain('--bump patch');
+  });
 });

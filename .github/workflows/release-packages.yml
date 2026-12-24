@@ -20,6 +20,15 @@ on:
           - '@cssxio/react-native'
           - '@cssxio/unplugin'
           - cssx-intellisense
+      bump:
+        description: Semantic version bump for the prepared package release
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
       release_sha:
         description: Original main commit for a partial-release retry; leave empty for current main
         required: false
@@ -196,9 +205,10 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Plan prepared package release
         id: plan
-        run: node scripts/release-plan.mjs plan --package "$PACKAGE" --bump patch --retry-existing-version true --output "$RUNNER_TEMP/release-plan.json"
+        run: node scripts/release-plan.mjs plan --package "$PACKAGE" --bump "$BUMP" --retry-existing-version true --output "$RUNNER_TEMP/release-plan.json"
         env:
           PACKAGE: ${{ inputs.package }}
+          BUMP: ${{ inputs.bump }}
       - name: Create release GitHub App token
         if: steps.plan.outputs.has-release == 'true'
         id: release_app_token
