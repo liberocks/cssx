@@ -40,6 +40,7 @@ overrides:
   ws@>=7.0.0 <7.5.14: ^7.5.14
   ws@>=8.0.0 <8.23.0: ^8.23.0
 patchedDependencies:
+  domutils@4.1.2: patches/domutils@4.1.2.patch
   react-scripts@5.0.1: patches/react-scripts@5.0.1.patch
 
 allowBuilds:
