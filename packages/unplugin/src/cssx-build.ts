@@ -70,7 +70,7 @@ export async function runCssxBuild(arguments_: readonly string[]): Promise<numbe
       console.info(`CSSX sealed ${count} generated class names.`);
     }
 
-    return runBuildCommand(parsed.command, parsed.commandArguments, {
+    return await runBuildCommand(parsed.command, parsed.commandArguments, {
       ...childEnvironment,
       CSSX_CLASS_NAME_PHASE: 'emit',
     });
