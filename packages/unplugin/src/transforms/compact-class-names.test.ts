@@ -7,12 +7,14 @@ import {
   compactTransformClassNames,
   removeAbandonedLock,
   randomUnusedClassName,
+  reserveCompactClassNameTokens,
   sealCompactClassNameManifest,
   updateCompactClassNameManifest,
   withManifestLock,
   writeManifest,
 } from './compact-class-names';
 import type { TransformResult } from './transform-cssx-module';
+import { transformCssxModule } from './transform-cssx-module';
 
 const temporaryDirectories: string[] = [];
 
@@ -54,6 +56,111 @@ it('reserves caller-owned three-character classes before choosing generated name
   expect(JSON.parse(await readFile(manifestPath, 'utf8')).reserved).toEqual(['_a-']);
 });
 
+it('reserves generated identities that already match the compact output format', async () => {
+  const manifestPath = await createManifestPath();
+  const draws = ['s1x', 'AaZ', 's2x', 'Q9X'];
+  let drawIndex = 0;
+
+  await updateCompactClassNameManifest(manifestPath, ['s1x', 's2x'], 'discover');
+  await sealCompactClassNameManifest(manifestPath, () => draws[drawIndex++]!);
+
+  const names = JSON.parse(await readFile(manifestPath, 'utf8')).names as Record<string, string>;
+  expect(names).toEqual({ s1x: 'AaZ', s2x: 'Q9X' });
+});
+
+it('reserves only static class-bearing values from pass-through modules', async () => {
+  const manifestPath = await createManifestPath();
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', manifestPath);
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+
+  const source = [
+    'const view = <div id="No0" className={condition ? "app" : `Xy9`} />;',
+    'const tagged = <div className={tag`\\u{}`} />;',
+    "createElement('span', { class: 'Btn', 'className': 'C10', id: 'No0' });",
+    "root.classList.add('_a-', `T8Q`, dynamicClass, tag`\\u{}`);",
+    "root['classList'].add('Bad');",
+    "root.classList['add']('Bad');",
+    "root.classList.remove('Bad');",
+    'root.classList.add();',
+    "element.setAttribute('class', 'Cls');",
+    "element.setAttribute('className', `S9z`);",
+    "element.setAttribute('id', 'No0');",
+    "element.setAttribute('class', dynamicClass);",
+    "element['setAttribute']('class', 'Bad');",
+    'element.setAttribute();',
+    "element.append('Bad');",
+    "setAttribute('class', 'Bad');",
+    "const className = 'Ok0';",
+    'const classNames = `Pq1`;',
+    'const classList = `Gh3`;',
+    '{ let className; }',
+    "const label = 'red';",
+  ].join('\n');
+  await reserveCompactClassNameTokens(source);
+
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { reserved: string[] };
+  expect(manifest.reserved).toEqual(['Btn', 'C10', 'Cls', 'Gh3', 'Ok0', 'Pq1', 'S9z', 'T8Q', 'Xy9', '_a-', 'app']);
+});
+
+it('reserves static HTML class attributes when source parsing fails', async () => {
+  const manifestPath = await createManifestPath();
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', manifestPath);
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+
+  const source = [
+    '---',
+    'const page = true;',
+    '---',
+    '<div class="Aaa"></div>',
+    "<span className='Bbb'></span>",
+    '<i class=""></i>',
+  ].join('\n');
+  await reserveCompactClassNameTokens(source);
+
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { reserved: string[] };
+  expect(manifest.reserved).toEqual(['Aaa', 'Bbb']);
+});
+
+it('ignores inactive reservation discovery and source with no class tokens', async () => {
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', '');
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+  await expect(reserveCompactClassNameTokens('const className = "app";')).resolves.toBeUndefined();
+
+  const manifestPath = await createManifestPath();
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', manifestPath);
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'invalid');
+  await expect(reserveCompactClassNameTokens('const className = "app";')).resolves.toBeUndefined();
+
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+  await expect(reserveCompactClassNameTokens('const label = "red";')).resolves.toBeUndefined();
+  await expect(readFile(manifestPath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('finds caller classes in modules that do not import CSSX', async () => {
+  const manifestPath = await createManifestPath();
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', manifestPath);
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+
+  await expect(
+    transformCssxModule('export const view = <div className="app" />;', '/project/View.tsx', {
+      mode: 'production',
+    }),
+  ).resolves.toBeNull();
+  await updateCompactClassNameManifest(manifestPath, ['s1x-btest'], 'discover');
+  const draws = ['app', 'B9Z'];
+  let drawIndex = 0;
+  await sealCompactClassNameManifest(manifestPath, () => draws[drawIndex++]!);
+
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { names: Record<string, string> };
+  expect(manifest.names['s1x-btest']).not.toBe('app');
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'emit');
+  await expect(
+    transformCssxModule('export const view = <div className="app" />;', '/project/View.tsx', {
+      mode: 'production',
+    }),
+  ).resolves.toBeNull();
+});
+
 it('uses a configured compact class-name length and rejects mixed-length sessions', async () => {
   const manifestPath = await createManifestPath();
   const draws = ['A0', 'Z9'];
@@ -68,6 +175,13 @@ it('uses a configured compact class-name length and rejects mixed-length session
   expect(manifest.length).toBe(2);
   expect(Object.values(manifest.names)).toEqual(['A0', 'Z9']);
   await expect(updateCompactClassNameManifest(manifestPath, [], 'emit', [], 3)).rejects.toThrow('configured for 3');
+});
+
+it('seals an absent discovery map with the default compact-name length', async () => {
+  const manifestPath = await createManifestPath();
+
+  await expect(sealCompactClassNameManifest(manifestPath)).resolves.toBe(0);
+  await expect(readFile(manifestPath, 'utf8')).resolves.toContain('"length": 3');
 });
 
 it('rejects an invalid compact class-name length when the build map is active', async () => {
@@ -97,6 +211,25 @@ it('rejects malformed or colliding compact maps before using them', async () => 
   );
 
   await expect(updateCompactClassNameManifest(manifestPath, ['s1x-btest'], 'emit')).rejects.toThrow(
+    'invalid or colliding entry',
+  );
+});
+
+it('rejects compact outputs that shadow another generated identity', async () => {
+  const manifestPath = await createManifestPath();
+  await writeFile(
+    manifestPath,
+    JSON.stringify({
+      version: 3,
+      length: 3,
+      sealed: true,
+      generated: ['AAA', 's1x-btest'],
+      names: { AAA: 'BBB', 's1x-btest': 'AAA' },
+      reserved: [],
+    }),
+  );
+
+  await expect(updateCompactClassNameManifest(manifestPath, ['AAA'], 'emit')).rejects.toThrow(
     'invalid or colliding entry',
   );
 });

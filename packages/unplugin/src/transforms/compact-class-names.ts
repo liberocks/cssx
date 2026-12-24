@@ -282,6 +282,9 @@ async function readManifest(
       seen.add(original);
     }
     const generated = new Set(value.generated as string[]);
+    const compactIdentities = new Set(
+      [...generated].filter((original) => isCompactClassName(original, value.length as number)),
+    );
     seen.clear();
     for (const compact of value.reserved) {
       if (typeof compact !== 'string' || !isCompactClassName(compact, value.length) || seen.has(compact)) {
@@ -295,7 +298,8 @@ async function readManifest(
         !generated.has(original) ||
         typeof compact !== 'string' ||
         !isCompactClassName(compact, value.length) ||
-        seen.has(compact)
+        seen.has(compact) ||
+        compactIdentities.has(compact)
       ) {
         throw new Error(`CSSX compact class-name map contains an invalid or colliding entry: ${original}`);
       }
@@ -333,31 +337,150 @@ async function readManifest(
   }
 }
 
-/** Collects caller-owned compact tokens from generated module string values. */
+/** Collects caller-owned compact tokens from generated module class values. */
 async function readCompactClassNameTokens(code: string, classNameLength: number): Promise<string[]> {
   const names = new Set<string>();
   const { transformAsync } = await import('@babel/core');
-  await transformAsync(code, {
-    babelrc: false,
-    configFile: false,
-    filename: 'cssx-compact-input.tsx',
-    parserOpts: { plugins: ['jsx', 'typescript'] },
-    ast: false,
-    code: false,
-    plugins: [
-      () => ({
-        visitor: {
-          StringLiteral(path: NodePath<babelTypes.StringLiteral>) {
-            collectCompactTokens(path.node.value, names, classNameLength);
+  try {
+    await transformAsync(code, {
+      babelrc: false,
+      configFile: false,
+      filename: 'cssx-compact-input.tsx',
+      parserOpts: { plugins: ['jsx', 'typescript'] },
+      ast: false,
+      code: false,
+      plugins: [
+        () => ({
+          visitor: {
+            JSXAttribute(path: NodePath<babelTypes.JSXAttribute>) {
+              if (isClassProperty(path.node.name)) {
+                collectClassValue(path.get('value') as NodePath, names, classNameLength);
+              }
+            },
+            ObjectProperty(path: NodePath<babelTypes.ObjectProperty>) {
+              if (isClassProperty(path.node.key)) {
+                collectClassValue(path.get('value') as NodePath, names, classNameLength);
+              }
+            },
+            CallExpression(path: NodePath<babelTypes.CallExpression>) {
+              const { callee, arguments: args } = path.node;
+              if (callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier') {
+                if (
+                  callee.property.name === 'add' &&
+                  callee.object.type === 'MemberExpression' &&
+                  !callee.object.computed &&
+                  callee.object.property.type === 'Identifier' &&
+                  callee.object.property.name === 'classList'
+                ) {
+                  for (const argument of args) {
+                    if (
+                      argument.type === 'StringLiteral' ||
+                      argument.type === 'TemplateLiteral' ||
+                      argument.type === 'TaggedTemplateExpression'
+                    ) {
+                      collectStaticNodeValue(argument, names, classNameLength);
+                    }
+                  }
+                }
+                if (
+                  callee.property.name === 'setAttribute' &&
+                  args[0]?.type === 'StringLiteral' &&
+                  isClassProperty(args[0])
+                ) {
+                  const value = args[1];
+                  if (
+                    value?.type === 'StringLiteral' ||
+                    value?.type === 'TemplateLiteral' ||
+                    value?.type === 'TaggedTemplateExpression'
+                  ) {
+                    collectStaticNodeValue(value, names, classNameLength);
+                  }
+                }
+              }
+            },
+            VariableDeclarator(path: NodePath<babelTypes.VariableDeclarator>) {
+              const id = path.node.id;
+              if (
+                id.type === 'Identifier' &&
+                ['className', 'classNames', 'classList'].includes(id.name) &&
+                path.node.init &&
+                (path.node.init.type === 'StringLiteral' || path.node.init.type === 'TemplateLiteral')
+              ) {
+                collectStaticNodeValue(path.node.init, names, classNameLength);
+              }
+            },
           },
-          TemplateElement(path: NodePath<babelTypes.TemplateElement>) {
-            collectCompactTokens(path.node.value.cooked ?? path.node.value.raw, names, classNameLength);
-          },
-        },
-      }),
-    ],
-  });
+        }),
+      ],
+    });
+  } catch {
+    // Astro and Vue templates contain HTML outside JavaScript syntax. Preserve
+    // their static class attributes without failing reservation discovery.
+    const attributePattern = /(?:^|\s)class(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    for (const match of code.matchAll(attributePattern)) {
+      const classValue = match[1] === undefined ? match[2]! : match[1];
+      collectCompactTokens(classValue, names, classNameLength);
+    }
+  }
   return [...names].sort();
+}
+
+/** Collects tokens from literals nested in a class-bearing property value. */
+function collectClassValue(value: NodePath, names: Set<string>, classNameLength: number): void {
+  if (value.isStringLiteral()) {
+    collectCompactTokens(value.node.value, names, classNameLength);
+    return;
+  }
+  value.traverse({
+    StringLiteral(path: NodePath<babelTypes.StringLiteral>) {
+      collectCompactTokens(path.node.value, names, classNameLength);
+    },
+    TemplateElement(path: NodePath<babelTypes.TemplateElement>) {
+      collectCompactTokens(path.node.value.cooked ?? path.node.value.raw, names, classNameLength);
+    },
+  });
+}
+
+/** Collects literals from a static string or template expression. */
+function collectStaticNodeValue(
+  node: babelTypes.StringLiteral | babelTypes.TemplateLiteral | babelTypes.TaggedTemplateExpression,
+  names: Set<string>,
+  classNameLength: number,
+): void {
+  if (node.type === 'StringLiteral') {
+    collectCompactTokens(node.value, names, classNameLength);
+    return;
+  }
+  const template = node.type === 'TaggedTemplateExpression' ? node.quasi : node;
+  for (const quasi of template.quasis) {
+    collectCompactTokens(quasi.value.cooked ?? quasi.value.raw, names, classNameLength);
+  }
+}
+
+/** Returns whether a property key names a class-bearing value. */
+function isClassProperty(node: babelTypes.Node): boolean {
+  return (
+    ((node.type === 'JSXIdentifier' || node.type === 'Identifier') &&
+      (node.name === 'class' || node.name === 'className')) ||
+    (node.type === 'StringLiteral' && (node.value === 'class' || node.value === 'className'))
+  );
+}
+
+/** Reserves static caller-owned class tokens in any module passed through a build. */
+export async function reserveCompactClassNameTokens(
+  code: string,
+  classNameLength = DEFAULT_CLASS_NAME_LENGTH,
+): Promise<void> {
+  const fileName = process.env.CSSX_CLASS_NAME_MAP;
+  const phase = process.env.CSSX_CLASS_NAME_PHASE;
+  if (!fileName || (phase !== 'discover' && phase !== 'emit')) {
+    return;
+  }
+  assertCompactClassNameLength(classNameLength);
+  const names = await readCompactClassNameTokens(code, classNameLength);
+  if (names.length > 0) {
+    await updateCompactClassNameManifest(resolve(fileName), [], phase, names, classNameLength);
+  }
 }
 
 /** Collects complete class-like tokens at the configured compact class-name length. */
@@ -484,7 +607,10 @@ export async function sealCompactClassNameManifest(path: string, createName = ra
       return Object.keys(manifest.names).length;
     }
     const names: Record<string, string> = {};
-    const assigned = new Set(manifest.reserved);
+    const assigned = new Set([
+      ...manifest.reserved,
+      ...manifest.generated.filter((original) => isCompactClassName(original, manifest.length)),
+    ]);
     for (const original of manifest.generated) {
       names[original] = randomUnusedClassName(
         assigned,

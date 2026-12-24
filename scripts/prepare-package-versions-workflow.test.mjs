@@ -9,6 +9,9 @@ const workflow = await readFile(
 
 describe('prepare package versions workflow', () => {
   it('delegates version preparation behavior to independently testable scripts', () => {
+    expect(workflow).toContain('description: Version bump for changed packages');
+    expect(workflow).toContain('          - minor');
+    expect(workflow).toContain('          - major');
     expect(workflow).toContain('pr_id:');
     expect(workflow).toContain('required: false');
     expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
@@ -18,6 +21,11 @@ describe('prepare package versions workflow', () => {
     expect(workflow).toContain('node scripts/prepare-package-versions/apply.mjs');
     expect(workflow).not.toContain('npm_version_is_published()');
     expect(workflow).not.toContain('vscode_version_is_published()');
+  });
+
+  it('uses the package manager version declared by the checked-out target', () => {
+    expect(workflow).toContain('uses: pnpm/action-setup@');
+    expect(workflow).not.toContain('version: 12.30.1');
   });
 
   it('keeps package-controlled commands ahead of the write-capable App token', () => {

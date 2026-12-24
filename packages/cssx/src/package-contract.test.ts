@@ -526,10 +526,8 @@ void props;
     expect(workflow).toContain('package:');
     expect(workflow).toContain('default: auto');
     expect(workflow).toContain('- auto');
-    expect(workflow).toContain('bump:');
-    expect(workflow).toContain('default: patch');
-    expect(workflow).toContain('--bump "$BUMP"');
-    expect(workflow).toContain('BUMP: ${{ inputs.bump }}');
+    expect(workflow).not.toContain('inputs.bump');
+    expect(workflow).toContain('--bump patch --retry-existing-version true');
     expect(workflow).toContain('release_sha:');
     expect(workflow).toContain('registry.npmjs.org/$package_path');
     expect(workflow).toContain('if [ "$status" = 404 ]; then return 1; fi');
@@ -691,7 +689,7 @@ void props;
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
       // Development traces, multi-app HMR coordination, and per-build scopes share this adapter path.
-      raw: 82_000,
+      raw: 82_100,
       gzip: 27_000,
       brotli: 24_000,
     });

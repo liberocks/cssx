@@ -108,12 +108,14 @@ Configure npm trusted publishing for every public package using repository
 environment. The release job uses Node 24, which provides the npm CLI version
 required for OIDC trusted publishing; it does not read an npm token.
 
-Run the **Release packages** workflow manually from `main`, leave **package**
-set to its default `auto` value, then choose `patch`, `minor`, or `major`. Auto
-detects every changed public package, adds any dependents whose internal
-dependency range must change, and makes one version-bump PR for the whole
-release. Select one package explicitly only when releasing it alone or retrying
-an interrupted release. The npm packages are `@cssxio/compiler`,
+First run **Prepare package versions** from `main` and choose the desired
+`patch`, `minor`, or `major` bump. The workflow detects every changed public
+package, adds dependents whose internal dependency range must change, and
+opens one version-bump PR for the whole release. Merge that PR after its
+required checks pass. Then run **Release packages** from `main` and leave
+**package** set to `auto`; that workflow publishes the versions already
+prepared on `main`. Select one package explicitly only when releasing it alone
+or retrying an interrupted release. The npm packages are `@cssxio/compiler`,
 `@cssxio/formatter`, `@cssxio/compiler-native`, `@cssxio/babel-plugin`,
 `@cssxio/cssx`, `@cssxio/html`, `@cssxio/react-native`, and `@cssxio/unplugin`.
 `@cssxio/compiler-native` is an optional, platform-specific analyzer package.
@@ -121,18 +123,16 @@ an interrupted release. The npm packages are `@cssxio/compiler`,
 must not be sent to npm. The docs site and example workspaces are private. See
 [COMPATIBILITY.md](COMPATIBILITY.md) for the complete destination table.
 
-The workflow verifies `main`, opens one deterministic version-bump PR for the
-selected package set, then merges it with the release App's PR-only bypass.
-Only then does it verify the merged commit, build and publish every selected
-package with provenance, and create annotated tags such as
-`@cssxio/compiler@0.2.1`.
+The preparation workflow opens one deterministic version-bump PR for the
+selected package set. After it merges, the release workflow verifies that
+commit, builds and publishes every selected package with provenance, and
+creates annotated tags such as `@cssxio/compiler@0.2.1`.
 
 If registry publication fails after the version bump has merged, correct the
-trusted publisher configuration and rerun **Release packages** with **retry
-existing version** enabled for that same explicitly selected package. This
-validates `main` and publishes its current version only if the selected registry
-does not already contain it and its tag does not exist. It does not create
-another bump PR; the chosen bump value is ignored in this guarded recovery mode.
+trusted publisher configuration and rerun **Release packages** for that same
+explicitly selected package. This validates `main` and publishes its current
+version only if the selected registry does not already contain it and its tag
+does not exist. It does not create another bump PR.
 If publication succeeded but tagging or
 the GitHub Release failed, the same retry instead skips republishing and
 finishes the missing tag and release. It also safely skips a tag or GitHub

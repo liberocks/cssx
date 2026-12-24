@@ -20,15 +20,6 @@ on:
           - '@cssxio/react-native'
           - '@cssxio/unplugin'
           - cssx-intellisense
-      bump:
-        description: Semantic version bump for the prepared package release
-        required: true
-        type: choice
-        default: patch
-        options:
-          - patch
-          - minor
-          - major
       release_sha:
         description: Original main commit for a partial-release retry; leave empty for current main
         required: false
@@ -90,8 +81,6 @@ jobs:
           RELEASE_SHA: ${{ needs.validate.outputs.release-sha }}
         run: git checkout --detach "$RELEASE_SHA"
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.30.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.23.4
@@ -195,8 +184,6 @@ jobs:
       - name: Verify native package artifacts
         run: node scripts/assert-native-package.mjs
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.30.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           # npm trusted publishing requires npm 11.5.1+, supplied by Node 24.
@@ -205,10 +192,9 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Plan prepared package release
         id: plan
-        run: node scripts/release-plan.mjs plan --package "$PACKAGE" --bump "$BUMP" --retry-existing-version true --output "$RUNNER_TEMP/release-plan.json"
+        run: node scripts/release-plan.mjs plan --package "$PACKAGE" --bump patch --retry-existing-version true --output "$RUNNER_TEMP/release-plan.json"
         env:
           PACKAGE: ${{ inputs.package }}
-          BUMP: ${{ inputs.bump }}
       - name: Create release GitHub App token
         if: steps.plan.outputs.has-release == 'true'
         id: release_app_token

@@ -96,7 +96,11 @@ export async function transformCssxModule(
     : { ...options, classNameAllocator };
   const importSource = options.importSource ?? '@cssxio/cssx';
   const sourceId = id.split('?', 1).join('');
-  if (!SCRIPT_EXTENSIONS.has(sourceId.slice(sourceId.lastIndexOf('.'))) || !code.includes(importSource)) {
+  if (!SCRIPT_EXTENSIONS.has(sourceId.slice(sourceId.lastIndexOf('.')))) {
+    return null;
+  }
+  if (!code.includes(importSource)) {
+    await reserveCompactClassNameTokensIfEnabled(code, options.compactClassNameLength);
     return null;
   }
   if (sourceId.endsWith('.astro')) {
@@ -166,6 +170,16 @@ async function compactTransformClassNamesIfEnabled(
   }
   const { compactTransformClassNames } = await import(COMPACT_CLASS_NAME_MODULE);
   return compactTransformClassNames(result, compactClassNameLength);
+}
+
+/** Reserves static caller classes in pass-through modules during wrapped builds. */
+async function reserveCompactClassNameTokensIfEnabled(code: string, compactClassNameLength?: number): Promise<void> {
+  const phase = process.env.CSSX_CLASS_NAME_PHASE;
+  if (!process.env.CSSX_CLASS_NAME_MAP || (phase !== 'discover' && phase !== 'emit')) {
+    return;
+  }
+  const { reserveCompactClassNameTokens } = await import(COMPACT_CLASS_NAME_MODULE);
+  await reserveCompactClassNameTokens(code, compactClassNameLength);
 }
 
 /** Indicates whether policy evaluation requires the non-native transform path. */
