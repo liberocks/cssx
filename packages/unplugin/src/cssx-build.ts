@@ -38,6 +38,16 @@ export async function runCssxBuild(arguments_: readonly string[]): Promise<numbe
     throw new Error(`cssx-build ${parsed.action} requires --session <directory>.`);
   }
 
+  const activePhase = process.env.CSSX_CLASS_NAME_PHASE;
+  if (
+    parsed.action === 'run' &&
+    !parsed.session &&
+    process.env.CSSX_CLASS_NAME_MAP &&
+    (activePhase === 'discover' || activePhase === 'emit')
+  ) {
+    return runBuildCommand(parsed.command, parsed.commandArguments, process.env);
+  }
+
   const ownedSession = parsed.action === 'run' && !parsed.session;
   const session = parsed.session ? resolve(parsed.session) : await mkdtemp(join(tmpdir(), 'cssx-build-'));
   try {

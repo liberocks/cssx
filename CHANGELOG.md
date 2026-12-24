@@ -15,6 +15,11 @@ published commits.
   rendered class list use framework HMR or a browser refresh after a static
   watch build. Existing production naming options still apply in production.
 
+### Fixed
+
+- Nested `cssx-build run` commands now reuse the active compact class-name
+  session, so build orchestrators can safely invoke wrapped package builds.
+
 ### Added
 
 - Added the `cssx-build` command for two-pass production builds with randomized

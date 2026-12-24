@@ -39,6 +39,10 @@ Caller-owned classes and classes in precompiled package styles keep their names.
 pnpm exec cssx-build run -- pnpm build
 ```
 
+Nested `cssx-build run` commands reuse the active map and build phase. This
+supports build orchestrators that invoke a package's wrapped production build
+without creating a second session or removing the map owned by the outer build.
+
 For client, server, or prerender jobs run by separate CI processes, use the
 same session directory and build ID for discovery. Wait for all discovery jobs
 before sealing the map, then emit each target with that sealed session:

@@ -39,6 +39,72 @@ it('runs the wrapped command twice for a single production build', async () => {
   expect((await readFile(logPath, 'utf8')).trim().split('\n')).toEqual(['discover', 'emit']);
 });
 
+it.each(['discover', 'emit'] as const)(
+  'reuses the active compact class-name session for nested runs during %s',
+  async (phase) => {
+    const directory = await mkdtemp(join(tmpdir(), 'cssx-build-nested-run-test-'));
+    temporaryDirectories.push(directory);
+    const logPath = join(directory, 'phases.jsonl');
+    const manifestPath = join(directory, 'active-classnames.json');
+    vi.stubEnv('CSSX_BUILD_ID', 'outer-build');
+    vi.stubEnv('CSSX_CLASS_NAME_MAP', manifestPath);
+    vi.stubEnv('CSSX_CLASS_NAME_PHASE', phase);
+    const childScript = `require('node:fs').appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({ phase: process.env.CSSX_CLASS_NAME_PHASE, map: process.env.CSSX_CLASS_NAME_MAP, buildId: process.env.CSSX_BUILD_ID }) + '\\n')`;
+
+    expect(await runCssxBuild(['run', '--', process.execPath, '-e', childScript])).toBe(0);
+
+    const runs = (await readFile(logPath, 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(runs).toEqual([{ phase, map: manifestPath, buildId: 'outer-build' }]);
+    await expect(readFile(join(directory, 'build-id'), 'utf8')).rejects.toThrow();
+  },
+);
+
+it('keeps an explicitly selected session independent from the active session', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cssx-build-explicit-nested-session-test-'));
+  temporaryDirectories.push(directory);
+  const session = join(directory, 'explicit-session');
+  const logPath = join(directory, 'phases.jsonl');
+  vi.stubEnv('CSSX_BUILD_ID', 'outer-build');
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', join(directory, 'active-classnames.json'));
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+  const childScript = `require('node:fs').appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({ phase: process.env.CSSX_CLASS_NAME_PHASE, map: process.env.CSSX_CLASS_NAME_MAP }) + '\\n')`;
+
+  expect(await runCssxBuild(['run', '--session', session, '--', process.execPath, '-e', childScript])).toBe(0);
+
+  const runs = (await readFile(logPath, 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(runs).toEqual([
+    { phase: 'discover', map: join(session, 'classnames.json') },
+    { phase: 'emit', map: join(session, 'classnames.json') },
+  ]);
+  expect(JSON.parse(await readFile(join(session, 'classnames.json'), 'utf8')).sealed).toBe(true);
+});
+
+it('starts a new session when no compact class-name phase is active', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cssx-build-inactive-nested-session-test-'));
+  temporaryDirectories.push(directory);
+  const logPath = join(directory, 'phases.jsonl');
+  vi.stubEnv('CSSX_BUILD_ID', 'outer-build');
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', join(directory, 'inactive-classnames.json'));
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'idle');
+  const childScript = `require('node:fs').appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({ phase: process.env.CSSX_CLASS_NAME_PHASE, map: process.env.CSSX_CLASS_NAME_MAP }) + '\\n')`;
+
+  expect(await runCssxBuild(['run', '--', process.execPath, '-e', childScript])).toBe(0);
+
+  const runs = (await readFile(logPath, 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(runs).toHaveLength(2);
+  expect(runs.map((run) => run.phase)).toEqual(['discover', 'emit']);
+  expect(runs.every((run) => run.map !== process.env.CSSX_CLASS_NAME_MAP)).toBe(true);
+});
+
 it('returns a discovery command failure without sealing or emitting', async () => {
   const session = await mkdtemp(join(tmpdir(), 'cssx-build-failure-test-'));
   temporaryDirectories.push(session);

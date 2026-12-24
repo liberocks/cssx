@@ -336,6 +336,39 @@ it('removes MDX modules when their CSSX import is deleted', async () => {
   }
 });
 
+it('recompiles MDX CSSX styles when a watched source file changes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-mdx-update-'));
+  const source = join(root, 'content.mdx');
+  const options = { naming: 'source' as const, stableClassNames: true, sourceMap: false, preflight: false };
+  const style = (utility: string) => `import { sx } from '@cssxio/cssx'; export const className = sx('${utility}');`;
+  let stop: (() => void) | undefined;
+  let updates = 0;
+  try {
+    await installFakeMdxCompiler(root);
+    await writeFile(source, style('p-4'));
+    await expect(scanProjectCssxSourceModules(root, options)).resolves.toHaveLength(1);
+    watchMocks.capture = true;
+    watchMocks.watchers.length = 0;
+    stop = await watchProjectCssxSourceModules(root, options, () => {
+      updates++;
+    });
+    const sourceWatcher = watchMocks.watchers.find(({ path }) => path === canonicalPathSync(root));
+    expect(sourceWatcher).toBeDefined();
+
+    await writeFile(source, style('p-8'));
+    sourceWatcher!.callback('change', 'content.mdx');
+    await vi.waitFor(() => {
+      expect(getCachedProjectScanSourceModules(root, options)?.[0]?.candidates).toHaveProperty('p-8');
+      expect(updates).toBe(1);
+    });
+  } finally {
+    stop?.();
+    watchMocks.capture = false;
+    watchMocks.watchers.length = 0;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('reports non-missing directory enumeration errors while starting a watcher', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-readdir-error-'));
   const options = { sourceMap: false, preflight: false };
