@@ -59,17 +59,20 @@ the package contract checks before release.
 
 ## CI-tested combinations
 
-The main CI workflow pins Node `22.23.4` and pnpm `12.4.1`.
+The main CI workflow pins Node `22.23.4` and pnpm `12.4.1`. Its platform
+checks run sequentially in one job per OS to reduce hosted-runner demand. The
+macOS platform job uses the `macos-15` ARM64 runner required by the native
+analyzer package; the protected Ubuntu gates remain separate jobs.
 
-| Surface                          | CI coverage                                                                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web adapters                     | Astro, Gatsby, Next.js, React, Vite, Remix, Solid, and Effect UI in development and production on Ubuntu, macOS, and Windows. Effect UI uses a pinned snapshot.  |
-| Package-manager consumers        | npm, pnpm, Yarn, and Bun on Ubuntu, macOS, and Windows using packed-package fixtures.                                                                            |
-| Electron                         | Linux, macOS, and Windows; Linux runs under Xvfb with the sandbox enabled.                                                                                       |
-| React Native package and example | Linux, macOS, and Windows bundle checks. Android emulator and iOS simulator runtime checks run in the separate scheduled/manual `React Native runtime` workflow. |
-| Expo                             | Linux CI example install and test.                                                                                                                               |
-| Native analyzer binary           | Linux x64, macOS arm64, and Windows x64 packages; unsupported platforms use the documented fallback.                                                             |
-| Browser integration              | Chromium checks for shadcn parity, Vite development/production output, and the production hybrid SSR/SSG fixture.                                                |
+| Surface                          | CI coverage                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web adapters                     | Astro, Gatsby, Next.js, React, Vite, Remix, Solid, and Effect UI in development and production on Ubuntu, macOS 15 ARM64, and Windows. Effect UI uses a pinned snapshot.  |
+| Package-manager consumers        | npm, pnpm, Yarn, and Bun on Ubuntu, macOS 15 ARM64, and Windows using packed-package fixtures.                                                                            |
+| Electron                         | Linux, macOS 15 ARM64, and Windows; Linux runs under Xvfb with the sandbox enabled.                                                                                       |
+| React Native package and example | Linux, macOS 15 ARM64, and Windows bundle checks. Android emulator and iOS simulator runtime checks run in the separate scheduled/manual `React Native runtime` workflow. |
+| Expo                             | Linux CI example install and test.                                                                                                                                        |
+| Native analyzer binary           | Linux x64, macOS arm64, and Windows x64 packages; unsupported platforms use the documented fallback.                                                                      |
+| Browser integration              | Chromium checks for shadcn parity, Vite development/production output, and the production hybrid SSR/SSG fixture.                                                         |
 
 These are tested combinations, not a guarantee for every framework release,
 browser, architecture, or deployment provider. Follow the lockfile and workflow

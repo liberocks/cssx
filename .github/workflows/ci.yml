@@ -10,8 +10,8 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# Use Intel macOS for general CI to avoid the ARM64 queue. Native formatter
-# tests and release builds keep the darwin-arm64 runner for the native package.
+# Run platform suites sequentially on one runner per OS. macos-15 keeps the
+# native formatter checks on the supported darwin-arm64 package target.
 permissions:
   contents: read
 
@@ -44,26 +44,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
 
-  rust-compiler:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
-        shell: bash
-      - run: cargo +1.99.1 fmt --manifest-path packages/compiler/native/Cargo.toml --all -- --check
-        shell: bash
-      - run: cargo +1.99.1 test --locked --manifest-path packages/compiler/native/Cargo.toml --workspace --jobs 2
-        shell: bash
-      - run: cargo +1.99.1 clippy --locked --manifest-path packages/compiler/native/Cargo.toml --workspace --all-targets --jobs 2 -- -D warnings
-        shell: bash
-
   coverage:
     runs-on: ubuntu-latest
     steps:
@@ -80,110 +60,12 @@ jobs:
       - run: pnpm build:packages
       - run: pnpm --dir packages/docs build
 
-  platforms:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - example: electron
-            command: xvfb-run --auto-servernum pnpm test
-          - example: react-native
-            command: pnpm test
-          - example: expo
-            command: pnpm test
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm install --frozen-lockfile
-        working-directory: examples/${{ matrix.example }}
-      - if: matrix.example == 'electron'
-        run: |
-          ELECTRON_RUN_AS_NODE=1 pnpm --dir examples/electron exec electron --version
-          CSSX_ELECTRON_SANDBOX="$(readlink -f examples/electron/node_modules/electron/dist/chrome-sandbox)"
-          sudo chown root:root "$CSSX_ELECTRON_SANDBOX"
-          sudo chmod 4755 "$CSSX_ELECTRON_SANDBOX"
-      - run: ${{ matrix.command }}
-        working-directory: examples/${{ matrix.example }}
-
-  web-frameworks:
+  cross-platform:
+    name: Cross-platform checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       max-parallel: 3
-      matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
-        framework: [astro, gatsby, next, react, vite, remix, solid, effect-ui]
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:packages
-      - run: pnpm install --no-frozen-lockfile
-        working-directory: examples/${{ matrix.framework }}
-      - if: runner.os == 'Linux'
-        run: pnpm --dir tests exec playwright install --with-deps chromium
-      - if: runner.os != 'Linux'
-        run: pnpm --dir tests exec playwright install chromium
-      - run: node tests/scripts/run-framework-test.mjs ${{ matrix.framework }} development
-        env:
-          # Snapshot baselines are refreshed on the matching hosted OS in
-          # visual-baselines.yml, then reviewed and committed separately.
-          CSSX_VISUAL_SCREENSHOTS: '0'
-          # Enforce the 100 ms p95 browser budget on Ubuntu, the stable benchmark runner.
-          # Shared hosted macOS and Windows still report timings and gate HMR correctness/state.
-          CSSX_ENFORCE_HMR_BUDGET: ${{ matrix.os == 'ubuntu-latest' && 'true' || 'false' }}
-          # Keep Windows on Next's Webpack dev server; Linux and macOS exercise Turbopack.
-          CSSX_NEXT_BUNDLER: ${{ matrix.framework == 'next' && matrix.os == 'windows-latest' && 'webpack' || '' }}
-      - run: node tests/scripts/run-framework-test.mjs ${{ matrix.framework }} production
-        env:
-          CSSX_VISUAL_SCREENSHOTS: '0'
-      - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: web-${{ matrix.os }}-${{ matrix.framework }}-artifacts
-          path: |
-            tests/test-results
-            examples/${{ matrix.framework }}/.next
-            examples/${{ matrix.framework }}/dist
-          if-no-files-found: ignore
-
-  adapter-hmr:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:packages
-      - run: pnpm --dir tests exec playwright install --with-deps chromium
-      - run: pnpm test:hmr
-
-  formatter-platforms:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      max-parallel: 2
       matrix:
         os: [ubuntu-latest, macos-15, windows-latest]
     steps:
@@ -195,115 +77,19 @@ jobs:
         with:
           node-version: 22.23.4
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @cssxio/compiler build
-      - run: pnpm --filter @cssxio/formatter build
-      - run: rustup toolchain install 1.99.1 --profile minimal
-        shell: bash
-      - run: cargo +1.99.1 build --locked --manifest-path packages/compiler/native/Cargo.toml --release --jobs 2 -p cssx-compiler-node
-        shell: bash
-      - name: Stage and enable the native analyzer
-        shell: bash
-        run: |
-          case "$RUNNER_OS" in
-            Linux)
-              library='packages/compiler/native/target/release/libcssx_compiler_node.so'
-              binary='cssx_compiler_node.linux-x64.node'
-              ;;
-            macOS)
-              library='packages/compiler/native/target/release/libcssx_compiler_node.dylib'
-              binary='cssx_compiler_node.darwin-arm64.node'
-              ;;
-            Windows)
-              library='packages/compiler/native/target/release/cssx_compiler_node.dll'
-              binary='cssx_compiler_node.win32-x64.node'
-              ;;
-          esac
-          mkdir -p packages/compiler-native/native
-          cp "$library" "packages/compiler-native/native/$binary"
-          echo 'CSSX_TEST_NATIVE_COMPILER=1' >> "$GITHUB_ENV"
-      - run: pnpm exec vitest run --maxWorkers=1 packages/formatter/tests
-
-  package-managers:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
-        manager: [npm, pnpm, yarn, bun]
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - if: matrix.manager == 'bun'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - if: matrix.manager == 'yarn'
-        run: corepack enable
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:packages
-      - run: node tests/scripts/packed-consumer.mjs ${{ matrix.manager }}
-
-  electron:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - run: node tests/scripts/run-platform-checks.mjs
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:packages
-      - run: pnpm install --frozen-lockfile
-        working-directory: examples/electron
-      - if: runner.os == 'Linux'
-        run: |
-          ELECTRON_RUN_AS_NODE=1 pnpm --dir examples/electron exec electron --version
-          CSSX_ELECTRON_SANDBOX="$(readlink -f examples/electron/node_modules/electron/dist/chrome-sandbox)"
-          sudo chown root:root "$CSSX_ELECTRON_SANDBOX"
-          sudo chmod 4755 "$CSSX_ELECTRON_SANDBOX"
-      - if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum pnpm test
-        working-directory: examples/electron
-      - if: runner.os != 'Linux'
-        run: pnpm test
-        working-directory: examples/electron
-
-  react-native-bundles:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 12.4.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:packages
-      - run: pnpm install --frozen-lockfile
-        working-directory: examples/react-native
-      - run: pnpm test
-        working-directory: examples/react-native
+          name: cross-platform-${{ matrix.os }}-artifacts
+          path: |
+            tests/test-results
+            examples/*/.next
+            examples/*/dist
+          if-no-files-found: ignore
 
   verify:
     runs-on: ubuntu-latest
