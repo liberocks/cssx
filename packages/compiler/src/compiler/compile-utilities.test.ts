@@ -46,6 +46,16 @@ it('compiles corner shape shorthand and per-corner utilities', async () => {
   expect(result.css).toContain('.cornerBottomRight{corner-bottom-right-shape:superellipse(-2.5);}');
 });
 
+it('orders a responsive corner-shape shorthand after a base physical corner utility', async () => {
+  const classNames: Readonly<Record<string, string>> = {
+    'corner-tl-scoop': 'cornerTopLeft',
+    'sm:corner-round': 'responsiveCorner',
+  };
+  const result = await compileUtilities(['corner-tl-scoop', 'sm:corner-round'], (candidate) => classNames[candidate]!);
+
+  expect(result.css.indexOf('corner-top-left-shape:scoop')).toBeLessThan(result.css.indexOf('corner-shape:round'));
+});
+
 it('rejects unsupported utilities', async () => {
   await expect(compileUtilities(['not-understood'], (candidate) => candidate)).rejects.toThrow(
     'cannot compile utility',

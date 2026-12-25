@@ -12,10 +12,12 @@ import { SHORTHAND_WRITE_SETS } from './shorthand-write-sets';
 export function cssOrderPhase(candidate: ParsedCandidate, declarations: readonly UtilityDeclaration[]): number {
   let isController = false;
   let isShorthand = false;
+  let isCornerShapeShorthand = false;
   let isEnhancement = false;
   for (const { property } of declarations) {
     isController ||= declarations.length > 1 && property === 'transition-property';
     isShorthand ||= SHORTHAND_WRITE_SETS[property] !== undefined;
+    isCornerShapeShorthand ||= property === 'corner-shape';
     isEnhancement ||=
       property === 'animation-timeline' ||
       property.startsWith('animation-range') ||
@@ -25,5 +27,14 @@ export function cssOrderPhase(candidate: ParsedCandidate, declarations: readonly
   }
   const isStartingStyle = candidate.variants.includes('starting');
   const isViewTransition = candidate.variants.some((variant) => variant.startsWith('vt-'));
-  return isViewTransition ? 500 : isStartingStyle ? 400 : isEnhancement ? 300 : isShorthand || isController ? 100 : 200;
+  const isResponsiveCornerShapeShorthand = isCornerShapeShorthand && candidate.variants.length > 0;
+  return isViewTransition
+    ? 500
+    : isStartingStyle
+      ? 400
+      : isEnhancement
+        ? 300
+        : (isShorthand && !isResponsiveCornerShapeShorthand) || isController
+          ? 100
+          : 200;
 }

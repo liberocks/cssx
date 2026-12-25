@@ -48,6 +48,11 @@ describe('compileCornerShapeUtility', () => {
     expect(compileCornerShapeUtility('corner-()', false)).toBeNull();
     expect(compileCornerShapeUtility('corner-[round;display:none]', false)).toBeNull();
     expect(compileCornerShapeUtility('corner-[{round}]', false)).toBeNull();
+    expect(compileCornerShapeUtility('corner-[round/* unfinished]', false)).toBeNull();
+    expect(compileCornerShapeUtility('corner-[round/* valid */]', false)).toEqual({
+      property: 'corner-shape',
+      value: 'round/* valid */',
+    });
     expect(compileCornerShapeUtility('corner-[round', false)).toBeNull();
     expect(compileCornerShapeUtility('corner-unknown', false)).toBeNull();
     expect(compileCornerShapeUtility('rounded-lg', false)).toBeNull();
