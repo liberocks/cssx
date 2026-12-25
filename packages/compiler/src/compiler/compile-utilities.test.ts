@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import { compileCornerShapeUtility } from '../utilities/paint/compile-corner-shape-utility';
 import { compileSourceUtilities } from './compile-source-utilities';
 import { compileUtilities } from './compile-utilities';
 
@@ -44,6 +45,17 @@ it('compiles corner shape shorthand and per-corner utilities', async () => {
   expect(result.css).toContain('.cornerShorthand{corner-shape:round scoop;}');
   expect(result.css).toContain('.cornerTopLeft{corner-top-left-shape:scoop;}');
   expect(result.css).toContain('.cornerBottomRight{corner-bottom-right-shape:superellipse(-2.5);}');
+});
+
+it('rejects URL corner values without affecting later valid corner rules', async () => {
+  expect(compileCornerShapeUtility('corner-[url(x"y)/*")]', false)).toBeNull();
+
+  const result = await compileUtilities(['corner-[var(--shape)]', 'corner-round'], (candidate) =>
+    candidate === 'corner-round' ? 'validCorner' : 'variableCorner',
+  );
+
+  expect(result.css).toContain('.variableCorner{corner-shape:var(--shape);}');
+  expect(result.css).toContain('.validCorner{corner-shape:round;}');
 });
 
 it('orders a responsive corner-shape shorthand after a base physical corner utility', async () => {

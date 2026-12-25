@@ -738,16 +738,16 @@ void props;
     }
     // The pinned Tailwind candidate table is large in raw form but compresses well for package consumers.
     // Keep gzip headroom for the larger output produced by Node 22's zlib in Linux CI.
-    // Corner-shape value validation adds a small compiler cost; leave 100 bytes for platform variation.
+    // Corner-shape token validation adds a small compiler cost; leave room for platform variation.
     await expectArtifactWithinBudget('packages/compiler/dist/index.js', {
       raw: 3_150_000,
       gzip: 211_000,
-      brotli: 118_100,
+      brotli: 118_400,
     });
     await expectArtifactWithinBudget('packages/compiler/dist/index.cjs', {
       raw: 3_150_000,
       gzip: 211_000,
-      brotli: 118_100,
+      brotli: 118_400,
     });
     // Per-build scopes add generated ID resolution and allocator wrapping to production transforms.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {

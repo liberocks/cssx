@@ -1,5 +1,5 @@
 import type { UtilityDeclaration } from '../registry/utility-types';
-import { hasMalformedCssValue } from '../values/has-malformed-css-value';
+import { hasMalformedCssValue, hasUnsupportedCssUrlFunction } from '../values/has-malformed-css-value';
 import { resolveArbitraryCssValue } from '../values/utility-resolvers';
 
 /** Maps the CSSX position abbreviations to the physical corner longhands. */
@@ -54,7 +54,7 @@ export function compileCornerShapeUtility(utility: string, negative: boolean): U
     }
 
     const value = resolveArbitraryCssValue(rawValue);
-    if (!value.trim() || /[{};]/.test(value) || hasMalformedCssValue(value)) {
+    if (!value.trim() || /[{};]/.test(value) || hasMalformedCssValue(value) || hasUnsupportedCssUrlFunction(value)) {
       return null;
     }
 
