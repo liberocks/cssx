@@ -24,6 +24,12 @@ describe('formatUtilityList', () => {
     expect(formatUtilityList('corner-tl-[superellipse(2.5)] corner-tl-scoop')).toBe(
       'corner-tl-[superellipse(2.5)] corner-tl-scoop',
     );
+    expect(formatUtilityList('[corner-top-left-shape:bevel] corner-tl-scoop')).toBe(
+      '[corner-top-left-shape:bevel] corner-tl-scoop',
+    );
+    expect(formatUtilityList('corner-tl-scoop [corner-top-left-shape:bevel]')).toBe(
+      'corner-tl-scoop [corner-top-left-shape:bevel]',
+    );
   });
 
   it('keeps unknown and ambiguous candidates as sorting boundaries', () => {

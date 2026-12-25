@@ -53,7 +53,11 @@ it('orders a responsive corner-shape shorthand after a base physical corner util
   };
   const result = await compileUtilities(['corner-tl-scoop', 'sm:corner-round'], (candidate) => classNames[candidate]!);
 
-  expect(result.css.indexOf('corner-top-left-shape:scoop')).toBeLessThan(result.css.indexOf('corner-shape:round'));
+  const baseIndex = result.css.indexOf('corner-top-left-shape:scoop');
+  const responsiveIndex = result.css.indexOf('corner-shape:round');
+  expect(baseIndex).toBeGreaterThanOrEqual(0);
+  expect(responsiveIndex).toBeGreaterThanOrEqual(0);
+  expect(baseIndex).toBeLessThan(responsiveIndex);
 });
 
 it('rejects unsupported utilities', async () => {

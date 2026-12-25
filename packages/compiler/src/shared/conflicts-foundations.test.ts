@@ -127,6 +127,25 @@ describe('CSSX semantic conflict classifier', () => {
     expect(mergeCompiledStyles([topLeft, replacement])).toBe(result.classes['corner-squircle']);
   });
 
+  it('composes arbitrary corner properties in source order with named corner utilities', () => {
+    const result = compileStyleRecords({
+      arbitraryFirst: '[corner-top-left-shape:bevel]',
+      namedSecond: 'corner-tl-scoop',
+      namedFirst: 'corner-tl-scoop',
+      arbitrarySecond: '[corner-top-left-shape:bevel]',
+    });
+    const arbitraryFirst = result.styles.arbitraryFirst;
+    const namedSecond = result.styles.namedSecond;
+    const namedFirst = result.styles.namedFirst;
+    const arbitrarySecond = result.styles.arbitrarySecond;
+    if (!arbitraryFirst || !namedSecond || !namedFirst || !arbitrarySecond) {
+      throw new Error('Expected compiled arbitrary and named corner styles.');
+    }
+
+    expect(mergeCompiledStyles([arbitraryFirst, namedSecond])).toBe(result.classes['corner-tl-scoop']);
+    expect(mergeCompiledStyles([namedFirst, arbitrarySecond])).toBe(result.classes['[corner-top-left-shape:bevel]']);
+  });
+
   it('keeps space reversal while replacing only the competing spacing value', () => {
     const result = compileStyleRecords({ wide: 'space-x-4', narrow: 'space-x-2', reverse: 'space-x-reverse' });
     const wide = result.styles.wide;
