@@ -76,6 +76,10 @@ describe('compileCornerShapeUtility', () => {
       property: 'corner-shape',
       value: 'var(--url)',
     });
+    expect(compileCornerShapeUtility('corner-[var(--shape,"url(x)")]', false)).toEqual({
+      property: 'corner-shape',
+      value: 'var(--shape,"url(x)")',
+    });
     expect(compileCornerShapeUtility('corner-[round', false)).toBeNull();
     expect(compileCornerShapeUtility('corner-unknown', false)).toBeNull();
     expect(compileCornerShapeUtility('rounded-lg', false)).toBeNull();

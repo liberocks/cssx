@@ -1,5 +1,9 @@
+/** URL function names in CSS source, including common escaped spellings. */
+const CSS_URL_FUNCTION =
+  /^(?:u|\\u|\\0{0,4}75(?:\r\n|[ \t\n\f\r])?)(?:r|\\r|\\0{0,4}72(?:\r\n|[ \t\n\f\r])?)(?:l|\\l|\\0{0,4}6c(?:\r\n|[ \t\n\f\r])?)\(/i;
+
 /**
- * Checks whether a decoded corner-shape value has unsafe strings, comments, or delimiters.
+ * Checks whether a decoded corner-shape value has unsafe strings, comments, delimiters, or URL functions.
  *
  * @param value Decoded CSS value.
  * @returns Whether the value is structurally malformed.
@@ -43,6 +47,13 @@ export function hasMalformedCssValue(value: string): boolean {
       }
       index = closeIndex + 1;
       continue;
+    }
+    if (
+      (character.toLowerCase() === 'u' || character === '\\') &&
+      (index === 0 || !/[A-Za-z0-9_\u0080-\uFFFF-]/.test(value[index - 1]!)) &&
+      CSS_URL_FUNCTION.test(value.slice(index))
+    ) {
+      return true;
     }
     if (character === '\\') {
       if (index + 1 === value.length || /[\n\r\f]/.test(value[index + 1]!)) {

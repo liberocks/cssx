@@ -49,6 +49,9 @@ it('compiles corner shape shorthand and per-corner utilities', async () => {
 
 it('rejects URL corner values without affecting later valid corner rules', async () => {
   expect(compileCornerShapeUtility('corner-[url(x"y)/*")]', false)).toBeNull();
+  await expect(compileUtilities(['corner-[url(x"y)/*")]'], () => 'unsafeCorner')).rejects.toThrow(
+    'cannot compile utility',
+  );
 
   const result = await compileUtilities(['corner-[var(--shape)]', 'corner-round'], (candidate) =>
     candidate === 'corner-round' ? 'validCorner' : 'variableCorner',
