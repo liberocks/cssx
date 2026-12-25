@@ -24,6 +24,11 @@ it('places ordinary declarations after shorthands and transition controllers', (
   ).toBe(100);
 });
 
+it('keeps responsive corner-shape shorthands after base physical-corner declarations', () => {
+  expect(phase(['sm'], [{ property: 'corner-shape', value: 'round' }])).toBe(200);
+  expect(phase([], [{ property: 'corner-shape', value: 'round' }])).toBe(100);
+});
+
 it('places progressive-enhancement timeline declarations after ordinary rules', () => {
   for (const property of [
     'animation-timeline',

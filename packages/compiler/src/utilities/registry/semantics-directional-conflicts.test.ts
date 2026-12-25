@@ -15,4 +15,11 @@ it('preserves box, inset, grid-gap, and border shorthand conflict relationships'
   expect(DIRECTIONAL_CONFLICTS.gap).toEqual(['gap', 'row-gap', 'column-gap']);
   expect(DIRECTIONAL_CONFLICTS.border).toContain('border-inline-end');
   expect(DIRECTIONAL_CONFLICTS['border-width']).toContain('border-top');
+  expect(DIRECTIONAL_CONFLICTS['corner-shape']).toEqual([
+    'corner-shape',
+    'corner-top-left-shape',
+    'corner-top-right-shape',
+    'corner-bottom-right-shape',
+    'corner-bottom-left-shape',
+  ]);
 });

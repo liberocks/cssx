@@ -41,4 +41,11 @@ export const DIRECTIONAL_CONFLICTS: Readonly<Record<string, readonly string[]>> 
   ],
   'border-x': ['border-x', 'border-left', 'border-right', 'border-inline-start', 'border-inline-end'],
   'border-y': ['border-y', 'border-top', 'border-bottom'],
+  'corner-shape': [
+    'corner-shape',
+    'corner-top-left-shape',
+    'corner-top-right-shape',
+    'corner-bottom-right-shape',
+    'corner-bottom-left-shape',
+  ],
 };

@@ -34,7 +34,7 @@ export function formattingCategory(group: string): number | null {
   ) {
     return 4;
   }
-  if (/^(?:border|border-radius|outline|ring|divide)(?:-|$)/.test(normalized)) {
+  if (/^(?:border|border-radius|corner|outline|ring|divide)(?:-|$)/.test(normalized)) {
     return 5;
   }
   if (

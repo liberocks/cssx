@@ -29,6 +29,10 @@ const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 <td><code>border-radius</code>.</td>
 </tr>
 <tr>
+<td><code>corner-&#123;round,scoop,bevel,notch,square,squircle&#125;</code>, <code>corner-&#123;tl,tr,bl,br&#125;-&lt;shape&gt;</code></td>
+<td>Sets all corner shapes or one physical corner using <code>corner-shape</code> or its physical longhands.</td>
+</tr>
+<tr>
 <td><code>divide-&#123;x,y&#125;[-&#123;0,2,4,8,[value]&#125;]</code></td>
 <td>Child-scoped divider widths.</td>
 </tr>
@@ -58,6 +62,6 @@ const docsPath = lang === 'en' ? '/docs' : `/${lang}/docs`;
 </tr>
 </tbody>
 </table>
-<p>Color forms are documented in <a href={`${docsPath}/utilities/colors`}>Colors</a>. Dividers apply to every child except the last, and rings compose with regular shadows.</p>
+<p>Corner shape utilities also accept CSS-wide keywords and arbitrary CSS values. Use bracket syntax for <code>superellipse()</code> values and shorthand lists, for example <code>corner-[superellipse(2.5)]</code> or <code>corner-[round scoop]</code>. Use <code>corner-tl-scoop</code> to set only the top-left corner. Color forms are documented in <a href={`${docsPath}/utilities/colors`}>Colors</a>. Dividers apply to every child except the last, and rings compose with regular shadows.</p>
 <h4 id="example">Example</h4>
 <Code code={codeBlocks[0].code} lang={codeBlocks[0].lang} />

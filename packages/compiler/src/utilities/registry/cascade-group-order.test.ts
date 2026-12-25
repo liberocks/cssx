@@ -17,6 +17,7 @@ describe('CASCADE_GROUP_ORDER', () => {
     expect(CASCADE_GROUP_ORDER.gap).toBeLessThan(CASCADE_GROUP_ORDER['row-gap']!);
     expect(CASCADE_GROUP_ORDER.border).toBeLessThan(CASCADE_GROUP_ORDER['border-x']!);
     expect(CASCADE_GROUP_ORDER['border-x']).toBeLessThan(CASCADE_GROUP_ORDER['border-top']!);
+    expect(CASCADE_GROUP_ORDER['corner-shape']).toBeLessThan(CASCADE_GROUP_ORDER['corner-top-left-shape']!);
   });
 
   it('assigns a finite priority to every registered group', () => {

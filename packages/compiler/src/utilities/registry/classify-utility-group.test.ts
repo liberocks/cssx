@@ -5,6 +5,7 @@ import { classifyUtilityGroup } from './classify-utility-group';
 describe('classifyUtilityGroup', () => {
   it('checks arbitrary properties and exact declarations before prefix groups', () => {
     expect(classifyUtilityGroup('[paint-order:markers]')).toBe('arbitrary..paint-order');
+    expect(classifyUtilityGroup('[corner-top-left-shape:bevel]')).toBe('corner-top-left-shape');
     expect(classifyUtilityGroup('block')).toBe('display');
     expect(classifyUtilityGroup('p-4')).toBe('p');
   });

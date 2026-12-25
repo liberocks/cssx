@@ -11,7 +11,10 @@ or network access.
 
 Completions cover the compiler's spacing and scroll-spacing axes, inset and
 sizing utilities, grid and flex alignment, sibling spacing, text flow and line
-clamping, SVG, visual effects, animation, and responsive or state variants.
+clamping, border radius and corner shapes, SVG, visual effects, animation, and
+responsive or state variants. Corner shape completions include the common shape
+keywords and the `tl`, `tr`, `bl`, and `br` physical positions; arbitrary
+`superellipse()` values remain available through bracket syntax.
 
 Build the extension entry point before launching its Extension Development
 Host:

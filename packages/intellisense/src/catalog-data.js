@@ -2,8 +2,23 @@
 
 /** Static utility and variant data used by IntelliSense completion. */
 
+/** CSS corner shape values and physical positions offered as fixed completions. */
+const CORNER_SHAPES = ['round', 'scoop', 'bevel', 'notch', 'square', 'squircle'];
+/** CSS-wide keywords accepted by corner-shape properties. */
+const CSS_WIDE_KEYWORDS = ['inherit', 'initial', 'revert', 'revert-layer', 'unset'];
+/** Physical position abbreviations used in corner shape utility names. */
+const CORNER_POSITIONS = ['tl', 'tr', 'bl', 'br'];
+/** Fixed keyword utility strings used for built-in corner completions. */
+const CORNER_UTILITIES = [
+  ...[...CORNER_SHAPES, ...CSS_WIDE_KEYWORDS].map((shape) => `corner-${shape}`),
+  ...CORNER_POSITIONS.flatMap((position) =>
+    [...CORNER_SHAPES, ...CSS_WIDE_KEYWORDS].map((shape) => `corner-${position}-${shape}`),
+  ),
+];
+
 /** Lists fixed utility strings that have no value segment. */
 const EXACT = [
+  ...CORNER_UTILITIES,
   'block',
   'inline',
   'inline-block',
@@ -343,6 +358,11 @@ const RECIPES = [
   ['bg-', 'Background'],
   ['border-', 'Border'],
   ['rounded-', 'Border radius'],
+  ['corner-tl-', 'Top-left corner shape'],
+  ['corner-tr-', 'Top-right corner shape'],
+  ['corner-bl-', 'Bottom-left corner shape'],
+  ['corner-br-', 'Bottom-right corner shape'],
+  ['corner-', 'Corner shape'],
   ['outline-', 'Outline'],
   ['ring-', 'Ring'],
   ['shadow-', 'Shadow'],

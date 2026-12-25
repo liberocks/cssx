@@ -41,6 +41,12 @@ export const SHORTHAND_WRITE_SETS: Readonly<Record<string, readonly string[]>> =
     'border-bottom-width',
     'border-left-width',
   ],
+  'corner-shape': [
+    'corner-top-left-shape',
+    'corner-top-right-shape',
+    'corner-bottom-right-shape',
+    'corner-bottom-left-shape',
+  ],
   animation: [
     'animation-name',
     'animation-duration',

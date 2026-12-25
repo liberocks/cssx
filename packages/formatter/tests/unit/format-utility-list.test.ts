@@ -15,6 +15,23 @@ describe('formatUtilityList', () => {
     expect(formatUtilityList('p-4 px-2')).toBe('p-4 px-2');
   });
 
+  it('preserves source order for conflicting named and arbitrary corner utilities', () => {
+    expect(formatUtilityList('corner-round corner-[scoop]')).toBe('corner-round corner-[scoop]');
+    expect(formatUtilityList('corner-[scoop] corner-round')).toBe('corner-[scoop] corner-round');
+    expect(formatUtilityList('corner-tl-scoop corner-tl-[superellipse(2.5)]')).toBe(
+      'corner-tl-scoop corner-tl-[superellipse(2.5)]',
+    );
+    expect(formatUtilityList('corner-tl-[superellipse(2.5)] corner-tl-scoop')).toBe(
+      'corner-tl-[superellipse(2.5)] corner-tl-scoop',
+    );
+    expect(formatUtilityList('[corner-top-left-shape:bevel] corner-tl-scoop')).toBe(
+      '[corner-top-left-shape:bevel] corner-tl-scoop',
+    );
+    expect(formatUtilityList('corner-tl-scoop [corner-top-left-shape:bevel]')).toBe(
+      'corner-tl-scoop [corner-top-left-shape:bevel]',
+    );
+  });
+
   it('keeps unknown and ambiguous candidates as sorting boundaries', () => {
     expect(formatUtilityList('bg-white   custom-token p-4 rounded-xl')).toBe('bg-white custom-token p-4 rounded-xl');
   });

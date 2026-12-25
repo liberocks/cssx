@@ -43,7 +43,7 @@ export const docExamples = {
   ],
   'utilities/borders-radii-outlines-rings': [
     {
-      code: "const styles = cssx.create({\n  panel: 'border border-blue-500 rounded-lg outline outline-2 outline-blue-500 ring-2 ring-blue-500/50',\n});\n\n<section {...cssx.props(styles.panel)} />;",
+      code: "const styles = cssx.create({\n  panel: 'border border-blue-500 rounded-lg corner-[round scoop] corner-tl-scoop corner-br-[superellipse(-2.5)] outline outline-2 outline-blue-500 ring-2 ring-blue-500/50',\n});\n\n<section {...cssx.props(styles.panel)} />;",
       lang: 'tsx',
     },
   ],

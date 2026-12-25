@@ -10,6 +10,12 @@ it('tracks longhands reset by common CSS shorthands', () => {
   expect(SHORTHAND_WRITE_SETS.grid).toContain('grid-auto-flow');
   expect(SHORTHAND_WRITE_SETS.mask).toContain('mask-composite');
   expect(SHORTHAND_WRITE_SETS.transition).toContain('transition-behavior');
+  expect(SHORTHAND_WRITE_SETS['corner-shape']).toEqual([
+    'corner-top-left-shape',
+    'corner-top-right-shape',
+    'corner-bottom-right-shape',
+    'corner-bottom-left-shape',
+  ]);
 });
 
 it('keeps specialized shorthand reset sets minimal and explicit', () => {

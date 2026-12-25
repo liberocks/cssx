@@ -374,7 +374,7 @@ The `z-` utility accepts integers and `auto`; bracketed signed integers such as
 
 <!-- cssx-utility-reference:start -->
 <details>
-<summary>Complete compiler class index: 258 value families and 145 exact classes</summary>
+<summary>Complete compiler class index: 263 value families and 145 exact classes</summary>
 
 The family prefixes below accept the value forms described in the utility sections above. The semantic group is the compiler write group used for conflict resolution and composition.
 
@@ -557,6 +557,11 @@ The family prefixes below accept the value forms described in the utility sectio
 | `from-`                          | `gradient-from`                 |
 | `via-`                           | `gradient-via`                  |
 | `to-`                            | `gradient-to`                   |
+| `corner-tl-`                     | `corner-top-left-shape`         |
+| `corner-tr-`                     | `corner-top-right-shape`        |
+| `corner-bl-`                     | `corner-bottom-left-shape`      |
+| `corner-br-`                     | `corner-bottom-right-shape`     |
+| `corner-`                        | `corner-shape`                  |
 | `rounded-`                       | `border-radius`                 |
 | `border-spacing-`                | `border-spacing`                |
 | `border-x-`                      | `border-x`                      |

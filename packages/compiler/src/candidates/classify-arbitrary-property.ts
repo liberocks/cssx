@@ -1,3 +1,12 @@
+/** Corner shape properties with compiler-owned utility conflict groups. */
+const CORNER_SHAPE_PROPERTIES = new Set([
+  'corner-shape',
+  'corner-top-left-shape',
+  'corner-top-right-shape',
+  'corner-bottom-left-shape',
+  'corner-bottom-right-shape',
+]);
+
 /**
  * Classifies a valid arbitrary property without interpreting its value.
  *
@@ -9,5 +18,5 @@ export function classifyArbitraryProperty(utility: string): string | null {
   if (!property || !/^(--[a-z0-9_-]+|[a-z-]+)$/i.test(property)) {
     return null;
   }
-  return `arbitrary..${property}`;
+  return CORNER_SHAPE_PROPERTIES.has(property) ? property : `arbitrary..${property}`;
 }
