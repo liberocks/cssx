@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { hasMalformedCssValue } from './has-malformed-css-value';
 
-it('detects unbalanced strings, comments, and parentheses in decoded CSS values', () => {
+it('detects unsafe strings, comments, delimiters, and URL functions in decoded CSS values', () => {
   expect(hasMalformedCssValue('round')).toBe(false);
   expect(hasMalformedCssValue('superellipse(2.5)')).toBe(false);
   expect(hasMalformedCssValue('round/* valid */')).toBe(false);
@@ -30,9 +30,20 @@ it('detects unbalanced strings, comments, and parentheses in decoded CSS values'
   expect(hasMalformedCssValue('"a\\\r\nb"')).toBe(false);
   expect(hasMalformedCssValue('"a\\\fb"')).toBe(false);
   expect(hasMalformedCssValue('round\\\n')).toBe(true);
+  expect(hasMalformedCssValue('url(x"y)/*")')).toBe(true);
+  expect(hasMalformedCssValue('URL(x)')).toBe(true);
+  expect(hasMalformedCssValue('url (x)')).toBe(false);
+  expect(hasMalformedCssValue('myurl(x)')).toBe(false);
+  expect(hasMalformedCssValue('u\\72l(x)')).toBe(true);
+  expect(hasMalformedCssValue('u\\72 l(x)')).toBe(true);
+  expect(hasMalformedCssValue('u\\72\r\nl(x)')).toBe(true);
+  expect(hasMalformedCssValue('u\\000072l(x)')).toBe(true);
+  expect(hasMalformedCssValue('\\url(x)')).toBe(true);
   expect(hasMalformedCssValue('u\\72')).toBe(false);
   expect(hasMalformedCssValue('u\\0rl(x)')).toBe(false);
   expect(hasMalformedCssValue('u\\110000rl(x)')).toBe(false);
+  expect(hasMalformedCssValue('var(--shape,url(x"y)/*"))')).toBe(true);
+  expect(hasMalformedCssValue('var(--shape,"url(x)")')).toBe(false);
   expect(hasMalformedCssValue('var(--url)')).toBe(false);
   expect(hasMalformedCssValue('"url(x)"')).toBe(false);
   expect(hasMalformedCssValue('/* url(x) */round')).toBe(false);

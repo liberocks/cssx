@@ -742,12 +742,12 @@ void props;
     await expectArtifactWithinBudget('packages/compiler/dist/index.js', {
       raw: 3_150_000,
       gzip: 211_300,
-      brotli: 118_400,
+      brotli: 118_450,
     });
     await expectArtifactWithinBudget('packages/compiler/dist/index.cjs', {
       raw: 3_150_000,
       gzip: 211_300,
-      brotli: 118_400,
+      brotli: 118_450,
     });
     // Per-build scopes add generated ID resolution and allocator wrapping to production transforms.
     await expectArtifactWithinBudget('packages/babel-plugin/dist/index.js', {
