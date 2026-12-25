@@ -9,18 +9,6 @@ export function hasMalformedCssValue(value: string): boolean {
   let parentheses = 0;
   for (let index = 0; index < value.length; index++) {
     const character = value[index]!;
-    if (quote) {
-      if (character === '\\') {
-        if (index + 1 === value.length) {
-          return true;
-        }
-        index++;
-      } else if (character === quote) {
-        quote = null;
-      }
-      continue;
-    }
-
     if (character === '\\') {
       if (index + 1 === value.length) {
         return true;
@@ -28,6 +16,14 @@ export function hasMalformedCssValue(value: string): boolean {
       index++;
       continue;
     }
+
+    if (quote) {
+      if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+
     if (character === '"' || character === "'") {
       quote = character;
       continue;

@@ -10,10 +10,20 @@ const CORNER_PROPERTIES = {
   br: 'corner-bottom-right-shape',
 } as const;
 
-/** Fixed common values for the corner-shape value type. */
-const SHAPE_KEYWORDS = new Set(['round', 'scoop', 'bevel', 'notch', 'square', 'squircle']);
-/** CSS-wide values accepted by every corner-shape property. */
-const CSS_WIDE_KEYWORDS = new Set(['inherit', 'initial', 'revert', 'revert-layer', 'unset']);
+/** Common shape keywords and CSS-wide values accepted by corner-shape. */
+const CORNER_VALUES = new Set([
+  'round',
+  'scoop',
+  'bevel',
+  'notch',
+  'square',
+  'squircle',
+  'inherit',
+  'initial',
+  'revert',
+  'revert-layer',
+  'unset',
+]);
 
 /**
  * Compiles a corner-shape shorthand or physical corner shape utility.
@@ -51,7 +61,7 @@ export function compileCornerShapeUtility(utility: string, negative: boolean): U
     return { property, value };
   }
 
-  if (SHAPE_KEYWORDS.has(rawValue) || CSS_WIDE_KEYWORDS.has(rawValue)) {
+  if (CORNER_VALUES.has(rawValue)) {
     return { property, value: rawValue };
   }
 
