@@ -1,7 +1,3 @@
-/** URL names accepted after CSS escaping and comment removal. */
-const CSS_URL_FUNCTION =
-  /(?:^|[^A-Za-z0-9_-])(?:u|\\u|\\0{0,4}75(?:\r\n|[ \t\n\f\r])?)(?:r|\\r|\\0{0,4}72(?:\r\n|[ \t\n\f\r])?)(?:l|\\l|\\0{0,4}6c(?:\r\n|[ \t\n\f\r])?)\(/i;
-
 /**
  * Checks whether a decoded corner-shape value has unsafe strings, comments, or delimiters.
  *
@@ -66,9 +62,4 @@ export function hasMalformedCssValue(value: string): boolean {
     }
   }
   return quote !== null || closers.length !== 0;
-}
-
-/** Detects URL function tokens, which corner-shape cannot accept. */
-export function hasUnsupportedCssUrlFunction(value: string): boolean {
-  return CSS_URL_FUNCTION.test(value.replace(/\/\*[\s\S]*?\*\//g, ''));
 }

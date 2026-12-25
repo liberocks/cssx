@@ -1,6 +1,10 @@
 import type { UtilityDeclaration } from '../registry/utility-types';
-import { hasMalformedCssValue, hasUnsupportedCssUrlFunction } from '../values/has-malformed-css-value';
+import { hasMalformedCssValue } from '../values/has-malformed-css-value';
 import { resolveArbitraryCssValue } from '../values/utility-resolvers';
+
+/** URL names accepted after CSS escaping and comment removal. */
+const CSS_URL_FUNCTION =
+  /(?:^|[^A-Za-z0-9_-])(?:u|\\u|\\0{0,4}75(?:\r\n|[ \t\n\f\r])?)(?:r|\\r|\\0{0,4}72(?:\r\n|[ \t\n\f\r])?)(?:l|\\l|\\0{0,4}6c(?:\r\n|[ \t\n\f\r])?)\(/i;
 
 /** Maps the CSSX position abbreviations to the physical corner longhands. */
 const CORNER_PROPERTIES = {
@@ -54,7 +58,12 @@ export function compileCornerShapeUtility(utility: string, negative: boolean): U
     }
 
     const value = resolveArbitraryCssValue(rawValue);
-    if (!value.trim() || /[{};]/.test(value) || hasMalformedCssValue(value) || hasUnsupportedCssUrlFunction(value)) {
+    if (
+      !value.trim() ||
+      /[{};]/.test(value) ||
+      hasMalformedCssValue(value) ||
+      CSS_URL_FUNCTION.test(value.replace(/\/\*[\s\S]*?\*\//g, ''))
+    ) {
       return null;
     }
 

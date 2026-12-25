@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { hasMalformedCssValue, hasUnsupportedCssUrlFunction } from './has-malformed-css-value';
+import { hasMalformedCssValue } from './has-malformed-css-value';
 
 it('detects unbalanced strings, comments, and parentheses in decoded CSS values', () => {
   expect(hasMalformedCssValue('round')).toBe(false);
@@ -37,18 +37,4 @@ it('detects unbalanced strings, comments, and parentheses in decoded CSS values'
   expect(hasMalformedCssValue('"url(x)"')).toBe(false);
   expect(hasMalformedCssValue('/* url(x) */round')).toBe(false);
   expect(hasMalformedCssValue('éurl(x)')).toBe(false);
-});
-
-it('detects CSS URL functions before URL recovery can expose later delimiters', () => {
-  expect(hasUnsupportedCssUrlFunction('url(x"y)/*")')).toBe(true);
-  expect(hasUnsupportedCssUrlFunction('URL(x)')).toBe(true);
-  expect(hasUnsupportedCssUrlFunction('u\\72l(x)')).toBe(true);
-  expect(hasUnsupportedCssUrlFunction('u\\72 l(x)')).toBe(true);
-  expect(hasUnsupportedCssUrlFunction('u\\72\r\nl(x)')).toBe(true);
-  expect(hasUnsupportedCssUrlFunction('u\\000072l(x)')).toBe(true);
-  expect(hasUnsupportedCssUrlFunction('\\url(x)')).toBe(true);
-  expect(hasUnsupportedCssUrlFunction('/* url(x) */round')).toBe(false);
-  expect(hasUnsupportedCssUrlFunction('myurl(x)')).toBe(false);
-  expect(hasUnsupportedCssUrlFunction('var(--url)')).toBe(false);
-  expect(hasUnsupportedCssUrlFunction('url (x)')).toBe(false);
 });
