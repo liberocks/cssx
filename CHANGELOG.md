@@ -32,6 +32,9 @@ published commits.
 ### Added
 
 - Exported `CssxPluginOptions` from the unplugin root and each adapter entrypoint.
+- Added `corner-*` utilities for CSS `corner-shape`, including physical corner
+  overrides, arbitrary `superellipse()` values, IntelliSense completions, and
+  documentation.
 - Added the `cssx-build` command for two-pass production builds with randomized
   CSSX class names and a collision-checked map shared by build workers.
 - Added a React + Vite design-system starter with an independently implemented

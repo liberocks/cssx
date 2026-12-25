@@ -28,6 +28,21 @@ describe('catalog entries', () => {
     expect(entries('truncate')).toContainEqual({ label: 'truncate', detail: 'CSSX utility' });
   });
 
+  it('offers corner shape keywords and physical corner completions', () => {
+    expect(entries('corner-')).toEqual(
+      expect.arrayContaining([
+        { label: 'corner-squircle', detail: 'CSSX utility' },
+        { label: 'corner-inherit', detail: 'CSSX utility' },
+      ]),
+    );
+    expect(entries('corner-tl-')).toEqual(
+      expect.arrayContaining([
+        { label: 'corner-tl-scoop', detail: 'CSSX utility' },
+        { label: 'corner-tl-revert-layer', detail: 'CSSX utility' },
+      ]),
+    );
+  });
+
   it('suggests concrete text sizes, palette colors, and CSSX theme families', () => {
     expect(entries('text-')).toEqual(
       expect.arrayContaining([

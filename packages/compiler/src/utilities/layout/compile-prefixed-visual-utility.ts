@@ -4,6 +4,7 @@ import { compileBackdropFilterUtility } from '../paint/compile-backdrop-filter-u
 import { compileBackgroundUtility } from '../paint/compile-background-utility';
 import { compileBorderWidthUtility } from '../paint/compile-border-width-utility';
 import { compileColorUtility } from '../paint/compile-color-utility';
+import { compileCornerShapeUtility } from '../paint/compile-corner-shape-utility';
 import { compileFilterUtility } from '../paint/compile-filter-utility';
 import { compileGradientUtility } from '../paint/compile-gradient-utility';
 import { compileMaskUtility } from '../paint/compile-mask-utility';
@@ -26,6 +27,7 @@ export function compilePrefixedVisualUtility(
   theme: CssxTheme,
 ): UtilityDeclaration | UtilityDeclaration[] | null {
   return (
+    compileCornerShapeUtility(utility, negative) ??
     compileBorderWidthUtility(utility) ??
     compileShadowUtility(utility) ??
     compileRingUtility(utility, theme) ??

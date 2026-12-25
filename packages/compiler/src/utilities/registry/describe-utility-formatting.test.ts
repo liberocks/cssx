@@ -10,6 +10,7 @@ it('assigns CSSX formatting categories and registered family ranks', () => {
   expect(describeUtilityFormatting('p-4')?.categoryRank).toBe(3);
   expect(describeUtilityFormatting('text-sm')?.categoryRank).toBe(4);
   expect(describeUtilityFormatting('rounded-xl')?.categoryRank).toBe(5);
+  expect(describeUtilityFormatting('corner-tl-scoop')?.categoryRank).toBe(5);
   expect(describeUtilityFormatting('bg-white')?.categoryRank).toBe(6);
   expect(describeUtilityFormatting('shadow-md')?.categoryRank).toBe(7);
   expect(describeUtilityFormatting('translate-x-1')?.categoryRank).toBe(8);

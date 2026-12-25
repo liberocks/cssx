@@ -10,6 +10,9 @@ describe('catalog documentation', () => {
       '**animation-duration-300** — Animation duration utility. Values are resolved during compilation.',
     );
     expect(documentation('bg-red-500')).toMatch(/^\*\*bg-red-500\*\* — bg color — #[\da-f]{6}\.$/i);
+    expect(documentation('corner-tl-[superellipse(2.5)]')).toBe(
+      '**corner-tl-[superellipse(2.5)]** — Top-left corner shape utility. Values are resolved during compilation.',
+    );
     expect(documentation('unknown')).toBeNull();
   });
 
@@ -24,6 +27,7 @@ describe('catalog documentation', () => {
   it('distinguishes built-in utilities, arbitrary values, and unknown catalog entries', () => {
     expect(isKnownUtilityForDiagnostics('hover:!flex')).toBe(true);
     expect(isKnownUtilityForDiagnostics('w-[calc(100vw - 2rem)]')).toBe(true);
+    expect(isKnownUtilityForDiagnostics('corner-[superellipse(2.5)]')).toBe(true);
     expect(isKnownUtilityForDiagnostics('unknown-[value]')).toBe(false);
     expect(isKnownUtilityForDiagnostics('text-copy-body')).toBe(false);
   });

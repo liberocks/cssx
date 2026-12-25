@@ -100,10 +100,10 @@ export const docsMetadata: Record<string, DocMetadata> = {
   },
   'utilities/borders-radii-outlines-rings': {
     title: 'Borders, radii, outlines, and rings',
-    description: 'Border widths, dividers, radii, outlines, and composable rings.',
+    description: 'Border widths, dividers, radii, corner shapes, outlines, and composable rings.',
     section: 'Utilities',
     order: 12,
-    keywords: ['border', 'radius', 'outline', 'ring', 'divide'],
+    keywords: ['border', 'radius', 'corner-shape', 'outline', 'ring', 'divide'],
     headings: [
       {
         depth: 4,
@@ -112,7 +112,7 @@ export const docsMetadata: Record<string, DocMetadata> = {
       },
     ],
     searchText:
-      "class styles border, border-{0,2,4,8} all-side border width. border-{x,y,t,r,b,l}, border-{x,y,t,r,b,l}-{0,2,4,8} selected border width. rounded, rounded-{none,sm,md,lg,xl,2xl,full} border-radius. divide-{x,y}[-{0,2,4,8,[value]}] child-scoped divider widths. divide-{x,y}-reverse reverses divider direction. outline solid 1px outline. outline-{none,hidden,solid,dashed,dotted,double} outline style or reset. outline-{0,1,2,4,8,[value]}, outline-offset-<spacing> outline width or offset. ring, ring-{0,1,2,4,8,[value]} composable ring width and shadow. ring-offset-{0,2,4,8,[value]} ring offset width. color forms are documented in colors. dividers apply to every child except the last, and rings compose with regular shadows. example const styles = cssx.create({ panel: 'border border-blue-500 rounded-lg outline outline-2 outline-blue-500 ring-2 ring-blue-500/50', }); <section {...cssx.props(styles.panel)} />;",
+      'class styles border, border-{0,2,4,8} all-side border width. border-{x,y,t,r,b,l}, border-{x,y,t,r,b,l}-{0,2,4,8} selected border width. rounded, rounded-{none,sm,md,lg,xl,2xl,full} border-radius. corner-{round,scoop,bevel,notch,square,squircle} all-corner shape. corner-{tl,tr,bl,br}-<shape> physical corner shape. corner-[superellipse(2.5)] and corner-[round scoop] arbitrary and multi-value forms. divide-{x,y}[-{0,2,4,8,[value]}] child-scoped divider widths. divide-{x,y}-reverse reverses divider direction. outline solid 1px outline. outline-{none,hidden,solid,dashed,dotted,double} outline style or reset. outline-{0,1,2,4,8,[value]}, outline-offset-<spacing> outline width or offset. ring, ring-{0,1,2,4,8,[value]} composable ring width and shadow. ring-offset-{0,2,4,8,[value]} ring offset width. color forms are documented in colors. dividers apply to every child except the last, and rings compose with regular shadows.',
   },
   'utilities/colors': {
     title: 'Colors',

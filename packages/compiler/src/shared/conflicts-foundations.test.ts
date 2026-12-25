@@ -103,6 +103,30 @@ describe('CSSX semantic conflict classifier', () => {
     expect(mergeCompiledStyles([horizontal, right]).split(' ')).toHaveLength(2);
   });
 
+  it('composes corner shape shorthands with independent physical corner overrides', () => {
+    const result = compileStyleRecords({
+      base: 'corner-round rounded-lg',
+      topLeft: 'corner-tl-scoop',
+      bottomRight: 'corner-br-notch',
+      replacement: 'corner-squircle',
+    });
+    const base = result.styles.base;
+    const topLeft = result.styles.topLeft;
+    const bottomRight = result.styles.bottomRight;
+    const replacement = result.styles.replacement;
+    if (!base || !topLeft || !bottomRight || !replacement) {
+      throw new Error('Expected compiled corner shape styles.');
+    }
+
+    expect(mergeCompiledStyles([base, topLeft])).toBe(
+      `${result.classes['corner-round']} ${result.classes['rounded-lg']} ${result.classes['corner-tl-scoop']}`,
+    );
+    expect(mergeCompiledStyles([topLeft, bottomRight])).toBe(
+      `${result.classes['corner-tl-scoop']} ${result.classes['corner-br-notch']}`,
+    );
+    expect(mergeCompiledStyles([topLeft, replacement])).toBe(result.classes['corner-squircle']);
+  });
+
   it('keeps space reversal while replacing only the competing spacing value', () => {
     const result = compileStyleRecords({ wide: 'space-x-4', narrow: 'space-x-2', reverse: 'space-x-reverse' });
     const wide = result.styles.wide;

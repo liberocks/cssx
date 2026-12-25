@@ -50,4 +50,9 @@ export const CASCADE_GROUP_ORDER: Readonly<Record<string, number>> = {
   'border-right': 620,
   'border-bottom': 620,
   'border-left': 620,
+  'corner-shape': 630,
+  'corner-top-left-shape': 640,
+  'corner-top-right-shape': 640,
+  'corner-bottom-right-shape': 640,
+  'corner-bottom-left-shape': 640,
 };

@@ -11,6 +11,12 @@ describe('compilePrefixedUtility', () => {
     const candidates = [
       'border-spacing-2',
       'border-spacing-x-2',
+      'corner-round',
+      'corner-[round scoop]',
+      'corner-tl-scoop',
+      'corner-tr-[superellipse(2.5)]',
+      'corner-bl-(--corner-shape)',
+      'corner-br-inherit',
       'columns-[18rem]',
       'content-none',
       "content-['required']",
@@ -100,6 +106,7 @@ describe('compilePrefixedUtility', () => {
   it('rejects unsupported candidates and alternatives that need missing theme values', () => {
     expect(compilePrefixedUtility('leading-6', false, emptyTheme)).toBeNull();
     expect(compilePrefixedUtility('indent-invalid', false, theme)).toBeNull();
+    expect(compilePrefixedUtility('corner-round', true, theme)).toBeNull();
     for (const candidate of [
       'duration-unknown',
       'columns-invalid',
@@ -107,6 +114,7 @@ describe('compilePrefixedUtility', () => {
       'animation-range-invalid',
       'basis-invalid',
       'flex-1/0',
+      'corner-unknown',
       'unsupported-utility',
     ]) {
       expect(compilePrefixedUtility(candidate, false, theme), candidate).toBeNull();

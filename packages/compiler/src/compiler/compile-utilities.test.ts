@@ -30,6 +30,22 @@ it('compiles intrinsic sizing values with responsive variants', async () => {
   expect(result.css).toBe('@media (width >= 48rem){.x{height:fit-content;}}');
 });
 
+it('compiles corner shape shorthand and per-corner utilities', async () => {
+  const classNames: Readonly<Record<string, string>> = {
+    'corner-[round scoop]': 'cornerShorthand',
+    'corner-tl-scoop': 'cornerTopLeft',
+    'corner-br-[superellipse(-2.5)]': 'cornerBottomRight',
+  };
+  const result = await compileUtilities(
+    ['corner-[round scoop]', 'corner-tl-scoop', 'corner-br-[superellipse(-2.5)]'],
+    (candidate) => classNames[candidate]!,
+  );
+
+  expect(result.css).toContain('.cornerShorthand{corner-shape:round scoop;}');
+  expect(result.css).toContain('.cornerTopLeft{corner-top-left-shape:scoop;}');
+  expect(result.css).toContain('.cornerBottomRight{corner-bottom-right-shape:superellipse(-2.5);}');
+});
+
 it('rejects unsupported utilities', async () => {
   await expect(compileUtilities(['not-understood'], (candidate) => candidate)).rejects.toThrow(
     'cannot compile utility',
