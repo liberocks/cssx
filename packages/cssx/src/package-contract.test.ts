@@ -737,16 +737,16 @@ void props;
       throw new Error('Expected the unplugin shared adapter chunk.');
     }
     // The pinned Tailwind candidate table is large in raw form but compresses well for package consumers.
-    // Keep gzip headroom for the larger output produced by Node 22's zlib in Linux CI.
-    // Corner-shape token validation adds a small compiler cost; leave room for platform variation.
+    // Keep gzip and Brotli headroom for Node 22's platform-specific compression output.
+    // Corner-shape token validation adds a small compiler cost to the package artifact.
     await expectArtifactWithinBudget('packages/compiler/dist/index.js', {
       raw: 3_150_000,
-      gzip: 211_000,
+      gzip: 211_300,
       brotli: 118_400,
     });
     await expectArtifactWithinBudget('packages/compiler/dist/index.cjs', {
       raw: 3_150_000,
-      gzip: 211_000,
+      gzip: 211_300,
       brotli: 118_400,
     });
     // Per-build scopes add generated ID resolution and allocator wrapping to production transforms.
