@@ -425,7 +425,7 @@ importers:
         specifier: ^7.28.0
         version: 7.29.7(supports-color@10.2.2)
       '@cssxio/compiler':
-        specifier: ^0.19.0
+        specifier: ^0.20.0
         version: link:../compiler
 
   packages/compiler:
@@ -466,7 +466,7 @@ importers:
   packages/formatter:
     dependencies:
       '@cssxio/compiler':
-        specifier: ^0.19.0
+        specifier: ^0.20.0
         version: link:../compiler
       oxc-parser:
         specifier: ^0.156.0
@@ -482,13 +482,13 @@ importers:
   packages/html:
     dependencies:
       '@cssxio/compiler':
-        specifier: ^0.19.0
+        specifier: ^0.20.0
         version: link:../compiler
 
   packages/intellisense:
     optionalDependencies:
       '@cssxio/compiler':
-        specifier: ^0.19.0
+        specifier: ^0.20.0
         version: link:../compiler
 
   packages/react-native:
@@ -497,7 +497,7 @@ importers:
         specifier: ^7.28.0
         version: 7.29.7(supports-color@10.2.2)
       '@cssxio/compiler':
-        specifier: ^0.19.0
+        specifier: ^0.20.0
         version: link:../compiler
 
   packages/unplugin:
@@ -506,10 +506,10 @@ importers:
         specifier: ^7.29.7
         version: 7.29.7(supports-color@10.2.2)
       '@cssxio/babel-plugin':
-        specifier: ^0.12.4
+        specifier: ^0.12.5
         version: link:../babel-plugin
       '@cssxio/compiler':
-        specifier: ^0.19.0
+        specifier: ^0.20.0
         version: link:../compiler
       '@vue/compiler-sfc':
         specifier: ^3.5.0
