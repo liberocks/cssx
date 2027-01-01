@@ -37,6 +37,7 @@
     "test:watch": "vitest",
     "test:coverage": "pnpm build:packages && vitest run --coverage --maxWorkers=1 --exclude packages/cssx/src/package-contract.test.ts && node scripts/test-intellisense-coverage.mjs",
     "typecheck": "tsc --noEmit",
+    "verify:tla": "pnpm dlx tla@0.0.37 \"verification/tla/*.tla.ts\" -github",
     "generate:intellisense-catalog": "node scripts/generate-intellisense-catalog.mjs"
   },
   "devDependencies": {
