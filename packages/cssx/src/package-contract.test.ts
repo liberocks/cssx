@@ -68,6 +68,7 @@ Module._load = function(request, parent, isMain) {
 for (const specifier of [
   '@cssxio/unplugin',
   '@cssxio/unplugin/vite',
+  '@cssxio/unplugin/sveltekit',
   '@cssxio/unplugin/rollup',
   '@cssxio/unplugin/webpack',
   '@cssxio/unplugin/rspack',
@@ -285,6 +286,7 @@ void buttonProps;
       sourcePath,
       `import type { CssxPluginOptions as RootOptions } from '@cssxio/unplugin';
 import type { CssxPluginOptions as ViteOptions } from '@cssxio/unplugin/vite';
+import type { CssxPluginOptions as SvelteKitOptions } from '@cssxio/unplugin/sveltekit';
 import type { CssxPluginOptions as RollupOptions } from '@cssxio/unplugin/rollup';
 import type { CssxPluginOptions as WebpackOptions } from '@cssxio/unplugin/webpack';
 import type { CssxPluginOptions as RspackOptions } from '@cssxio/unplugin/rspack';
@@ -300,6 +302,7 @@ const cssxOptions = {
 } as const satisfies RootOptions;
 const root: RootOptions = cssxOptions;
 const vite: ViteOptions = cssxOptions;
+const sveltekit: SvelteKitOptions = cssxOptions;
 const rollup: RollupOptions = cssxOptions;
 const webpack: WebpackOptions = cssxOptions;
 const rspack: RspackOptions = cssxOptions;
@@ -308,6 +311,7 @@ const next: NextOptions = cssxOptions;
 
 void root;
 void vite;
+void sveltekit;
 void rollup;
 void webpack;
 void rspack;
@@ -767,9 +771,10 @@ void props;
     });
     await expectArtifactWithinBudget('packages/unplugin/dist/index.cjs', {
       // Development traces, multi-app HMR coordination, and per-build scopes share this adapter path.
-      raw: 82_100,
-      gzip: 27_000,
-      brotli: 24_000,
+      // Svelte component AST traversal adds a small adapter cost without changing cold-import behavior.
+      raw: 90_000,
+      gzip: 30_000,
+      brotli: 26_000,
     });
   }, 30_000);
 

@@ -16,6 +16,7 @@ const SOURCE_EXTENSIONS = new Set([
   '.mts',
   '.mtsx',
   '.astro',
+  '.svelte',
   '.mdx',
   '.md',
 ]);

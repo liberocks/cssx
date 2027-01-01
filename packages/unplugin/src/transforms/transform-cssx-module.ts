@@ -44,11 +44,13 @@ export interface TransformResult {
 export interface TransformExecutionOptions {
   /** Skips utility CSS emission when a project or bundler compiles the stylesheet later. */
   readonly compileCss?: boolean;
+  /** Forces the Babel path when an adapter needs metadata from synthetic source alongside real declarations. */
+  readonly forceBabel?: boolean;
   /** Project root used to match exact source-scoped policy exceptions. */
   readonly policyRoot?: string;
 }
 
-/** Extensions of JavaScript, TypeScript, Astro, and Vue modules handled by this transform. */
+/** Extensions of JavaScript, TypeScript, Astro, Vue, and Svelte modules handled by this transform. */
 const SCRIPT_EXTENSIONS = new Set([
   '.js',
   '.jsx',
@@ -64,6 +66,7 @@ const SCRIPT_EXTENSIONS = new Set([
   '.mtsx',
   '.astro',
   '.vue',
+  '.svelte',
 ]);
 /** Published package subpath for the optional post-transform class-name mapper. */
 const COMPACT_CLASS_NAME_MODULE = '@cssxio/unplugin/internal/compact-class-names';
@@ -117,7 +120,20 @@ export async function transformCssxModule(
       options.compactClassNameLength,
     );
   }
-  if (!hasActivePolicy(options.policy) && options.mode === 'development' && transformOptions.compileCss === false) {
+  if (sourceId.endsWith('.svelte')) {
+    const { transformSvelteSfcModule } = await import('../adapters/transform-svelte-sfc');
+    return compactTransformClassNamesIfEnabled(
+      await transformSvelteSfcModule(code, id, options, transformCssxModule, transformOptions),
+      options.compactClassNameLength,
+      'svelte',
+    );
+  }
+  if (
+    !transformOptions.forceBabel &&
+    !hasActivePolicy(options.policy) &&
+    options.mode === 'development' &&
+    transformOptions.compileCss === false
+  ) {
     const { tryTransformNativeStaticSxModule } = await import('./try-transform-native-static-sx');
     const nativeTransform = await tryTransformNativeStaticSxModule(
       code,
@@ -131,7 +147,7 @@ export async function transformCssxModule(
       return compactTransformClassNamesIfEnabled(nativeTransform, options.compactClassNameLength);
     }
   }
-  if (options.mode !== 'development' && transformOptions.compileCss !== false) {
+  if (!transformOptions.forceBabel && options.mode !== 'development' && transformOptions.compileCss !== false) {
     if (hasActivePolicy(options.policy)) {
       const { transformBabelCssxModule } = await import('./transform-babel-cssx-module');
       return compactTransformClassNamesIfEnabled(
@@ -163,13 +179,14 @@ export async function transformCssxModule(
 async function compactTransformClassNamesIfEnabled(
   result: TransformResult | null,
   compactClassNameLength?: number,
+  sourceSyntax?: 'svelte',
 ): Promise<TransformResult | null> {
   const phase = process.env.CSSX_CLASS_NAME_PHASE;
   if (!result || !process.env.CSSX_CLASS_NAME_MAP || (phase !== 'discover' && phase !== 'emit')) {
     return result;
   }
   const { compactTransformClassNames } = await import(COMPACT_CLASS_NAME_MODULE);
-  return compactTransformClassNames(result, compactClassNameLength);
+  return compactTransformClassNames(result, compactClassNameLength, sourceSyntax);
 }
 
 /** Reserves static caller classes in pass-through modules during wrapped builds. */

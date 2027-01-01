@@ -1,6 +1,6 @@
 {
   "name": "@cssxio/unplugin",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "description": "Universal bundler plugin for CSSX.",
   "license": "MIT",
   "repository": {
@@ -22,6 +22,11 @@
       "types": "./dist/vite.d.ts",
       "import": "./dist/vite.js",
       "require": "./dist/vite.cjs"
+    },
+    "./sveltekit": {
+      "types": "./dist/sveltekit.d.ts",
+      "import": "./dist/sveltekit.js",
+      "require": "./dist/sveltekit.cjs"
     },
     "./rollup": {
       "types": "./dist/rollup.d.ts",
@@ -87,7 +92,7 @@
     "cssx-build": "./dist/cssx-build.js"
   },
   "scripts": {
-    "build": "tsup src/index.ts src/vite.ts src/rollup.ts src/webpack.ts src/rspack.ts src/esbuild.ts src/next.ts src/next-loader.ts src/development-runtime.ts src/transform-runtime.ts src/package-styles-runtime.ts src/unplugin-factory-runtime.ts src/core/create-debug-report.ts src/cssx-build.ts src/transforms/compact-class-names.ts --format esm,cjs --dts --minify --external @cssxio/unplugin/esbuild --external @cssxio/unplugin/internal/development-runtime --external @cssxio/unplugin/internal/transform-runtime --external @cssxio/unplugin/internal/package-styles-runtime --external @cssxio/unplugin/internal/debug-report --external @cssxio/unplugin/internal/compact-class-names --clean"
+    "build": "tsup src/index.ts src/vite.ts src/sveltekit.ts src/rollup.ts src/webpack.ts src/rspack.ts src/esbuild.ts src/next.ts src/next-loader.ts src/development-runtime.ts src/transform-runtime.ts src/package-styles-runtime.ts src/unplugin-factory-runtime.ts src/core/create-debug-report.ts src/cssx-build.ts src/transforms/compact-class-names.ts --format esm,cjs --dts --minify --external @cssxio/unplugin/esbuild --external @cssxio/unplugin/internal/development-runtime --external @cssxio/unplugin/internal/transform-runtime --external @cssxio/unplugin/internal/package-styles-runtime --external @cssxio/unplugin/internal/debug-report --external @cssxio/unplugin/internal/compact-class-names --clean"
   },
   "dependencies": {
     "@babel/core": "^7.29.7",
@@ -101,10 +106,18 @@
     "@cssxio/compiler-native": "^0.3.1"
   },
   "peerDependencies": {
-    "esbuild": ">=0.27.0"
+    "esbuild": ">=0.27.0",
+    "svelte": "^5.0.0",
+    "vite": ">=6.0.0"
   },
   "peerDependenciesMeta": {
     "esbuild": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vite": {
       "optional": true
     }
   }

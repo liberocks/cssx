@@ -263,6 +263,24 @@ it('remaps generated JavaScript, metadata, and selectors through the same sessio
   expect(JSON.parse(await readFile(manifestPath, 'utf8')).sealed).toBe(true);
 });
 
+it('rewrites generated class tokens in Svelte output without parsing the markup as JavaScript', async () => {
+  const manifestPath = await createManifestPath();
+  vi.stubEnv('CSSX_CLASS_NAME_MAP', manifestPath);
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'discover');
+  const original = {
+    ...transformResult(),
+    code: '<main class="s1x-btest d1x-btest">CSSX</main>',
+  };
+
+  await compactTransformClassNames(original, undefined, 'svelte');
+  await sealCompactClassNameManifest(manifestPath);
+  vi.stubEnv('CSSX_CLASS_NAME_PHASE', 'emit');
+
+  const result = await compactTransformClassNames(original, undefined, 'svelte');
+  const names = JSON.parse(await readFile(manifestPath, 'utf8')).names as Record<string, string>;
+  expect(result.code).toBe(`<main class="${names['s1x-btest']} ${names['d1x-btest']}">CSSX</main>`);
+});
+
 it('returns unchanged transforms when compaction is not active', async () => {
   const original = transformResult();
   await expect(compactTransformClassNames(null)).resolves.toBeNull();

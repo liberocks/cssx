@@ -32,7 +32,7 @@ export { CSSX_PACKAGE_STYLE_FORMAT_VERSION, type CssxPackageStyleManifest } from
 export type { CssxPluginOptions } from './options';
 
 /** Matches supported source extensions before an optional query without scanning query text. */
-const SCRIPT_ID = /\.(?:[cm]?[jt]sx?|astro|vue|mdx?)(?=\?|$)/;
+const SCRIPT_ID = /\.(?:[cm]?[jt]sx?|astro|vue|svelte|mdx?)(?=\?|$)/;
 
 /**
  * Creates the CSSX adapter hooks consumed by Unplugin for one build tool.
@@ -243,6 +243,10 @@ export const unpluginFactory: UnpluginFactory<CssxPluginOptions | undefined> = (
             const cssImports = [styles.globalRequest, styles.requestFor(data.id)]
               .map((specifier) => `import ${JSON.stringify(specifier)};`)
               .join('\n');
+            if (id.split('?', 1)[0]!.endsWith('.svelte')) {
+              const { injectSvelteStyleImports } = await import('../adapters/transform-svelte-sfc');
+              return { ...result, code: await injectSvelteStyleImports(result.code, cssImports.split('\n')) };
+            }
             return { ...result, code: `${cssImports}\n${result.code}` };
           }
         }

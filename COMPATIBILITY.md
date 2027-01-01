@@ -69,6 +69,7 @@ result.
 | Surface                          | CI coverage                                                                                                                                                               |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web adapters                     | Astro, Gatsby, Next.js, React, Vite, Remix, Solid, and Effect UI in development and production on Ubuntu, macOS 15 ARM64, and Windows. Effect UI uses a pinned snapshot.  |
+| Svelte and SvelteKit             | Svelte 5 Vite builds exercise bundled and chunk CSS; a SvelteKit route build verifies prerendered output and generated CSS in Ubuntu CI.                                  |
 | Package-manager consumers        | npm, pnpm, Yarn, and Bun on Ubuntu, macOS 15 ARM64, and Windows using packed-package fixtures.                                                                            |
 | Electron                         | Linux, macOS 15 ARM64, and Windows; Linux runs under Xvfb with the sandbox enabled.                                                                                       |
 | React Native package and example | Linux, macOS 15 ARM64, and Windows bundle checks. Android emulator and iOS simulator runtime checks run in the separate scheduled/manual `React Native runtime` workflow. |

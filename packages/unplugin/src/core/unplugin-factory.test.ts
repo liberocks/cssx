@@ -36,6 +36,7 @@ it('matches source extensions before query strings', () => {
   };
 
   expect(plugin.transform.filter.id.test('/src/component.tsx?import')).toBe(true);
+  expect(plugin.transform.filter.id.test('/src/Component.svelte')).toBe(true);
   expect(plugin.transform.filter.id.test('/src/theme.css?import')).toBe(false);
 });
 

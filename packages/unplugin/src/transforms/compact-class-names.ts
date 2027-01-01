@@ -33,15 +33,25 @@ interface CompactClassNameManifest {
 }
 
 /** Rewrites one production transform using the map shared by a CSSX build command. */
-export function compactTransformClassNames(result: TransformResult, classNameLength?: number): Promise<TransformResult>;
-export function compactTransformClassNames(result: null, classNameLength?: number): Promise<null>;
+export function compactTransformClassNames(
+  result: TransformResult,
+  classNameLength?: number,
+  sourceSyntax?: 'svelte',
+): Promise<TransformResult>;
+export function compactTransformClassNames(
+  result: null,
+  classNameLength?: number,
+  sourceSyntax?: 'svelte',
+): Promise<null>;
 export function compactTransformClassNames(
   result: TransformResult | null,
   classNameLength?: number,
+  sourceSyntax?: 'svelte',
 ): Promise<TransformResult | null>;
 export async function compactTransformClassNames(
   result: TransformResult | null,
   classNameLength = DEFAULT_CLASS_NAME_LENGTH,
+  sourceSyntax?: 'svelte',
 ): Promise<TransformResult | null> {
   if (!result) {
     return null;
@@ -73,34 +83,42 @@ export async function compactTransformClassNames(
       .filter((className) => names[className] !== undefined)
       .map((className) => [className, names[className]!] as const),
   );
-  const { transformAsync } = await import('@babel/core');
-  const transformedCode = await transformAsync(result.code, {
-    babelrc: false,
-    configFile: false,
-    filename: 'cssx-compact-output.tsx',
-    parserOpts: { plugins: ['jsx', 'typescript'] },
-    sourceMaps: true,
-    inputSourceMap: result.map as never,
-    plugins: [
-      () => ({
-        visitor: {
-          StringLiteral(path: NodePath<babelTypes.StringLiteral>) {
-            const compacted = replaceClassTokens(path.node.value, outputMap);
-            if (compacted !== path.node.value) {
-              path.node.value = compacted;
-            }
+  let compactedCode: string;
+  let compactedMap = result.map;
+  if (sourceSyntax === 'svelte') {
+    compactedCode = replaceClassTokens(result.code, outputMap);
+  } else {
+    const { transformAsync } = await import('@babel/core');
+    const transformedCode = await transformAsync(result.code, {
+      babelrc: false,
+      configFile: false,
+      filename: 'cssx-compact-output.tsx',
+      parserOpts: { plugins: ['jsx', 'typescript'] },
+      sourceMaps: true,
+      inputSourceMap: result.map as never,
+      plugins: [
+        () => ({
+          visitor: {
+            StringLiteral(path: NodePath<babelTypes.StringLiteral>) {
+              const compacted = replaceClassTokens(path.node.value, outputMap);
+              if (compacted !== path.node.value) {
+                path.node.value = compacted;
+              }
+            },
+            TemplateElement(path: NodePath<babelTypes.TemplateElement>) {
+              const compacted = replaceClassTokens(path.node.value.cooked ?? path.node.value.raw, outputMap);
+              if (compacted !== (path.node.value.cooked ?? path.node.value.raw)) {
+                path.node.value.raw = compacted;
+                path.node.value.cooked = compacted;
+              }
+            },
           },
-          TemplateElement(path: NodePath<babelTypes.TemplateElement>) {
-            const compacted = replaceClassTokens(path.node.value.cooked ?? path.node.value.raw, outputMap);
-            if (compacted !== (path.node.value.cooked ?? path.node.value.raw)) {
-              path.node.value.raw = compacted;
-              path.node.value.cooked = compacted;
-            }
-          },
-        },
-      }),
-    ],
-  });
+        }),
+      ],
+    });
+    compactedCode = transformedCode!.code!;
+    compactedMap = transformedCode!.map as TransformResult['map'];
+  }
 
   const compactedCandidates = Object.fromEntries(
     Object.entries(result.candidates).map(([candidate, classNames]) => [
@@ -133,7 +151,7 @@ export async function compactTransformClassNames(
 
   return {
     ...result,
-    code: transformedCode!.code!,
+    code: compactedCode,
     rules,
     candidates: compactedCandidates,
     composites: compactedComposites,
@@ -143,7 +161,7 @@ export async function compactTransformClassNames(
     ...(result.precompiledCss !== undefined
       ? { precompiledCss: replaceCssSelectors(result.precompiledCss, outputMap) }
       : {}),
-    map: transformedCode!.map as TransformResult['map'],
+    map: compactedMap,
   };
 }
 
