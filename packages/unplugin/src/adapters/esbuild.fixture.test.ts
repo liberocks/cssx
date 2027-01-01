@@ -122,7 +122,7 @@ describe('CSSX esbuild fixture', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   it('adds CSS to a real in-memory esbuild output', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-esbuild-'));

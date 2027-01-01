@@ -91,7 +91,7 @@ export const publicExports = [
       'webpack',
     ],
   },
-  ...(['vite', 'rollup', 'webpack', 'rspack', 'esbuild'] as const).map((adapter) => ({
+  ...(['vite', 'rollup', 'webpack', 'rspack', 'esbuild', 'sveltekit'] as const).map((adapter) => ({
     specifier: `@cssxio/unplugin/${adapter}`,
     packageDirectory: 'packages/unplugin',
     exportPath: `./${adapter}`,
@@ -157,6 +157,8 @@ export const approvedDependencies = new Set([
   'magic-string',
   'unplugin',
   'semver',
+  'svelte',
+  'vite',
 ]);
 
 /** Manifest fields inspected by package-contract checks. */

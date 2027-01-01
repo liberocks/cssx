@@ -30,6 +30,7 @@ it('returns supported source extensions in sorted order', async () => {
       '.mts',
       '.mtsx',
       '.astro',
+      '.svelte',
     ];
     await Promise.all(extensions.map((extension) => writeFile(join(root, `source${extension}`), '')));
 

@@ -201,6 +201,46 @@ import { defineConfig } from 'vite';
 export default defineConfig({ plugins: [cssx(), vue()] });
 ```
 
+### Svelte 5 with Vite
+
+Place CSSX before the Svelte plugin. CSSX transforms `create`, `props`,
+`variants`, and imported `sx()` calls in Svelte scripts and template
+expressions such as `class={sx('rounded px-4')}`. Ordinary static class
+attributes remain caller-owned and pass through unchanged. The Svelte compiler
+is an optional peer dependency; install Svelte and
+`@sveltejs/vite-plugin-svelte` in the host application.
+
+```ts
+import cssx from '@cssxio/unplugin/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+
+export default defineConfig({ plugins: [cssx(), svelte()] });
+```
+
+### SvelteKit
+
+Use the SvelteKit entrypoint alongside `sveltekit()` from `@sveltejs/kit/vite`.
+SvelteKit renders application HTML through its SSR pipeline and does not
+support Vite's `transformIndexHtml` hook. This entrypoint omits CSSX's
+HTML-based development HMR client while retaining CSSX transforms and
+stylesheet extraction.
+
+```ts
+import cssx from '@cssxio/unplugin/sveltekit';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig(async () => ({
+  plugins: [cssx(), ...(await sveltekit())],
+}));
+```
+
+The default bundled stylesheet is the simplest SvelteKit setup. Vite chunk CSS
+is also available, but SSR or prerender adapters must use `cssx-chunks.json`
+and the route helpers documented above to emit the appropriate stylesheet
+links. CSSX does not rewrite SvelteKit's rendered HTML.
+
 ```js
 // rollup.config.js
 import cssx from '@cssxio/unplugin/rollup';
@@ -257,7 +297,7 @@ const stylesheet = await compileCssxStylesheet([
 
 | Option                    | Default                                 | What it does                                                                                                                                                                                                                                            |
 | ------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `importSource`            | `@cssxio/cssx`                          | Module specifier that identifies source files to transform. A source file must contain this text and have a JavaScript or TypeScript extension.                                                                                                         |
+| `importSource`            | `@cssxio/cssx`                          | Module specifier that identifies source files to transform. A source file must contain this text; supported sources include JavaScript/TypeScript modules and Vue or Svelte components.                                                                 |
 | `mode`                    | inferred                                | Selects `development` or `production` behavior. esbuild requires an explicit development mode.                                                                                                                                                          |
 | `buildId`                 | random per process                      | Production suffix shared by generated CSSX class names. Use the same value across independent build processes, or set `CSSX_BUILD_ID`.                                                                                                                  |
 | `cssFileName`             | `cssx.css`                              | Relative CSS output path. It must be non-empty, end in `.css`, and stay within the bundler output directory. `[hash]` is replaced with a stable hash of the generated CSS.                                                                              |

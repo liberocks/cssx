@@ -31,6 +31,8 @@ published commits.
 
 ### Added
 
+- Added Svelte 5 and SvelteKit support through Vite, including a SvelteKit
+  entrypoint that avoids the unsupported Vite HTML transform hook.
 - Exported `CssxPluginOptions` from the unplugin root and each adapter entrypoint.
 - Added `corner-*` utilities for CSS `corner-shape`, including physical corner
   overrides, arbitrary `superellipse()` values, IntelliSense completions, and

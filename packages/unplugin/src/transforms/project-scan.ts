@@ -64,7 +64,7 @@ export async function scanProjectCssxSourceModules(
       const stableFileName = stable
         ? stableModuleFileName(canonicalRoot, fileName, options.mode === 'development')
         : undefined;
-      if (!isMdx && !/\.(?:astro|vue)$/i.test(fileName)) {
+      if (!isMdx && !/\.(?:astro|vue|svelte)$/i.test(fileName)) {
         const nativeScan = await scanNativeStaticSxModule(
           code,
           fileName,
@@ -209,7 +209,7 @@ export async function scanProjectCssxSourceModules(
       const stableFileName = stable
         ? stableModuleFileName(canonicalRoot, fileName, options.mode === 'development')
         : undefined;
-      if (!isMdx && !/\.(?:astro|vue)$/i.test(fileName)) {
+      if (!isMdx && !/\.(?:astro|vue|svelte)$/i.test(fileName)) {
         const nativeScan = await scanNativeStaticSxModule(
           code,
           fileName,
@@ -519,6 +519,7 @@ const PROJECT_SOURCE_EXTENSIONS = new Set([
   '.mts',
   '.mtsx',
   '.astro',
+  '.svelte',
   '.md',
   '.mdx',
 ]);
@@ -780,7 +781,7 @@ async function updateProjectScanSourceFile(
     const stableFileName = stable
       ? stableModuleFileName(root, absoluteFileName, options.mode === 'development')
       : undefined;
-    if (!isMdx && !/\.(?:astro|vue)$/i.test(absoluteFileName)) {
+    if (!isMdx && !/\.(?:astro|vue|svelte)$/i.test(absoluteFileName)) {
       const nativeScan = await scanNativeStaticSxModule(
         code,
         absoluteFileName,

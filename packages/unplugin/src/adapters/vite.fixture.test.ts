@@ -1,12 +1,15 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import vue from '@vitejs/plugin-vue';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 
+import cssxSvelteKit from '../sveltekit';
 import { sealCompactClassNameManifest } from '../transforms/compact-class-names';
 import cssxVite from './vite';
 
@@ -59,6 +62,162 @@ async function readViteAsset(server: { readonly middlewares: unknown }, url: str
 }
 
 describe('CSSX Vite fixture', () => {
+  it('keeps CSSX transforms while omitting Vite HTML rewriting for SvelteKit', () => {
+    const plugin = cssxSvelteKit({ mode: 'production' });
+
+    expect(Array.isArray(plugin)).toBe(false);
+    expect(plugin.transform).toBeDefined();
+    expect(plugin.transformIndexHtml).toBeUndefined();
+  });
+
+  it('extracts all CSSX APIs from a Svelte component in bundled and chunk CSS modes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cssx-vite-svelte-'));
+    try {
+      await Promise.all([mkdir(join(root, 'src')), mkdir(join(root, 'node_modules'))]);
+      await symlink(
+        require.resolve('svelte/package.json').replace(/\/package\.json$/, ''),
+        join(root, 'node_modules/svelte'),
+      );
+      await writeFile(
+        join(root, 'src/App.svelte'),
+        `<script>
+import * as cssx from '@cssxio/cssx';
+import { sx } from '@cssxio/cssx';
+const styles = cssx.create({ button: 'rounded px-4 py-2' });
+const button = cssx.variants({
+  variants: { active: { true: 'bg-blue-600 text-white', false: 'bg-gray-100 text-slate-900' } },
+});
+let active = false;
+</script>
+<button class={cssx.props(styles.button, button({ active })).className} onclick={() => active = !active}>
+  <span class={sx('text-sm', active && 'font-semibold')}>CSSX Svelte</span>
+</button>`,
+      );
+      await writeFile(
+        join(root, 'src/main.js'),
+        "import { mount } from 'svelte'; import App from './App.svelte'; mount(App, { target: document.getElementById('app') });",
+      );
+      await writeFile(
+        join(root, 'index.html'),
+        '<div id="app"></div><script type="module" src="/src/main.js"></script>',
+      );
+
+      const common = {
+        root,
+        logLevel: 'silent' as const,
+        resolve: { alias: { '@cssxio/cssx': cssxSource } },
+        build: { emptyOutDir: true },
+      };
+      await build({
+        ...common,
+        plugins: [cssxVite({ cssFileName: 'assets/cssx.css', sourceMap: false }), svelte()],
+        build: { ...common.build, outDir: 'dist-bundle' },
+      });
+
+      const bundledCss = await readFile(join(root, 'dist-bundle/assets/cssx.css'), 'utf8');
+      expect(bundledCss).toContain('padding-left:calc(0.25rem * 4)');
+      expect(bundledCss).toContain('background-color:');
+      expect(bundledCss).toContain('font-weight:600');
+
+      await build({
+        ...common,
+        plugins: [cssxVite({ cssExtraction: 'chunks', sourceMap: false }), svelte()],
+        build: { ...common.build, outDir: 'dist-chunks' },
+      });
+
+      const chunkManifest = JSON.parse(await readFile(join(root, 'dist-chunks/cssx-chunks.json'), 'utf8')) as {
+        readonly modules: Readonly<Record<string, string>>;
+        readonly chunks: Readonly<Record<string, { readonly css: readonly string[] }>>;
+      };
+      expect(Object.keys(chunkManifest.modules)).toContain('src/App.svelte');
+      expect(Object.values(chunkManifest.chunks).some((chunk) => chunk.css.length > 0)).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('builds a prerendered SvelteKit route with server-rendered CSSX markup and CSS assets', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'cssx-sveltekit-')));
+    try {
+      await Promise.all([
+        mkdir(join(root, 'src/routes'), { recursive: true }),
+        mkdir(join(root, 'node_modules/@sveltejs'), { recursive: true }),
+        mkdir(join(root, 'node_modules')),
+      ]);
+      await Promise.all([
+        symlink(
+          require.resolve('svelte/package.json').replace(/\/package\.json$/, ''),
+          join(root, 'node_modules/svelte'),
+        ),
+        symlink(
+          require.resolve('@sveltejs/kit/package.json').replace(/\/package\.json$/, ''),
+          join(root, 'node_modules/@sveltejs/kit'),
+        ),
+      ]);
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({ name: 'cssx-sveltekit-fixture', private: true, type: 'module' }),
+      );
+      const vitePluginPath = fileURLToPath(new URL('../sveltekit.ts', import.meta.url));
+      const viteCliPath = join(dirname(require.resolve('vite/package.json')), 'bin/vite.js');
+      await writeFile(
+        join(root, 'vite.config.js'),
+        `import cssxSvelteKit from ${JSON.stringify(vitePluginPath)};
+import { sveltekit } from '@sveltejs/kit/vite';
+
+const adapter = {
+  name: 'cssx-test-adapter',
+  async adapt(builder) {
+    builder.writeClient('build/client');
+    builder.writePrerendered('build/prerendered');
+    builder.writeServer('build/server');
+  },
+};
+
+const cssx = cssxSvelteKit({ cssFileName: 'assets/cssx.css', sourceMap: false });
+
+export default {
+  plugins: [cssx, ...(await sveltekit({ adapter, prerender: { entries: ['*'] } }))],
+  resolve: { alias: { '@cssxio/cssx': ${JSON.stringify(cssxSource)} } },
+};`,
+      );
+      await writeFile(
+        join(root, 'src/app.html'),
+        '<!doctype html><html><head>%sveltekit.head%</head><body><div>%sveltekit.body%</div></body></html>',
+      );
+      await writeFile(join(root, 'src/routes/+page.js'), 'export const prerender = true;');
+      await writeFile(
+        join(root, 'src/routes/+page.svelte'),
+        `<script>
+import { sx } from '@cssxio/cssx';
+let count = 0;
+</script>
+<svelte:head><title>CSSX SvelteKit</title></svelte:head>
+<main class={sx('min-h-screen p-8')}>
+  <h1 class={sx('text-3xl font-semibold')}>CSSX SvelteKit</h1>
+  <button class={sx('rounded px-4 py-2')} onclick={() => count += 1}>Count {count}</button>
+</main>`,
+      );
+
+      const buildResult = spawnSync(process.execPath, [viteCliPath, 'build'], {
+        cwd: root,
+        encoding: 'utf8',
+      });
+      expect(buildResult.status, `${buildResult.stdout}\n${buildResult.stderr}`).toBe(0);
+
+      const prerendered = await readFile(join(root, 'build/prerendered/index.html'), 'utf8');
+      const css = await readFile(join(root, 'build/client/assets/cssx.css'), 'utf8');
+      expect(prerendered).toContain('<title>CSSX SvelteKit</title>');
+      expect(prerendered).toContain('CSSX SvelteKit');
+      expect(prerendered).toMatch(/class="s[^"]+"/);
+      expect(css).toContain('min-height:100vh');
+      expect(css).toContain('font-weight:600');
+      expect(css).toContain('padding-left:calc(0.25rem * 4)');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
   it('extracts CSSX calls from Vue SFC script setup and template bindings', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-vite-vue-'));
     try {

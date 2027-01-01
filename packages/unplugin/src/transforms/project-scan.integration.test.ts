@@ -19,6 +19,29 @@ import {
 import { transformCssxModule } from './transform';
 
 describe('project source scanning', () => {
+  it('collects CSSX styles from Svelte components during project scans', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-svelte-'));
+    try {
+      await mkdir(join(root, 'src'), { recursive: true });
+      await writeFile(
+        join(root, 'src', 'Button.svelte'),
+        `<script>import { sx } from '@cssxio/cssx';</script><button class={sx('rounded px-4')}>CSSX</button>`,
+      );
+
+      const modules = await scanProjectCssxSourceModules(root, { stableClassNames: true });
+      const stylesheet = await compileCssxStylesheet(modules, undefined, undefined, false);
+
+      expect(modules).toHaveLength(1);
+      expect(modules[0]?.candidates).toHaveProperty('rounded');
+      expect(modules[0]?.candidates).toHaveProperty('px-4');
+      expect(stylesheet.css).toContain('border-radius:0.25rem');
+      expect(stylesheet.css).toContain('padding-left:calc(0.25rem * 4)');
+    } finally {
+      releaseProjectScan(root, { stableClassNames: true });
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('emits source-addressed aliases for every CSSX module in the project', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cssx-project-scan-'));
     try {
