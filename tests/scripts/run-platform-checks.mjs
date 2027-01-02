@@ -42,9 +42,9 @@ const pnpm = (args, options) => run('pnpm', args, options);
 const runNodeScript = (script, args = [], options = {}) => run(process.execPath, [script, ...args], options);
 
 async function runRustChecks() {
-  await run('rustup', ['toolchain', 'install', '1.99.1', '--profile', 'minimal', '--component', 'clippy,rustfmt']);
+  await run('rustup', ['toolchain', 'install', '1.101.0', '--profile', 'minimal', '--component', 'clippy,rustfmt']);
   await run('cargo', [
-    '+1.99.1',
+    '+1.101.0',
     'fmt',
     '--manifest-path',
     'packages/compiler/native/Cargo.toml',
@@ -53,7 +53,7 @@ async function runRustChecks() {
     '--check',
   ]);
   await run('cargo', [
-    '+1.99.1',
+    '+1.101.0',
     'test',
     '--locked',
     '--manifest-path',
@@ -63,7 +63,7 @@ async function runRustChecks() {
     '2',
   ]);
   await run('cargo', [
-    '+1.99.1',
+    '+1.101.0',
     'clippy',
     '--locked',
     '--manifest-path',
@@ -80,7 +80,7 @@ async function runRustChecks() {
 
 async function runNativeFormatterChecks() {
   await run('cargo', [
-    '+1.99.1',
+    '+1.101.0',
     'build',
     '--locked',
     '--manifest-path',

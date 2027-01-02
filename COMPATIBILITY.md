@@ -74,7 +74,7 @@ result.
 | Electron                         | Linux, macOS 15 ARM64, and Windows; Linux runs under Xvfb with the sandbox enabled.                                                                                       |
 | React Native package and example | Linux, macOS 15 ARM64, and Windows bundle checks. Android emulator and iOS simulator runtime checks run in the separate scheduled/manual `React Native runtime` workflow. |
 | Expo                             | Linux CI example install and test.                                                                                                                                        |
-| Native analyzer binary           | Linux x64, macOS arm64, and Windows x64 packages; unsupported platforms use the documented fallback.                                                                      |
+| Native analyzer binary           | Linux x64, macOS arm64, and Windows x64 packages built with Rust 1.101.0; the Rust workspace requires 1.100 or newer. Unsupported platforms use the documented fallback.  |
 | Browser integration              | Chromium checks for shadcn parity, Vite development/production output, and the production hybrid SSR/SSG fixture.                                                         |
 
 These are tested combinations, not a guarantee for every framework release,

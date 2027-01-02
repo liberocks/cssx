@@ -46,7 +46,7 @@
   },
   "dependencies": {
     "@cssxio/compiler": "^0.20.0",
-    "oxc-parser": "^0.156.0",
+    "oxc-parser": "^0.165.1",
     "tinyglobby": "^0.2.17"
   },
   "optionalDependencies": {

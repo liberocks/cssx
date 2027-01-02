@@ -139,10 +139,10 @@ jobs:
           RELEASE_SHA: ${{ needs.validate.outputs.release-sha }}
         run: git checkout --detach "$RELEASE_SHA"
         shell: bash
-      - name: Install Rust 1.99.1
-        run: rustup toolchain install 1.99.1 --profile minimal
+      - name: Install Rust 1.101.0
+        run: rustup toolchain install 1.101.0 --profile minimal
       - name: Build the native compiler
-        run: cargo +1.99.1 build --manifest-path packages/compiler/native/Cargo.toml --release -p cssx-compiler-node
+        run: cargo +1.101.0 build --manifest-path packages/compiler/native/Cargo.toml --release -p cssx-compiler-node
         env:
           CARGO_BUILD_JOBS: 2
         shell: bash
