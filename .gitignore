@@ -1,4 +1,5 @@
 node_modules/
+.pnpm-store/
 packages/compiler/native/target/
 packages/compiler-native/libcssx_compiler_node.dylib
 packages/compiler-native/native/

@@ -5,18 +5,18 @@ members = ["crates/compiler-core", "crates/compiler-node"]
 [workspace.package]
 edition = "2024"
 license = "MIT"
-rust-version = "1.99"
+rust-version = "1.100"
 
 [workspace.dependencies]
-oxc_allocator = "=0.156.0"
-oxc_ast = "=0.156.0"
-oxc_ast_visit = "=0.156.0"
-oxc_parser = "=0.156.0"
-oxc_semantic = "=0.156.0"
-oxc_span = "=0.156.0"
-oxc_syntax = "=0.156.0"
+oxc_allocator = "=0.165.1"
+oxc_ast = "=0.165.1"
+oxc_ast_visit = "=0.165.1"
+oxc_parser = "=0.165.1"
+oxc_semantic = "=0.165.1"
+oxc_span = "=0.165.1"
+oxc_syntax = "=0.165.1"
 napi = "3"
 napi-build = "2"
 napi-derive = "3"
-lowdash = "=0.9.0"
+lowdash = "=0.10.0"
 

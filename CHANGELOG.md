@@ -8,6 +8,7 @@ published commits.
 
 ### Changed
 
+- Updated native and fallback Oxc parsers to 0.165.1, the analyzer toolchain to Rust 1.101.0, NAPI-RS to 3.18.0, and lowdash to 0.10.0.
 - Static theme output now omits variables unused by compiled CSS while retaining
   any variables referenced by the values of used tokens.
 - Randomized production class names default to three characters and can be

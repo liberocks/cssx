@@ -10,7 +10,7 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, CallExpression, Declaration, ExportDeclaration, Expression, IdentifierReference,
     ImportDeclaration, ImportDeclarationSpecifier, ImportOrExportKind, ModuleExportName,
-    ObjectPropertyKind, PropertyKey, PropertyKind, VariableDeclarator,
+    ObjectPropertyKind, PropertyKey, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
@@ -461,14 +461,12 @@ impl<'a> CssxCallCollector<'a> {
                 let ObjectPropertyKind::ObjectProperty(property) = property else {
                     continue;
                 };
-                if property.kind == PropertyKind::Init {
-                    collect_literal_value(
-                        &property.value,
-                        self.source,
-                        &self.source_offsets,
-                        &mut self.formatting_literals,
-                    );
-                }
+                collect_literal_value(
+                    &property.value,
+                    self.source,
+                    &self.source_offsets,
+                    &mut self.formatting_literals,
+                );
             }
             return;
         }
@@ -846,9 +844,6 @@ fn collect_static_style_map(expression: &Expression<'_>) -> Option<Vec<CssxStyle
         let ObjectPropertyKind::ObjectProperty(property) = property else {
             return None;
         };
-        if property.kind != PropertyKind::Init || property.method || property.computed {
-            return None;
-        }
         let name = match &property.key {
             PropertyKey::StaticIdentifier(identifier) => identifier.name.to_string(),
             PropertyKey::StringLiteral(literal) => literal.value.as_str()?.to_owned(),

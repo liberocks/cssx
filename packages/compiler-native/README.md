@@ -8,11 +8,11 @@ existing JavaScript fallbacks. The formatter uses Rust only to find source
 literal ranges; utility sorting continues to use CSSX's TypeScript compiler
 metadata and sorter.
 
-The release workflow builds the addon with Rust 1.99.1 and includes the native
+The release workflow builds the addon with Rust 1.101.0 and includes the native
 library in this package. To build it locally, run:
 
 ```sh
-cargo +1.99.1 build --manifest-path packages/compiler/native/Cargo.toml --release -p cssx-compiler-node
+cargo +1.101.0 build --manifest-path packages/compiler/native/Cargo.toml --release -p cssx-compiler-node
 ```
 
 The output is `packages/compiler/native/target/release/libcssx_compiler_node.dylib`
